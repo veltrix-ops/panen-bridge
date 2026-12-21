@@ -1,0 +1,455 @@
+import { randomUUID } from 'node:crypto'
+import {
+  boolean,
+  char,
+  date,
+  decimal,
+  index,
+  json,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from 'drizzle-orm/mysql-core'
+
+const uuidPk = () =>
+  char('id', { length: 36 })
+    .primaryKey()
+    .$defaultFn(() => randomUUID())
+
+const timestamps = {
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
+}
+
+export const users = mysqlTable('users', {
+  id: uuidPk(),
+  name: varchar('name', { length: 120 }).notNull(),
+  email: varchar('email', { length: 190 }).notNull().unique(),
+  passwordHash: varchar('password_hash', { length: 255 }).notNull(),
+  role: mysqlEnum('role', ['buyer', 'supplier', 'service_provider', 'admin']).notNull(),
+  accountStatus: mysqlEnum('account_status', ['active', 'suspended']).notNull().default('active'),
+  emailVerifiedAt: timestamp('email_verified_at'),
+  ...timestamps,
+})
+
+export const sessions = mysqlTable(
+  'sessions',
+  {
+    id: char('id', { length: 64 }).primaryKey(),
+    userId: char('user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_sessions_user').on(table.userId),
+    index('idx_sessions_expires').on(table.expiresAt),
+  ],
+)
+
+const verificationStatus = () =>
+  mysqlEnum('verification_status', ['unverified', 'pending', 'verified', 'rejected'])
+
+export const buyerProfiles = mysqlTable('buyer_profiles', {
+  id: uuidPk(),
+  userId: char('user_id', { length: 36 })
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  companyName: varchar('company_name', { length: 160 }).notNull(),
+  country: varchar('country', { length: 80 }).notNull(),
+  businessType: varchar('business_type', { length: 80 }).notNull(),
+  contactPerson: varchar('contact_person', { length: 120 }).notNull(),
+  phone: varchar('phone', { length: 40 }).notNull(),
+  address: varchar('address', { length: 255 }).notNull(),
+  verificationStatus: verificationStatus().notNull().default('unverified'),
+  ...timestamps,
+})
+
+export const supplierProfiles = mysqlTable('supplier_profiles', {
+  id: uuidPk(),
+  userId: char('user_id', { length: 36 })
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  supplierName: varchar('supplier_name', { length: 160 }).notNull(),
+  supplierType: varchar('supplier_type', { length: 80 }).notNull(),
+  location: varchar('location', { length: 160 }).notNull(),
+  contactPerson: varchar('contact_person', { length: 120 }).notNull(),
+  phone: varchar('phone', { length: 40 }).notNull(),
+  estimatedCapacity: decimal('estimated_capacity', { precision: 12, scale: 2, mode: 'number' }),
+  capacityUnit: varchar('capacity_unit', { length: 16 }).notNull().default('kg'),
+  verificationStatus: verificationStatus().notNull().default('unverified'),
+  ...timestamps,
+})
+
+export const serviceProviderProfiles = mysqlTable('service_provider_profiles', {
+  id: uuidPk(),
+  userId: char('user_id', { length: 36 })
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  companyName: varchar('company_name', { length: 160 }).notNull(),
+  contactPerson: varchar('contact_person', { length: 120 }).notNull(),
+  phone: varchar('phone', { length: 40 }).notNull(),
+  description: text('description'),
+  verificationStatus: verificationStatus().notNull().default('unverified'),
+  ...timestamps,
+})
+
+export const commodities = mysqlTable('commodities', {
+  id: uuidPk(),
+  name: varchar('name', { length: 120 }).notNull(),
+  category: varchar('category', { length: 80 }).notNull(),
+  description: text('description'),
+  imageUrl: varchar('image_url', { length: 255 }),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+})
+
+export const buyerRequests = mysqlTable(
+  'buyer_requests',
+  {
+    id: uuidPk(),
+    buyerProfileId: char('buyer_profile_id', { length: 36 })
+      .notNull()
+      .references(() => buyerProfiles.id),
+    title: varchar('title', { length: 160 }).notNull(),
+    commodityId: char('commodity_id', { length: 36 })
+      .notNull()
+      .references(() => commodities.id),
+    targetQuantity: decimal('target_quantity', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    unit: varchar('unit', { length: 16 }).notNull().default('kg'),
+    targetPriceMin: decimal('target_price_min', { precision: 12, scale: 2, mode: 'number' }),
+    targetPriceMax: decimal('target_price_max', { precision: 12, scale: 2, mode: 'number' }),
+    qualitySpecification: json('quality_specification').$type<Record<string, string>>().notNull(),
+    qualitySpecificationSnapshot: json('quality_specification_snapshot').$type<Record<string, string>>(),
+    destination: varchar('destination', { length: 160 }).notNull(),
+    deadline: date('deadline', { mode: 'string' }).notNull(),
+    requiredServices: json('required_services').$type<string[]>().notNull(),
+    notes: text('notes'),
+    status: mysqlEnum('status', ['draft', 'open', 'partially_fulfilled', 'fulfilled', 'closed', 'cancelled'])
+      .notNull()
+      .default('open'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_buyer_requests_buyer').on(table.buyerProfileId),
+    index('idx_buyer_requests_status').on(table.status),
+  ],
+)
+
+export const panenPools = mysqlTable(
+  'panen_pools',
+  {
+    id: uuidPk(),
+    buyerRequestId: char('buyer_request_id', { length: 36 })
+      .notNull()
+      .references(() => buyerRequests.id, { onDelete: 'cascade' }),
+    status: mysqlEnum('status', [
+      'open',
+      'target_reached',
+      'intake_closed',
+      'in_collection',
+      'quality_check',
+      'completed',
+      'reopened',
+      'cancelled',
+    ])
+      .notNull()
+      .default('open'),
+    intakeOpen: boolean('intake_open').notNull().default(true),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex('uq_panen_pools_request').on(table.buyerRequestId)],
+)
+
+export const supplierOffers = mysqlTable(
+  'supplier_offers',
+  {
+    id: uuidPk(),
+    panenPoolId: char('panen_pool_id', { length: 36 })
+      .notNull()
+      .references(() => panenPools.id, { onDelete: 'cascade' }),
+    supplierProfileId: char('supplier_profile_id', { length: 36 })
+      .notNull()
+      .references(() => supplierProfiles.id),
+    offeredQuantity: decimal('offered_quantity', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    acceptedQuantity: decimal('accepted_quantity', { precision: 12, scale: 2, mode: 'number' }),
+    committedQuantity: decimal('committed_quantity', { precision: 12, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    proposedPrice: decimal('proposed_price', { precision: 12, scale: 2, mode: 'number' }),
+    availabilityDate: date('availability_date', { mode: 'string' }),
+    notes: text('notes'),
+    status: mysqlEnum('status', [
+      'submitted',
+      'pending_approval',
+      'accepted',
+      'rejected',
+      'committed',
+      'harvesting',
+      'ready_for_pickup',
+      'partially_received',
+      'received',
+      'cancelled',
+      'failed',
+    ])
+      .notNull()
+      .default('submitted'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_supplier_offers_pool').on(table.panenPoolId),
+    index('idx_supplier_offers_supplier').on(table.supplierProfileId),
+    index('idx_supplier_offers_status').on(table.status),
+  ],
+)
+
+export const supplyBatches = mysqlTable(
+  'supply_batches',
+  {
+    id: uuidPk(),
+    supplierOfferId: char('supplier_offer_id', { length: 36 })
+      .notNull()
+      .references(() => supplierOffers.id),
+    panenPoolId: char('panen_pool_id', { length: 36 })
+      .notNull()
+      .references(() => panenPools.id),
+    supplierProfileId: char('supplier_profile_id', { length: 36 })
+      .notNull()
+      .references(() => supplierProfiles.id),
+    batchCode: varchar('batch_code', { length: 40 }).notNull(),
+    expectedQuantity: decimal('expected_quantity', { precision: 12, scale: 2, mode: 'number' }),
+    receivedQuantity: decimal('received_quantity', { precision: 12, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    receivedAt: timestamp('received_at'),
+    location: varchar('location', { length: 190 }),
+    packagingCondition: varchar('packaging_condition', { length: 160 }),
+    photos: json('photos').$type<string[]>(),
+    status: mysqlEnum('status', [
+      'expected',
+      'received',
+      'inspection_pending',
+      'partially_passed',
+      'passed',
+      'rejected',
+      'reinspection_required',
+    ])
+      .notNull()
+      .default('expected'),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('uq_supply_batches_code').on(table.batchCode),
+    index('idx_supply_batches_pool').on(table.panenPoolId),
+    index('idx_supply_batches_offer').on(table.supplierOfferId),
+  ],
+)
+
+export const serviceOfferings = mysqlTable(
+  'service_offerings',
+  {
+    id: uuidPk(),
+    providerProfileId: char('provider_profile_id', { length: 36 })
+      .notNull()
+      .references(() => serviceProviderProfiles.id, { onDelete: 'cascade' }),
+    serviceType: varchar('service_type', { length: 80 }).notNull(),
+    name: varchar('name', { length: 160 }).notNull(),
+    description: text('description'),
+    supportedCommodities: json('supported_commodities').$type<string[]>(),
+    capacity: decimal('capacity', { precision: 12, scale: 2, mode: 'number' }),
+    capacityUnit: varchar('capacity_unit', { length: 40 }),
+    coverageAreas: varchar('coverage_areas', { length: 255 }),
+    indicativePrice: decimal('indicative_price', { precision: 14, scale: 2, mode: 'number' }),
+    availability: varchar('availability', { length: 160 }),
+    qualificationDetails: text('qualification_details'),
+    status: mysqlEnum('status', ['active', 'archived']).notNull().default('active'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_service_offerings_provider').on(table.providerProfileId),
+    index('idx_service_offerings_type').on(table.serviceType),
+  ],
+)
+
+export const serviceLocations = mysqlTable(
+  'service_locations',
+  {
+    id: uuidPk(),
+    providerProfileId: char('provider_profile_id', { length: 36 })
+      .notNull()
+      .references(() => serviceProviderProfiles.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 160 }).notNull(),
+    address: varchar('address', { length: 255 }).notNull(),
+    city: varchar('city', { length: 80 }).notNull(),
+    province: varchar('province', { length: 80 }).notNull(),
+    country: varchar('country', { length: 80 }).notNull().default('Indonesia'),
+    latitude: decimal('latitude', { precision: 10, scale: 6, mode: 'number' }),
+    longitude: decimal('longitude', { precision: 10, scale: 6, mode: 'number' }),
+    capacity: decimal('capacity', { precision: 12, scale: 2, mode: 'number' }),
+    operatingHours: varchar('operating_hours', { length: 160 }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_service_locations_provider').on(table.providerProfileId)],
+)
+
+export const serviceRequests = mysqlTable(
+  'service_requests',
+  {
+    id: uuidPk(),
+    panenPoolId: char('panen_pool_id', { length: 36 })
+      .notNull()
+      .references(() => panenPools.id, { onDelete: 'cascade' }),
+    buyerProfileId: char('buyer_profile_id', { length: 36 })
+      .notNull()
+      .references(() => buyerProfiles.id),
+    serviceType: varchar('service_type', { length: 80 }).notNull(),
+    location: varchar('location', { length: 190 }).notNull(),
+    requiredSchedule: date('required_schedule', { mode: 'string' }),
+    scope: text('scope'),
+    status: mysqlEnum('status', ['requested', 'quoted', 'accepted', 'declined', 'cancelled'])
+      .notNull()
+      .default('requested'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_service_requests_pool').on(table.panenPoolId),
+    index('idx_service_requests_buyer').on(table.buyerProfileId),
+  ],
+)
+
+export const serviceQuotations = mysqlTable(
+  'service_quotations',
+  {
+    id: uuidPk(),
+    serviceRequestId: char('service_request_id', { length: 36 })
+      .notNull()
+      .references(() => serviceRequests.id, { onDelete: 'cascade' }),
+    providerProfileId: char('provider_profile_id', { length: 36 })
+      .notNull()
+      .references(() => serviceProviderProfiles.id),
+    price: decimal('price', { precision: 14, scale: 2, mode: 'number' }).notNull(),
+    currency: char('currency', { length: 3 }).notNull().default('IDR'),
+    costBreakdown: json('cost_breakdown').$type<Record<string, number>>(),
+    scopeOfWork: text('scope_of_work'),
+    proposedSchedule: date('proposed_schedule', { mode: 'string' }),
+    validUntil: date('valid_until', { mode: 'string' }),
+    notes: text('notes'),
+    status: mysqlEnum('status', ['submitted', 'accepted', 'rejected', 'expired']).notNull().default('submitted'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_service_quotations_request').on(table.serviceRequestId),
+    index('idx_service_quotations_provider').on(table.providerProfileId),
+  ],
+)
+
+export const serviceBookings = mysqlTable(
+  'service_bookings',
+  {
+    id: uuidPk(),
+    serviceRequestId: char('service_request_id', { length: 36 })
+      .notNull()
+      .references(() => serviceRequests.id),
+    serviceQuotationId: char('service_quotation_id', { length: 36 })
+      .notNull()
+      .references(() => serviceQuotations.id),
+    providerProfileId: char('provider_profile_id', { length: 36 })
+      .notNull()
+      .references(() => serviceProviderProfiles.id),
+    buyerProfileId: char('buyer_profile_id', { length: 36 })
+      .notNull()
+      .references(() => buyerProfiles.id),
+    panenPoolId: char('panen_pool_id', { length: 36 })
+      .notNull()
+      .references(() => panenPools.id),
+    schedule: date('schedule', { mode: 'string' }),
+    status: mysqlEnum('status', [
+      'scheduled',
+      'in_progress',
+      'report_submitted',
+      'accepted_by_client',
+      'completed',
+      'disputed',
+      'cancelled',
+    ])
+      .notNull()
+      .default('scheduled'),
+    paymentStatus: varchar('payment_status', { length: 60 }),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_service_bookings_provider').on(table.providerProfileId),
+    index('idx_service_bookings_buyer').on(table.buyerProfileId),
+    index('idx_service_bookings_pool').on(table.panenPoolId),
+  ],
+)
+
+export const qualityInspections = mysqlTable(
+  'quality_inspections',
+  {
+    id: uuidPk(),
+    supplyBatchId: char('supply_batch_id', { length: 36 })
+      .notNull()
+      .references(() => supplyBatches.id, { onDelete: 'cascade' }),
+    serviceBookingId: char('service_booking_id', { length: 36 }).references(() => serviceBookings.id, {
+      onDelete: 'set null',
+    }),
+    inspectorUserId: char('inspector_user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    inspectionDate: timestamp('inspection_date').notNull(),
+    standardSnapshot: json('standard_snapshot').$type<Record<string, string>>(),
+    passedQuantity: decimal('passed_quantity', { precision: 12, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    rejectedQuantity: decimal('rejected_quantity', { precision: 12, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    result: mysqlEnum('result', ['passed', 'partially_passed', 'rejected']),
+    grade: varchar('grade', { length: 40 }),
+    photos: json('photos').$type<string[]>(),
+    notes: text('notes'),
+    status: mysqlEnum('status', ['draft', 'submitted', 'reviewed', 'reinspection_required', 'voided'])
+      .notNull()
+      .default('draft'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_quality_inspections_batch').on(table.supplyBatchId),
+    index('idx_quality_inspections_booking').on(table.serviceBookingId),
+  ],
+)
+
+export const serviceReports = mysqlTable(
+  'service_reports',
+  {
+    id: uuidPk(),
+    serviceBookingId: char('service_booking_id', { length: 36 })
+      .notNull()
+      .references(() => serviceBookings.id, { onDelete: 'cascade' }),
+    submittedBy: char('submitted_by', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    reportData: json('report_data').$type<Record<string, unknown>>().notNull(),
+    attachments: json('attachments').$type<string[]>(),
+    status: mysqlEnum('status', ['draft', 'submitted', 'accepted', 'revision_requested'])
+      .notNull()
+      .default('submitted'),
+    submittedAt: timestamp('submitted_at'),
+    reviewedAt: timestamp('reviewed_at'),
+    ...timestamps,
+  },
+  (table) => [index('idx_service_reports_booking').on(table.serviceBookingId)],
+)
+
+export type UserRow = typeof users.$inferSelect
+export type BuyerRequestRow = typeof buyerRequests.$inferSelect
+export type PanenPoolRow = typeof panenPools.$inferSelect
+export type SupplierOfferRow = typeof supplierOffers.$inferSelect
+export type SupplyBatchRow = typeof supplyBatches.$inferSelect
+export type QualityInspectionRow = typeof qualityInspections.$inferSelect
+export type ServiceBookingRow = typeof serviceBookings.$inferSelect

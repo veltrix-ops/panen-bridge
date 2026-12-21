@@ -1,0 +1,58 @@
+import { count } from 'drizzle-orm'
+import type { DemoCountsDto, DemoSummaryDto } from '../../shared/dto'
+import { db } from '../db/client'
+import {
+  buyerRequests,
+  commodities,
+  panenPools,
+  qualityInspections,
+  serviceBookings,
+  serviceOfferings,
+  serviceProviderProfiles,
+  serviceQuotations,
+  serviceRequests,
+  supplierOffers,
+  supplyBatches,
+  users,
+} from '../db/schema'
+import { getPoolSummary } from './poolSummary'
+
+async function countRows(query: Promise<{ value: number }[]>): Promise<number> {
+  const rows = await query
+  return rows[0]?.value ?? 0
+}
+
+/**
+ * Repository ringkasan data demo lintas entitas.
+ * Dipakai endpoint /api/demo/summary dan skrip verifikasi konsistensi.
+ */
+export async function getDemoOverview(): Promise<DemoSummaryDto> {
+  const poolRows = await db.select({ id: panenPools.id }).from(panenPools).limit(1)
+  const poolId = poolRows[0]?.id ?? null
+  const summary = poolId ? await getPoolSummary(poolId) : null
+
+  const roleRows = await db
+    .select({ role: users.role, total: count() })
+    .from(users)
+    .groupBy(users.role)
+
+  const usersByRole: Record<string, number> = {}
+  for (const row of roleRows) usersByRole[row.role] = row.total
+
+  const counts: DemoCountsDto = {
+    usersByRole,
+    commodities: await countRows(db.select({ value: count() }).from(commodities)),
+    requests: await countRows(db.select({ value: count() }).from(buyerRequests)),
+    pools: await countRows(db.select({ value: count() }).from(panenPools)),
+    offers: await countRows(db.select({ value: count() }).from(supplierOffers)),
+    batches: await countRows(db.select({ value: count() }).from(supplyBatches)),
+    inspections: await countRows(db.select({ value: count() }).from(qualityInspections)),
+    providers: await countRows(db.select({ value: count() }).from(serviceProviderProfiles)),
+    offerings: await countRows(db.select({ value: count() }).from(serviceOfferings)),
+    serviceRequests: await countRows(db.select({ value: count() }).from(serviceRequests)),
+    quotations: await countRows(db.select({ value: count() }).from(serviceQuotations)),
+    bookings: await countRows(db.select({ value: count() }).from(serviceBookings)),
+  }
+
+  return { counts, poolId, summary }
+}

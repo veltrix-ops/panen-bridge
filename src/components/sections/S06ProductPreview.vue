@@ -30,11 +30,11 @@ const resultLabel = {
     <AppContainer>
       <SectionHeading :eyebrow="copy.eyebrow" :title="copy.h2" :lead="copy.lead" />
 
-      <div class="mt-10 grid gap-6 lg:grid-cols-3">
+      <div class="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <figure
           role="img"
           :aria-label="`${copy.panels.pool.title}: pratinjau ilustratif progres pool dengan tiga metrik terpisah dan data demo`"
-          class="flex flex-col rounded-lg border border-border bg-surface shadow-card"
+          class="flex min-w-0 flex-col rounded-lg border border-border bg-surface shadow-card"
         >
           <div class="flex items-start justify-between gap-3 border-b border-border p-4">
             <div>
@@ -93,7 +93,7 @@ const resultLabel = {
         <figure
           role="img"
           :aria-label="`${copy.panels.proof.title}: pratinjau ilustratif tabel batch dengan hasil pemeriksaan, data demo, catatan inspeksi operasional bukan sertifikat ekspor`"
-          class="flex flex-col rounded-lg border border-border bg-surface shadow-card"
+          class="flex min-w-0 flex-col rounded-lg border border-border bg-surface shadow-card"
         >
           <div class="flex items-start justify-between gap-3 border-b border-border p-4">
             <div>
@@ -140,7 +140,7 @@ const resultLabel = {
         <figure
           role="img"
           :aria-label="`${copy.panels.partner.title}: pratinjau kartu mitra layanan dengan layanan, cakupan, kapasitas, status verifikasi, data demo`"
-          class="flex flex-col rounded-lg border border-border bg-surface shadow-card"
+          class="flex min-w-0 flex-col rounded-lg border border-border bg-surface shadow-card"
         >
           <div class="flex items-start justify-between gap-3 border-b border-border p-4">
             <div>

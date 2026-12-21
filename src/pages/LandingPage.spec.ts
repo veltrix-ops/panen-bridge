@@ -1,9 +1,16 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import App from './App.vue'
+import LandingPage from './LandingPage.vue'
 
 function mountPage() {
-  return mount(App, { attachTo: document.body })
+  return mount(LandingPage, {
+    attachTo: document.body,
+    global: {
+      stubs: {
+        RouterLink: { template: '<a><slot /></a>' },
+      },
+    },
+  })
 }
 
 describe('landing page smoke test', () => {
@@ -15,9 +22,21 @@ describe('landing page smoke test', () => {
     expect(headings[0]?.text()).toContain('Gabungkan pasokan dari banyak pemasok lokal')
   })
 
-  it('renders all twelve sections', () => {
+  it('renders all landing sections', () => {
     const wrapper = mountPage()
-    const ids = ['top', 'problem', 'ecosystem', 'how-it-works', 'preview', 'audiences', 'trust', 'commodities', 'faq', 'join', 'contact']
+    const ids = [
+      'top',
+      'problem',
+      'ecosystem',
+      'how-it-works',
+      'preview',
+      'audiences',
+      'trust',
+      'commodities',
+      'faq',
+      'join',
+      'contact',
+    ]
 
     for (const id of ids) {
       expect(wrapper.find(`#${id}`).exists(), `section #${id} missing`).toBe(true)
@@ -51,7 +70,7 @@ describe('landing page smoke test', () => {
   })
 
   it('preselects a role when an audience CTA is used', async () => {
-    const { joinIntent } = await import('./lib/joinIntent')
+    const { joinIntent } = await import('../lib/joinIntent')
     joinIntent.role = 'partner'
 
     const wrapper = mountPage()
@@ -60,5 +79,11 @@ describe('landing page smoke test', () => {
     const checked = wrapper.find('input[name="role"]:checked')
     expect(checked.exists()).toBe(true)
     expect((checked.element as HTMLInputElement).value).toBe('partner')
+  })
+
+  it('links to the demo login', () => {
+    const wrapper = mountPage()
+    const loginLink = wrapper.findAll('a').find((link) => link.text().includes('Masuk demo'))
+    expect(loginLink).toBeDefined()
   })
 })

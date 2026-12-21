@@ -39,6 +39,7 @@ export const content = {
       { label: 'FAQ', href: '#faq' },
     ] satisfies NavItem[],
     cta: 'Join PanenBridge',
+    login: 'Masuk demo',
     menuOpen: 'Buka menu',
     menuClose: 'Tutup menu',
   },

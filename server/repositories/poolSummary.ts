@@ -1,0 +1,176 @@
+import { desc, eq, inArray } from 'drizzle-orm'
+import {
+  computePoolTotals,
+  type BatchQuantityRow,
+  type OfferQuantityRow,
+} from '../../shared/quantities'
+import type {
+  BatchBreakdownDto,
+  OfferBreakdownDto,
+  PoolSummaryDto,
+} from '../../shared/dto'
+import { db } from '../db/client'
+import {
+  buyerRequests,
+  commodities,
+  panenPools,
+  qualityInspections,
+  supplierOffers,
+  supplierProfiles,
+  supplyBatches,
+} from '../db/schema'
+
+/**
+ * Repository baca untuk satu PanenPool.
+ * Semua angka turunan (committed/received/QC-passed) dihitung di sini dari
+ * shared/quantities.ts sehingga KPI dan detail memakai sumber yang sama.
+ */
+export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | null> {
+  const poolRows = await db
+    .select({
+      poolId: panenPools.id,
+      poolStatus: panenPools.status,
+      intakeOpen: panenPools.intakeOpen,
+      requestId: buyerRequests.id,
+      title: buyerRequests.title,
+      targetQuantity: buyerRequests.targetQuantity,
+      unit: buyerRequests.unit,
+      destination: buyerRequests.destination,
+      deadline: buyerRequests.deadline,
+      requiredServices: buyerRequests.requiredServices,
+      requestStatus: buyerRequests.status,
+      commodityName: commodities.name,
+    })
+    .from(panenPools)
+    .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
+    .where(eq(panenPools.id, poolId))
+    .limit(1)
+
+  const row = poolRows[0]
+  if (!row) return null
+
+  const offerRows = await db
+    .select({
+      id: supplierOffers.id,
+      supplierName: supplierProfiles.supplierName,
+      status: supplierOffers.status,
+      offeredQuantity: supplierOffers.offeredQuantity,
+      acceptedQuantity: supplierOffers.acceptedQuantity,
+      committedQuantity: supplierOffers.committedQuantity,
+    })
+    .from(supplierOffers)
+    .innerJoin(supplierProfiles, eq(supplierOffers.supplierProfileId, supplierProfiles.id))
+    .where(eq(supplierOffers.panenPoolId, poolId))
+    .orderBy(supplierProfiles.supplierName)
+
+  const batchRows = await db
+    .select({
+      id: supplyBatches.id,
+      offerId: supplyBatches.supplierOfferId,
+      code: supplyBatches.batchCode,
+      supplierName: supplierProfiles.supplierName,
+      status: supplyBatches.status,
+      receivedQuantity: supplyBatches.receivedQuantity,
+    })
+    .from(supplyBatches)
+    .innerJoin(supplierProfiles, eq(supplyBatches.supplierProfileId, supplierProfiles.id))
+    .where(eq(supplyBatches.panenPoolId, poolId))
+    .orderBy(supplyBatches.batchCode)
+
+  const batchIds = batchRows.map((batch) => batch.id)
+  const inspectionRows = batchIds.length
+    ? await db
+        .select({
+          batchId: qualityInspections.supplyBatchId,
+          passedQuantity: qualityInspections.passedQuantity,
+          rejectedQuantity: qualityInspections.rejectedQuantity,
+          result: qualityInspections.result,
+          status: qualityInspections.status,
+          inspectionDate: qualityInspections.inspectionDate,
+        })
+        .from(qualityInspections)
+        .where(inArray(qualityInspections.supplyBatchId, batchIds))
+        .orderBy(desc(qualityInspections.inspectionDate))
+    : []
+
+  const latestInspection = new Map<string, (typeof inspectionRows)[number]>()
+  for (const inspection of inspectionRows) {
+    if (inspection.status === 'voided') continue
+    if (!latestInspection.has(inspection.batchId)) latestInspection.set(inspection.batchId, inspection)
+  }
+
+  const batchesWithOffer = batchRows.map((batch) => {
+    const inspection = latestInspection.get(batch.id)
+    const dto: BatchBreakdownDto = {
+      id: batch.id,
+      code: batch.code,
+      supplierName: batch.supplierName,
+      status: batch.status,
+      receivedQuantity: batch.receivedQuantity,
+      passedQuantity: inspection?.passedQuantity ?? 0,
+      rejectedQuantity: inspection?.rejectedQuantity ?? 0,
+      result: inspection?.result ?? null,
+    }
+    return { offerId: batch.offerId, dto }
+  })
+  const batches: BatchBreakdownDto[] = batchesWithOffer.map((entry) => entry.dto)
+
+  const offers: OfferBreakdownDto[] = offerRows.map((offer) => {
+    const ownBatches = batchesWithOffer
+      .filter((entry) => entry.offerId === offer.id)
+      .map((entry) => entry.dto)
+    return {
+      id: offer.id,
+      supplierName: offer.supplierName,
+      status: offer.status,
+      offeredQuantity: offer.offeredQuantity,
+      acceptedQuantity: offer.acceptedQuantity,
+      committedQuantity: offer.committedQuantity,
+      receivedQuantity: ownBatches.reduce((total, batch) => total + batch.receivedQuantity, 0),
+      passedQuantity: ownBatches.reduce((total, batch) => total + batch.passedQuantity, 0),
+      rejectedQuantity: ownBatches.reduce((total, batch) => total + batch.rejectedQuantity, 0),
+    }
+  })
+
+  const offerQuantities: OfferQuantityRow[] = offers.map((offer) => ({
+    offeredQuantity: offer.offeredQuantity,
+    acceptedQuantity: offer.acceptedQuantity,
+    committedQuantity: offer.committedQuantity,
+    status: offer.status,
+  }))
+
+  const batchQuantities: BatchQuantityRow[] = batches.map((batch) => ({
+    receivedQuantity: batch.receivedQuantity,
+    passedQuantity: batch.passedQuantity,
+    rejectedQuantity: batch.rejectedQuantity,
+  }))
+
+  const totals = computePoolTotals({
+    targetQuantity: row.targetQuantity,
+    offers: offerQuantities,
+    batches: batchQuantities,
+  })
+
+  return {
+    request: {
+      id: row.requestId,
+      title: row.title,
+      commodity: row.commodityName,
+      targetQuantity: row.targetQuantity,
+      unit: row.unit,
+      destination: row.destination,
+      deadline: row.deadline,
+      requiredServices: row.requiredServices,
+      status: row.requestStatus,
+    },
+    pool: {
+      id: row.poolId,
+      status: row.poolStatus,
+      intakeOpen: row.intakeOpen,
+    },
+    totals,
+    offers,
+    batches,
+  }
+}

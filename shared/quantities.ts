@@ -1,0 +1,110 @@
+/**
+ * Aturan hitung kuantitas PanenBridge (PRD §5.3, §6.5).
+ * Dipakai oleh API, tes, dan (bila perlu) UI — jangan diduplikasi di halaman.
+ */
+
+export function ratioPercent(part: number, whole: number): number {
+  if (whole <= 0) return 0
+  return Math.round((part / whole) * 1000) / 10
+}
+
+export interface OfferQuantityRow {
+  offeredQuantity: number
+  acceptedQuantity: number | null
+  committedQuantity: number
+  status: string
+}
+
+export interface BatchQuantityRow {
+  receivedQuantity: number
+  passedQuantity: number
+  rejectedQuantity: number
+}
+
+const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0)
+
+/** Hanya offer yang sudah committed (diterima + dikonfirmasi) yang dihitung. */
+export function sumCommitted(offers: OfferQuantityRow[]): number {
+  return sum(
+    offers
+      .filter((offer) => offer.status !== 'submitted' && offer.status !== 'pending_approval')
+      .map((offer) => offer.committedQuantity),
+  )
+}
+
+export function sumOffered(offers: OfferQuantityRow[]): number {
+  return sum(offers.map((offer) => offer.offeredQuantity))
+}
+
+export function sumReceived(batches: BatchQuantityRow[]): number {
+  return sum(batches.map((batch) => batch.receivedQuantity))
+}
+
+export function sumPassed(batches: BatchQuantityRow[]): number {
+  return sum(batches.map((batch) => batch.passedQuantity))
+}
+
+export function sumRejected(batches: BatchQuantityRow[]): number {
+  return sum(batches.map((batch) => batch.rejectedQuantity))
+}
+
+export function passRate(passedQuantity: number, receivedQuantity: number): number {
+  return ratioPercent(passedQuantity, receivedQuantity)
+}
+
+export interface PoolTotals {
+  targetQuantity: number
+  committedQuantity: number
+  receivedQuantity: number
+  passedQuantity: number
+  rejectedQuantity: number
+  passRate: number
+  shortfallQuantity: number
+  commitmentProgress: number
+  receivedProgress: number
+  passedProgress: number
+}
+
+export function computePoolTotals(input: {
+  targetQuantity: number
+  offers: OfferQuantityRow[]
+  batches: BatchQuantityRow[]
+}): PoolTotals {
+  const committedQuantity = sumCommitted(input.offers)
+  const receivedQuantity = sumReceived(input.batches)
+  const passedQuantity = sumPassed(input.batches)
+  const rejectedQuantity = sumRejected(input.batches)
+
+  return {
+    targetQuantity: input.targetQuantity,
+    committedQuantity,
+    receivedQuantity,
+    passedQuantity,
+    rejectedQuantity,
+    passRate: passRate(passedQuantity, receivedQuantity),
+    shortfallQuantity: Math.max(input.targetQuantity - passedQuantity, 0),
+    commitmentProgress: ratioPercent(committedQuantity, input.targetQuantity),
+    receivedProgress: ratioPercent(receivedQuantity, input.targetQuantity),
+    passedProgress: ratioPercent(passedQuantity, input.targetQuantity),
+  }
+}
+
+export interface InspectionCheck {
+  ok: boolean
+  message?: string
+}
+
+/** passed + rejected tidak boleh melebihi received (PRD §6.5). */
+export function validateInspectionQuantities(input: {
+  receivedQuantity: number
+  passedQuantity: number
+  rejectedQuantity: number
+}): InspectionCheck {
+  if (input.passedQuantity < 0 || input.rejectedQuantity < 0) {
+    return { ok: false, message: 'Kuantitas tidak boleh negatif.' }
+  }
+  if (input.passedQuantity + input.rejectedQuantity > input.receivedQuantity) {
+    return { ok: false, message: 'Passed + rejected tidak boleh melebihi received.' }
+  }
+  return { ok: true }
+}

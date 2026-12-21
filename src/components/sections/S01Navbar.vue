@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { Menu, Sprout, X } from '@lucide/vue'
 import { content } from '../../content/landing'
 import AppButton from '../ui/AppButton.vue'
@@ -56,7 +57,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </a>
         </nav>
 
-        <div class="hidden lg:block">
+        <div class="hidden items-center gap-4 lg:flex">
+          <RouterLink
+            to="/login"
+            class="text-sm font-medium text-muted-strong transition-colors duration-150 hover:text-primary"
+          >
+            {{ content.nav.login }}
+          </RouterLink>
           <AppButton href="#join">{{ content.nav.cta }}</AppButton>
         </div>
 
@@ -92,6 +99,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <AppButton href="#join" class="mt-3 w-full" @click="closeMenu">
           {{ content.nav.cta }}
         </AppButton>
+        <RouterLink
+          to="/login"
+          class="mt-2 flex h-11 w-full items-center justify-center rounded-md border border-border text-sm font-medium text-text"
+          @click="closeMenu"
+        >
+          {{ content.nav.login }}
+        </RouterLink>
       </div>
     </AppContainer>
   </header>

@@ -1,59 +1,53 @@
 # checkpoint.md — Status Proyek
 
 > Diperbarui: 21 Desember 2026
-> Acuan: `planning.md` §11 (Fase 0–6), `analysis.md` (D1–D12, Q1–Q14)
+> Acuan: `docs/PANENBRIDGE_MVP_ROADMAP.md` (Fase 0–7), `docs/PANENBRIDGE_PRODUCT_SPEC.md`
 
-## Confirmed product decisions
+## Confirmed decisions
 
-| ID | Keputusan | Status |
+| Area | Keputusan | Status |
 |---|---|---|
-| D1 | Landing page tunggal, 12 section S01–S12, navigasi anchor | Disetujui |
-| D2 / Q1 | Bahasa utama **Indonesia** (override default Inggris) | Disetujui koordinator 21 Des 2026 |
-| D3 | Konversi utama formulir minat "Join PanenBridge" berbasis peran | Disetujui |
-| D4 | Tanpa UI login/registrasi | Disetujui |
-| D5 | Dasbor hanya mockup statis bertanda | Disetujui |
-| D7 | Tiga metrik kuantitas selalu terpisah, dari `demoData` | Disetujui |
-| D8 | Tanpa bukti rekaan | Disetujui |
-| D10 / Q4 | Tanpa backend; formulir mode demo eksplisit + service layer | Disetujui (default) |
-| Stack | Vite + Vue 3 + TypeScript + Tailwind v4; hosting Vercel statis | Disetujui 21 Des 2026 |
-| Q3 | Kontak placeholder bertanda | Default |
-| Q5 | Komoditas hanya cabai merah | Default |
-| Q7 | Tanpa harga/model pendapatan | Default |
-| Q9 | "Konsep tahap awal; contoh bersifat ilustratif" | Default |
+| Frontend | Vue 3.5 + Vite 8 + TypeScript + Tailwind v4 | Disetujui |
+| Backend | **Hono 5** di Node 22 (tanpa Vercel, tanpa Docker) | Disetujui 21 Des 2026 |
+| Database | **MySQL lokal 8.0.43**, via Drizzle ORM + mysql2 | Disetujui 21 Des 2026 |
+| Auth | Login demo **nyata** (sesi MySQL + cookie httpOnly + argon2id), aktor fiktif | Disetujui |
+| Upload batch | Placeholder dulu (tanpa storage) | Disetujui |
+| Bahasa UI | Indonesia (istilah modul tetap PanenBridge/PanenPool/PanenProof/PanenPartner) | Disetujui |
+| Konfigurasi lokal | Hanya `DATABASE_URL` di `.env`; tidak ada path instalasi MySQL/service yang di-hardcode. Panduan: `docs/RUN_LOCAL.md` | Disetujui 21 Des 2026 |
+| Dev runner | `dev:api` memakai `tsx server/index.ts` (tanpa watch) karena `tsx watch` macet di bawah `concurrently` pada Windows; proxy Vite memakai `127.0.0.1` | Diperbaiki 21 Des 2026 |
+| CSRF origin | Request same-origin selalu diizinkan (mendukung `serve` di 8787); `APP_ORIGIN` hanya untuk origin tambahan | Diperbaiki 21 Des 2026 |
+| Cakupan | Landing page utuh + Fase 1–3 selesai; halaman Fase 4–7 masih template | Disetujui |
 
-Perubahan yang dicatat: `D2/Q1` berubah dari Inggris ke Indonesia; redaksi penafian PanenProof ditampilkan dalam bahasa Indonesia **plus** kalimat Inggris asli; label CTA utama tetap "Join PanenBridge".
-
-## Development phase status
+## Status fase (roadmap)
 
 | Fase | Status | Catatan |
 |---|---|---|
-| 0 — Analisis & penguncian cakupan | **Selesai** | CP0 disetujui: stack + bahasa + form mode demo |
-| 1 — Copywriting | **Selesai (v1)** | Copy Indonesia di `src/content/landing.ts`, `demoData` + tes hijau |
-| 2 — Arsitektur informasi | **Selesai** | Anchor kontrak `#top,#problem,#ecosystem,#how-it-works,#preview,#audiences,#trust,#commodities,#faq,#join,#contact` |
-| 3a — Pembekuan token | **Selesai** | `src/styles/tokens.css` (nilai §5.1–5.3) |
-| 3b — Spesifikasi desain | Sebagian | Komponen §6 diimplementasikan langsung; dokumen `design/` belum ditulis |
-| 4 — Implementasi | **Selesai (kerangka statis)** | S01–S12 tampil, berbasis konten, responsif |
-| 5 — Interaksi & QA responsif | Sebagian | Stepper, tabs, akordeon, menu mobile, form tervalidasi, smooth scroll, reduced-motion aktif. Belum: scrollspy, animasi reveal, audit keyboard penuh |
-| 6 — QA & persiapan kompetisi | Belum | Perlu lintas-perangkat, Lighthouse, `docs/qa-report.md`, paket presentasi, deploy |
+| 0 — Audit & pengamanan | **Selesai** | Baseline commit `e4a2b1f`, landing utuh |
+| 1 — App foundation | **Selesai** | Router, layout, navigasi role, primitif (`AppInput`, `AppSelect`, `EmptyState`), uji responsif 390/768/1280 |
+| 2 — Demo login | **Selesai** | 7 akun demo, sesi nyata, guard role, 403/404, redirect & logout terverifikasi di browser |
+| 3 — Data demo | **Selesai** | SQL schema/seed, repository `getPoolSummary`/`getDemoOverview`, `/api/demo/summary`, `db:verify` 28/28 |
+| 4 — PanenPool | **Template** | 8 halaman buyer + 5 supplier kosong; endpoint 501 |
+| 5 — PanenProof | **Template** | Halaman proof/batch kosong; endpoint 501 |
+| 6 — PanenPartner | **Template** | 5 halaman provider + 2 buyer kosong; endpoint 501 |
+| 7 — Polish & QA | **Belum** | Rehearsal demo & paket presentasi belum |
 
-## Verification (terakhir dijalankan 21 Des 2026)
+## Verifikasi (21 Des 2026)
 
 | Perintah | Hasil |
 |---|---|
-| `npm run typecheck` | lolos (0 error) |
-| `npm run test` | 3 file, 16 tes lolos |
-| `npm run build` | lolos; `dist/` 129 kB JS (44 kB gzip), CSS 33 kB (8 kB gzip) |
-| `npm run preview` | HTTP 200 |
+| `npm run typecheck` | lolos |
+| `npm run test` | 7 file, **33 tes lolos** |
+| `npm run build` | lolos; landing & login dipisah chunk |
+| `npm run db:init` | 7 user, 3 offer, 3 batch |
+| `npm run db:verify` | **28/28** pemeriksaan konsistensi lolos |
+| `npm run ui:check` | **33/33** pemeriksaan UI lolos (Chrome headless, 390/768/1280) |
+| Uji API | login 200, `/api/me` 200, password salah 401, role salah 403, logout 200, `/api/demo/summary` 200, stub 501 |
 
 ## Known gaps / next steps
 
-1. Scrollspy nav aktif (P1) dan animasi reveal (P1) belum diimplementasikan.
-2. Audit aksesibilitas keyboard menyeluruh + uji 360/768/1280–1440 belum dilakukan dengan browser.
-3. Lighthouse belum diukur.
-4. `docs/qa-report.md` dan paket presentasi belum dibuat.
-5. Gambar/foto berlisensi belum ada — mockup memakai panel desain dan placeholder netral.
-6. Log klaim (`claims-log.md`) belum dipisah sebagai dokumen; klaim sudah dibatasi di copy.
-
-## Pemilik berikutnya
-
-Fase 5 → 6: QA interaksi & aksesibilitas, deploy Vercel, paket presentasi.
+1. Isi Fase 4 (PanenPool): query Drizzle pada halaman, transaksi accept offer, panel tiga metrik.
+2. Isi Fase 5 (PanenProof): batch, inspeksi, validasi `passed + rejected <= received`.
+3. Isi Fase 6 (PanenPartner): direktori, quotation, booking, laporan.
+4. Fase 7: rehearsal browser penuh, aksesibilitas menyeluruh, paket presentasi.
+5. Upload foto batch tetap placeholder sampai storage ditentukan.
+6. Jangan commit `.env`; kredensial database hanya lokal.

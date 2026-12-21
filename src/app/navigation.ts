@@ -1,0 +1,27 @@
+import type { Role } from '../../shared/roles'
+
+export interface AppNavItem {
+  label: string
+  to: string
+  exact?: boolean
+}
+
+export const NAV_BY_ROLE: Record<Role, AppNavItem[]> = {
+  buyer: [
+    { label: 'Dashboard', to: '/app/buyer', exact: true },
+    { label: 'Permintaan (RFQ)', to: '/app/buyer/requests' },
+    { label: 'Buat permintaan', to: '/app/buyer/requests/create' },
+    { label: 'Mitra layanan', to: '/app/buyer/partners' },
+  ],
+  supplier: [
+    { label: 'Dashboard', to: '/app/supplier', exact: true },
+    { label: 'Cari permintaan', to: '/app/supplier/requests' },
+    { label: 'Kontribusi saya', to: '/app/supplier/contributions' },
+  ],
+  service_provider: [
+    { label: 'Dashboard', to: '/app/provider', exact: true },
+    { label: 'Permintaan layanan', to: '/app/provider/requests' },
+    { label: 'Booking', to: '/app/provider/bookings' },
+  ],
+  admin: [{ label: 'Ringkasan', to: '/app/admin', exact: true }],
+}

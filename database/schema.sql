@@ -1,0 +1,379 @@
+-- ============================================================================
+-- PanenBridge — Skema database MVP (MySQL 8+)
+-- ----------------------------------------------------------------------------
+-- File ini adalah DDL yang dapat dibaca langsung di GitHub.
+-- Jalankan lewat: `npm run db:init` (butuh MySQL lokal sudah berjalan).
+-- Skema Drizzle di server/db/schema.ts mencerminkan file ini.
+-- ============================================================================
+
+CREATE DATABASE IF NOT EXISTS panenbridge
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_0900_ai_ci;
+
+USE panenbridge;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS service_reports;
+DROP TABLE IF EXISTS quality_inspections;
+DROP TABLE IF EXISTS service_bookings;
+DROP TABLE IF EXISTS service_quotations;
+DROP TABLE IF EXISTS service_requests;
+DROP TABLE IF EXISTS service_locations;
+DROP TABLE IF EXISTS service_offerings;
+DROP TABLE IF EXISTS supply_batches;
+DROP TABLE IF EXISTS supplier_offers;
+DROP TABLE IF EXISTS panen_pools;
+DROP TABLE IF EXISTS buyer_requests;
+DROP TABLE IF EXISTS commodities;
+DROP TABLE IF EXISTS service_provider_profiles;
+DROP TABLE IF EXISTS supplier_profiles;
+DROP TABLE IF EXISTS buyer_profiles;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS users;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ----------------------------------------------------------------------------
+-- Akun & sesi
+-- ----------------------------------------------------------------------------
+CREATE TABLE users (
+  id CHAR(36) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('buyer', 'supplier', 'service_provider', 'admin') NOT NULL,
+  account_status ENUM('active', 'suspended') NOT NULL DEFAULT 'active',
+  email_verified_at TIMESTAMP NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_users_email (email)
+) ENGINE = InnoDB;
+
+CREATE TABLE sessions (
+  id CHAR(64) NOT NULL COMMENT 'SHA-256 hex dari token sesi (token asli hanya di cookie)',
+  user_id CHAR(36) NOT NULL,
+  expires_at TIMESTAMP NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_sessions_user (user_id),
+  KEY idx_sessions_expires (expires_at),
+  CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- Profil per peran
+-- ----------------------------------------------------------------------------
+CREATE TABLE buyer_profiles (
+  id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  company_name VARCHAR(160) NOT NULL,
+  country VARCHAR(80) NOT NULL,
+  business_type VARCHAR(80) NOT NULL,
+  contact_person VARCHAR(120) NOT NULL,
+  phone VARCHAR(40) NOT NULL,
+  address VARCHAR(255) NOT NULL,
+  verification_status ENUM('unverified', 'pending', 'verified', 'rejected') NOT NULL DEFAULT 'unverified',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_buyer_profiles_user (user_id),
+  CONSTRAINT fk_buyer_profiles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE supplier_profiles (
+  id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  supplier_name VARCHAR(160) NOT NULL,
+  supplier_type VARCHAR(80) NOT NULL,
+  location VARCHAR(160) NOT NULL,
+  contact_person VARCHAR(120) NOT NULL,
+  phone VARCHAR(40) NOT NULL,
+  estimated_capacity DECIMAL(12, 2) NULL,
+  capacity_unit VARCHAR(16) NOT NULL DEFAULT 'kg',
+  verification_status ENUM('unverified', 'pending', 'verified', 'rejected') NOT NULL DEFAULT 'unverified',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_supplier_profiles_user (user_id),
+  CONSTRAINT fk_supplier_profiles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE service_provider_profiles (
+  id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  company_name VARCHAR(160) NOT NULL,
+  contact_person VARCHAR(120) NOT NULL,
+  phone VARCHAR(40) NOT NULL,
+  description TEXT NULL,
+  verification_status ENUM('unverified', 'pending', 'verified', 'rejected') NOT NULL DEFAULT 'unverified',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_provider_profiles_user (user_id),
+  CONSTRAINT fk_provider_profiles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- Master komoditas
+-- ----------------------------------------------------------------------------
+CREATE TABLE commodities (
+  id CHAR(36) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  category VARCHAR(80) NOT NULL,
+  description TEXT NULL,
+  image_url VARCHAR(255) NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- PanenPool: RFQ -> pool -> offer
+-- ----------------------------------------------------------------------------
+CREATE TABLE buyer_requests (
+  id CHAR(36) NOT NULL,
+  buyer_profile_id CHAR(36) NOT NULL,
+  title VARCHAR(160) NOT NULL,
+  commodity_id CHAR(36) NOT NULL,
+  target_quantity DECIMAL(12, 2) NOT NULL,
+  unit VARCHAR(16) NOT NULL DEFAULT 'kg',
+  target_price_min DECIMAL(12, 2) NULL,
+  target_price_max DECIMAL(12, 2) NULL,
+  quality_specification JSON NOT NULL,
+  quality_specification_snapshot JSON NULL,
+  destination VARCHAR(160) NOT NULL,
+  deadline DATE NOT NULL,
+  required_services JSON NOT NULL,
+  notes TEXT NULL,
+  status ENUM('draft', 'open', 'partially_fulfilled', 'fulfilled', 'closed', 'cancelled') NOT NULL DEFAULT 'open',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_buyer_requests_buyer (buyer_profile_id),
+  KEY idx_buyer_requests_status (status),
+  CONSTRAINT chk_buyer_requests_target CHECK (target_quantity > 0),
+  CONSTRAINT fk_buyer_requests_buyer FOREIGN KEY (buyer_profile_id) REFERENCES buyer_profiles (id),
+  CONSTRAINT fk_buyer_requests_commodity FOREIGN KEY (commodity_id) REFERENCES commodities (id)
+) ENGINE = InnoDB;
+
+CREATE TABLE panen_pools (
+  id CHAR(36) NOT NULL,
+  buyer_request_id CHAR(36) NOT NULL,
+  status ENUM('open', 'target_reached', 'intake_closed', 'in_collection', 'quality_check', 'completed', 'reopened', 'cancelled')
+    NOT NULL DEFAULT 'open',
+  intake_open BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_panen_pools_request (buyer_request_id),
+  CONSTRAINT fk_panen_pools_request FOREIGN KEY (buyer_request_id) REFERENCES buyer_requests (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE supplier_offers (
+  id CHAR(36) NOT NULL,
+  panen_pool_id CHAR(36) NOT NULL,
+  supplier_profile_id CHAR(36) NOT NULL,
+  offered_quantity DECIMAL(12, 2) NOT NULL,
+  accepted_quantity DECIMAL(12, 2) NULL,
+  committed_quantity DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  proposed_price DECIMAL(12, 2) NULL,
+  availability_date DATE NULL,
+  notes TEXT NULL,
+  status ENUM(
+    'submitted', 'pending_approval', 'accepted', 'rejected', 'committed',
+    'harvesting', 'ready_for_pickup', 'partially_received', 'received',
+    'cancelled', 'failed'
+  ) NOT NULL DEFAULT 'submitted',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_supplier_offers_pool (panen_pool_id),
+  KEY idx_supplier_offers_supplier (supplier_profile_id),
+  KEY idx_supplier_offers_status (status),
+  CONSTRAINT chk_supplier_offers_offered CHECK (offered_quantity > 0),
+  CONSTRAINT chk_supplier_offers_accepted CHECK (accepted_quantity IS NULL OR accepted_quantity >= 0),
+  CONSTRAINT chk_supplier_offers_committed CHECK (committed_quantity >= 0),
+  CONSTRAINT fk_supplier_offers_pool FOREIGN KEY (panen_pool_id) REFERENCES panen_pools (id) ON DELETE CASCADE,
+  CONSTRAINT fk_supplier_offers_supplier FOREIGN KEY (supplier_profile_id) REFERENCES supplier_profiles (id)
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- PanenProof: batch & inspeksi mutu
+-- ----------------------------------------------------------------------------
+CREATE TABLE supply_batches (
+  id CHAR(36) NOT NULL,
+  supplier_offer_id CHAR(36) NOT NULL,
+  panen_pool_id CHAR(36) NOT NULL,
+  supplier_profile_id CHAR(36) NOT NULL,
+  batch_code VARCHAR(40) NOT NULL,
+  expected_quantity DECIMAL(12, 2) NULL,
+  received_quantity DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  received_at TIMESTAMP NULL DEFAULT NULL,
+  location VARCHAR(190) NULL,
+  packaging_condition VARCHAR(160) NULL,
+  photos JSON NULL,
+  status ENUM('expected', 'received', 'inspection_pending', 'partially_passed', 'passed', 'rejected', 'reinspection_required')
+    NOT NULL DEFAULT 'expected',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_supply_batches_code (batch_code),
+  KEY idx_supply_batches_pool (panen_pool_id),
+  KEY idx_supply_batches_offer (supplier_offer_id),
+  CONSTRAINT chk_supply_batches_received CHECK (received_quantity >= 0),
+  CONSTRAINT fk_supply_batches_offer FOREIGN KEY (supplier_offer_id) REFERENCES supplier_offers (id),
+  CONSTRAINT fk_supply_batches_pool FOREIGN KEY (panen_pool_id) REFERENCES panen_pools (id),
+  CONSTRAINT fk_supply_batches_supplier FOREIGN KEY (supplier_profile_id) REFERENCES supplier_profiles (id)
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- PanenPartner: layanan, permintaan, penawaran, booking
+-- ----------------------------------------------------------------------------
+CREATE TABLE service_offerings (
+  id CHAR(36) NOT NULL,
+  provider_profile_id CHAR(36) NOT NULL,
+  service_type VARCHAR(80) NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  description TEXT NULL,
+  supported_commodities JSON NULL,
+  capacity DECIMAL(12, 2) NULL,
+  capacity_unit VARCHAR(40) NULL,
+  coverage_areas VARCHAR(255) NULL,
+  indicative_price DECIMAL(14, 2) NULL,
+  availability VARCHAR(160) NULL,
+  qualification_details TEXT NULL,
+  status ENUM('active', 'archived') NOT NULL DEFAULT 'active',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_service_offerings_provider (provider_profile_id),
+  KEY idx_service_offerings_type (service_type),
+  CONSTRAINT fk_service_offerings_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE service_locations (
+  id CHAR(36) NOT NULL,
+  provider_profile_id CHAR(36) NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  address VARCHAR(255) NOT NULL,
+  city VARCHAR(80) NOT NULL,
+  province VARCHAR(80) NOT NULL,
+  country VARCHAR(80) NOT NULL DEFAULT 'Indonesia',
+  latitude DECIMAL(10, 6) NULL,
+  longitude DECIMAL(10, 6) NULL,
+  capacity DECIMAL(12, 2) NULL,
+  operating_hours VARCHAR(160) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_service_locations_provider (provider_profile_id),
+  CONSTRAINT fk_service_locations_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE service_requests (
+  id CHAR(36) NOT NULL,
+  panen_pool_id CHAR(36) NOT NULL,
+  buyer_profile_id CHAR(36) NOT NULL,
+  service_type VARCHAR(80) NOT NULL,
+  location VARCHAR(190) NOT NULL,
+  required_schedule DATE NULL,
+  scope TEXT NULL,
+  status ENUM('requested', 'quoted', 'accepted', 'declined', 'cancelled') NOT NULL DEFAULT 'requested',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_service_requests_pool (panen_pool_id),
+  KEY idx_service_requests_buyer (buyer_profile_id),
+  CONSTRAINT fk_service_requests_pool FOREIGN KEY (panen_pool_id) REFERENCES panen_pools (id) ON DELETE CASCADE,
+  CONSTRAINT fk_service_requests_buyer FOREIGN KEY (buyer_profile_id) REFERENCES buyer_profiles (id)
+) ENGINE = InnoDB;
+
+CREATE TABLE service_quotations (
+  id CHAR(36) NOT NULL,
+  service_request_id CHAR(36) NOT NULL,
+  provider_profile_id CHAR(36) NOT NULL,
+  price DECIMAL(14, 2) NOT NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'IDR',
+  cost_breakdown JSON NULL,
+  scope_of_work TEXT NULL,
+  proposed_schedule DATE NULL,
+  valid_until DATE NULL,
+  notes TEXT NULL,
+  status ENUM('submitted', 'accepted', 'rejected', 'expired') NOT NULL DEFAULT 'submitted',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_service_quotations_request (service_request_id),
+  KEY idx_service_quotations_provider (provider_profile_id),
+  CONSTRAINT chk_service_quotations_price CHECK (price >= 0),
+  CONSTRAINT fk_service_quotations_request FOREIGN KEY (service_request_id) REFERENCES service_requests (id) ON DELETE CASCADE,
+  CONSTRAINT fk_service_quotations_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id)
+) ENGINE = InnoDB;
+
+CREATE TABLE service_bookings (
+  id CHAR(36) NOT NULL,
+  service_request_id CHAR(36) NOT NULL,
+  service_quotation_id CHAR(36) NOT NULL,
+  provider_profile_id CHAR(36) NOT NULL,
+  buyer_profile_id CHAR(36) NOT NULL,
+  panen_pool_id CHAR(36) NOT NULL,
+  schedule DATE NULL,
+  status ENUM('scheduled', 'in_progress', 'report_submitted', 'accepted_by_client', 'completed', 'disputed', 'cancelled')
+    NOT NULL DEFAULT 'scheduled',
+  payment_status VARCHAR(60) NULL COMMENT 'Informatif saja; tidak ada payment gateway di MVP',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_service_bookings_provider (provider_profile_id),
+  KEY idx_service_bookings_buyer (buyer_profile_id),
+  KEY idx_service_bookings_pool (panen_pool_id),
+  CONSTRAINT fk_service_bookings_request FOREIGN KEY (service_request_id) REFERENCES service_requests (id),
+  CONSTRAINT fk_service_bookings_quotation FOREIGN KEY (service_quotation_id) REFERENCES service_quotations (id),
+  CONSTRAINT fk_service_bookings_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id),
+  CONSTRAINT fk_service_bookings_buyer FOREIGN KEY (buyer_profile_id) REFERENCES buyer_profiles (id),
+  CONSTRAINT fk_service_bookings_pool FOREIGN KEY (panen_pool_id) REFERENCES panen_pools (id)
+) ENGINE = InnoDB;
+
+CREATE TABLE quality_inspections (
+  id CHAR(36) NOT NULL,
+  supply_batch_id CHAR(36) NOT NULL,
+  service_booking_id CHAR(36) NULL,
+  inspector_user_id CHAR(36) NOT NULL,
+  inspection_date TIMESTAMP NOT NULL,
+  standard_snapshot JSON NULL,
+  passed_quantity DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  rejected_quantity DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  result ENUM('passed', 'partially_passed', 'rejected') NULL,
+  grade VARCHAR(40) NULL,
+  photos JSON NULL,
+  notes TEXT NULL,
+  status ENUM('draft', 'submitted', 'reviewed', 'reinspection_required', 'voided') NOT NULL DEFAULT 'draft',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_quality_inspections_batch (supply_batch_id),
+  KEY idx_quality_inspections_booking (service_booking_id),
+  CONSTRAINT chk_quality_inspections_passed CHECK (passed_quantity >= 0),
+  CONSTRAINT chk_quality_inspections_rejected CHECK (rejected_quantity >= 0),
+  CONSTRAINT fk_quality_inspections_batch FOREIGN KEY (supply_batch_id) REFERENCES supply_batches (id) ON DELETE CASCADE,
+  CONSTRAINT fk_quality_inspections_booking FOREIGN KEY (service_booking_id) REFERENCES service_bookings (id) ON DELETE SET NULL,
+  CONSTRAINT fk_quality_inspections_inspector FOREIGN KEY (inspector_user_id) REFERENCES users (id)
+) ENGINE = InnoDB;
+
+CREATE TABLE service_reports (
+  id CHAR(36) NOT NULL,
+  service_booking_id CHAR(36) NOT NULL,
+  submitted_by CHAR(36) NOT NULL,
+  report_data JSON NOT NULL,
+  attachments JSON NULL,
+  status ENUM('draft', 'submitted', 'accepted', 'revision_requested') NOT NULL DEFAULT 'submitted',
+  submitted_at TIMESTAMP NULL DEFAULT NULL,
+  reviewed_at TIMESTAMP NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_service_reports_booking (service_booking_id),
+  CONSTRAINT fk_service_reports_booking FOREIGN KEY (service_booking_id) REFERENCES service_bookings (id) ON DELETE CASCADE,
+  CONSTRAINT fk_service_reports_submitter FOREIGN KEY (submitted_by) REFERENCES users (id)
+) ENGINE = InnoDB;

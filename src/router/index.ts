@@ -1,0 +1,225 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import type { RouterHistory } from 'vue-router'
+import type { Role } from '../../shared/roles'
+import { ROLE_HOME } from '../../shared/roles'
+import { useAuthStore } from '../stores/auth'
+import AppLayout from '../layouts/AppLayout.vue'
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+const appMeta = (roles: Role[], title: string) => ({ requiresAuth: true, roles, title })
+
+export function createAppRouter(history: RouterHistory = createWebHistory()) {
+  const router = createRouter({
+  history,
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.hash) {
+      return { el: to.hash, behavior: prefersReducedMotion() ? 'auto' : 'smooth' }
+    }
+    return { top: 0 }
+  },
+  routes: [
+    {
+      path: '/',
+      name: 'landing',
+      component: () => import('../pages/LandingPage.vue'),
+      meta: { title: 'Landing page' },
+    },
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('../pages/LoginPage.vue'),
+      meta: { guestOnly: true, title: 'Masuk demo' },
+    },
+    {
+      path: '/403',
+      name: 'forbidden',
+      component: () => import('../pages/ForbiddenPage.vue'),
+      meta: { title: 'Akses ditolak' },
+    },
+    {
+      path: '/app/buyer',
+      component: AppLayout,
+      meta: appMeta(['buyer'], 'Dashboard pembeli'),
+      children: [
+        {
+          path: '',
+          name: 'buyer-dashboard',
+          component: () => import('../pages/buyer/BuyerDashboardPage.vue'),
+          meta: appMeta(['buyer'], 'Dashboard pembeli'),
+        },
+        {
+          path: 'requests',
+          name: 'buyer-requests',
+          component: () => import('../pages/buyer/BuyerRequestsPage.vue'),
+          meta: appMeta(['buyer'], 'Permintaan pembeli'),
+        },
+        {
+          path: 'requests/create',
+          name: 'buyer-request-create',
+          component: () => import('../pages/buyer/BuyerRequestCreatePage.vue'),
+          meta: appMeta(['buyer'], 'Buat permintaan'),
+        },
+        {
+          path: 'requests/:id',
+          name: 'buyer-request-detail',
+          component: () => import('../pages/buyer/BuyerRequestDetailPage.vue'),
+          meta: appMeta(['buyer'], 'Detail permintaan'),
+        },
+        {
+          path: 'pools/:id',
+          name: 'buyer-pool-detail',
+          component: () => import('../pages/buyer/BuyerPoolDetailPage.vue'),
+          meta: appMeta(['buyer'], 'Detail PanenPool'),
+        },
+        {
+          path: 'proof/:id',
+          name: 'buyer-proof-detail',
+          component: () => import('../pages/buyer/BuyerProofDetailPage.vue'),
+          meta: appMeta(['buyer'], 'Detail PanenProof'),
+        },
+        {
+          path: 'partners',
+          name: 'buyer-partners',
+          component: () => import('../pages/buyer/BuyerPartnersPage.vue'),
+          meta: appMeta(['buyer'], 'Mitra layanan'),
+        },
+        {
+          path: 'partners/:id',
+          name: 'buyer-partner-detail',
+          component: () => import('../pages/buyer/BuyerPartnerDetailPage.vue'),
+          meta: appMeta(['buyer'], 'Detail mitra layanan'),
+        },
+      ],
+    },
+    {
+      path: '/app/supplier',
+      component: AppLayout,
+      meta: appMeta(['supplier'], 'Dashboard pemasok'),
+      children: [
+        {
+          path: '',
+          name: 'supplier-dashboard',
+          component: () => import('../pages/supplier/SupplierDashboardPage.vue'),
+          meta: appMeta(['supplier'], 'Dashboard pemasok'),
+        },
+        {
+          path: 'requests',
+          name: 'supplier-requests',
+          component: () => import('../pages/supplier/SupplierRequestsPage.vue'),
+          meta: appMeta(['supplier'], 'Cari permintaan'),
+        },
+        {
+          path: 'requests/:id',
+          name: 'supplier-request-detail',
+          component: () => import('../pages/supplier/SupplierRequestDetailPage.vue'),
+          meta: appMeta(['supplier'], 'Detail permintaan'),
+        },
+        {
+          path: 'contributions',
+          name: 'supplier-contributions',
+          component: () => import('../pages/supplier/SupplierContributionsPage.vue'),
+          meta: appMeta(['supplier'], 'Kontribusi saya'),
+        },
+        {
+          path: 'contributions/:id',
+          name: 'supplier-contribution-detail',
+          component: () => import('../pages/supplier/SupplierContributionDetailPage.vue'),
+          meta: appMeta(['supplier'], 'Detail kontribusi'),
+        },
+      ],
+    },
+    {
+      path: '/app/provider',
+      component: AppLayout,
+      meta: appMeta(['service_provider'], 'Dashboard mitra layanan'),
+      children: [
+        {
+          path: '',
+          name: 'provider-dashboard',
+          component: () => import('../pages/provider/ProviderDashboardPage.vue'),
+          meta: appMeta(['service_provider'], 'Dashboard mitra layanan'),
+        },
+        {
+          path: 'requests',
+          name: 'provider-requests',
+          component: () => import('../pages/provider/ProviderRequestsPage.vue'),
+          meta: appMeta(['service_provider'], 'Permintaan layanan'),
+        },
+        {
+          path: 'requests/:id',
+          name: 'provider-request-detail',
+          component: () => import('../pages/provider/ProviderRequestDetailPage.vue'),
+          meta: appMeta(['service_provider'], 'Detail permintaan layanan'),
+        },
+        {
+          path: 'bookings',
+          name: 'provider-bookings',
+          component: () => import('../pages/provider/ProviderBookingsPage.vue'),
+          meta: appMeta(['service_provider'], 'Booking'),
+        },
+        {
+          path: 'bookings/:id',
+          name: 'provider-booking-detail',
+          component: () => import('../pages/provider/ProviderBookingDetailPage.vue'),
+          meta: appMeta(['service_provider'], 'Detail booking'),
+        },
+      ],
+    },
+    {
+      path: '/app/admin',
+      component: AppLayout,
+      meta: appMeta(['admin'], 'Ringkasan admin'),
+      children: [
+        {
+          path: '',
+          name: 'admin-overview',
+          component: () => import('../pages/admin/AdminOverviewPage.vue'),
+          meta: appMeta(['admin'], 'Ringkasan admin'),
+        },
+      ],
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('../pages/NotFoundPage.vue'),
+      meta: { title: 'Halaman tidak ditemukan' },
+    },
+  ],
+  })
+
+  router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.fetchMe()
+
+  if (to.meta.requiresAuth) {
+    if (!auth.user) {
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+
+    const allowed = to.meta.roles
+    if (allowed && allowed.length > 0 && !allowed.includes(auth.user.role)) {
+      return { name: 'forbidden' }
+    }
+  }
+
+  if (to.meta.guestOnly && auth.user) {
+    return ROLE_HOME[auth.user.role]
+  }
+
+  return true
+  })
+
+  router.afterEach((to) => {
+    const title = to.meta.title
+    document.title = title ? `${title} — PanenBridge` : 'PanenBridge'
+  })
+
+  return router
+}
+
+export const router = createAppRouter()

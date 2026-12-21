@@ -1,0 +1,219 @@
+-- ============================================================================
+-- PanenBridge — Seed data demo (MySQL 8+)
+-- ----------------------------------------------------------------------------
+-- Semua nama aktor adalah fiktif dan seluruh angka adalah data demo,
+-- mengikuti PANENBRIDGE_PRODUCT_SPEC.md §15 dan skenario 2.000 kg.
+--
+-- Akun demo (password sama untuk semua): Demo1234!
+--   buyer@demo.panenbridge.id        Nusantara Fresh Export
+--   tani.makmur@demo.panenbridge.id  Tani Makmur
+--   sejahtera@demo.panenbridge.id    Kelompok Tani Sejahtera
+--   agro.mandiri@demo.panenbridge.id Koperasi Agro Mandiri
+--   qc@demo.panenbridge.id           FreshCheck QC Services
+--   hub@demo.panenbridge.id          AgroHub Collection Center
+--   admin@demo.panenbridge.id        Admin PanenBridge
+-- ============================================================================
+
+USE panenbridge;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+TRUNCATE TABLE service_reports;
+TRUNCATE TABLE quality_inspections;
+TRUNCATE TABLE service_bookings;
+TRUNCATE TABLE service_quotations;
+TRUNCATE TABLE service_requests;
+TRUNCATE TABLE service_locations;
+TRUNCATE TABLE service_offerings;
+TRUNCATE TABLE supply_batches;
+TRUNCATE TABLE supplier_offers;
+TRUNCATE TABLE panen_pools;
+TRUNCATE TABLE buyer_requests;
+TRUNCATE TABLE commodities;
+TRUNCATE TABLE service_provider_profiles;
+TRUNCATE TABLE supplier_profiles;
+TRUNCATE TABLE buyer_profiles;
+TRUNCATE TABLE sessions;
+TRUNCATE TABLE users;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ----------------------------------------------------------------------------
+-- Akun demo
+-- ----------------------------------------------------------------------------
+INSERT INTO users (id, name, email, password_hash, role, account_status) VALUES
+  ('11111111-1111-4111-8111-111111111101', 'Nusantara Fresh Export', 'buyer@demo.panenbridge.id',
+   '$argon2id$v=19$m=19456,t=2,p=1$WrVSX5V4Q7L7ERPszw0pmQ$aq7mHKxrSew1mJJu+JEHGhJ0bnW9gj7qTqRhewaQX/U', 'buyer', 'active'),
+  ('11111111-1111-4111-8111-111111111102', 'Tani Makmur', 'tani.makmur@demo.panenbridge.id',
+   '$argon2id$v=19$m=19456,t=2,p=1$WrVSX5V4Q7L7ERPszw0pmQ$aq7mHKxrSew1mJJu+JEHGhJ0bnW9gj7qTqRhewaQX/U', 'supplier', 'active'),
+  ('11111111-1111-4111-8111-111111111103', 'Kelompok Tani Sejahtera', 'sejahtera@demo.panenbridge.id',
+   '$argon2id$v=19$m=19456,t=2,p=1$WrVSX5V4Q7L7ERPszw0pmQ$aq7mHKxrSew1mJJu+JEHGhJ0bnW9gj7qTqRhewaQX/U', 'supplier', 'active'),
+  ('11111111-1111-4111-8111-111111111104', 'Koperasi Agro Mandiri', 'agro.mandiri@demo.panenbridge.id',
+   '$argon2id$v=19$m=19456,t=2,p=1$WrVSX5V4Q7L7ERPszw0pmQ$aq7mHKxrSew1mJJu+JEHGhJ0bnW9gj7qTqRhewaQX/U', 'supplier', 'active'),
+  ('11111111-1111-4111-8111-111111111105', 'FreshCheck QC Services', 'qc@demo.panenbridge.id',
+   '$argon2id$v=19$m=19456,t=2,p=1$WrVSX5V4Q7L7ERPszw0pmQ$aq7mHKxrSew1mJJu+JEHGhJ0bnW9gj7qTqRhewaQX/U', 'service_provider', 'active'),
+  ('11111111-1111-4111-8111-111111111106', 'AgroHub Collection Center', 'hub@demo.panenbridge.id',
+   '$argon2id$v=19$m=19456,t=2,p=1$WrVSX5V4Q7L7ERPszw0pmQ$aq7mHKxrSew1mJJu+JEHGhJ0bnW9gj7qTqRhewaQX/U', 'service_provider', 'active'),
+  ('11111111-1111-4111-8111-111111111107', 'Admin PanenBridge', 'admin@demo.panenbridge.id',
+   '$argon2id$v=19$m=19456,t=2,p=1$WrVSX5V4Q7L7ERPszw0pmQ$aq7mHKxrSew1mJJu+JEHGhJ0bnW9gj7qTqRhewaQX/U', 'admin', 'active');
+
+-- ----------------------------------------------------------------------------
+-- Profil peran
+-- ----------------------------------------------------------------------------
+INSERT INTO buyer_profiles
+  (id, user_id, company_name, country, business_type, contact_person, phone, address, verification_status)
+VALUES
+  ('22222222-2222-4222-8222-222222222201', '11111111-1111-4111-8111-111111111101', 'Nusantara Fresh Export', 'Indonesia',
+   'Eksportir', 'Dewi Lestari', '+62 21 5550 0101', 'Jakarta Selatan', 'pending');
+
+INSERT INTO supplier_profiles
+  (id, user_id, supplier_name, supplier_type, location, contact_person, phone, estimated_capacity, capacity_unit, verification_status)
+VALUES
+  ('22222222-2222-4222-8222-222222222202', '11111111-1111-4111-8111-111111111102', 'Tani Makmur', 'Kelompok Tani',
+   'Sleman, DI Yogyakarta', 'Budi Santoso', '+62 812 5550 0102', 800.00, 'kg', 'pending'),
+  ('22222222-2222-4222-8222-222222222203', '11111111-1111-4111-8111-111111111103', 'Kelompok Tani Sejahtera', 'Kelompok Tani',
+   'Magelang, Jawa Tengah', 'Sri Wahyuni', '+62 812 5550 0103', 1200.00, 'kg', 'pending'),
+  ('22222222-2222-4222-8222-222222222204', '11111111-1111-4111-8111-111111111104', 'Koperasi Agro Mandiri', 'Koperasi',
+   'Malang, Jawa Timur', 'Agus Hermawan', '+62 812 5550 0104', 1500.00, 'kg', 'pending');
+
+INSERT INTO service_provider_profiles
+  (id, user_id, company_name, contact_person, phone, description, verification_status)
+VALUES
+  ('22222222-2222-4222-8222-222222222205', '11111111-1111-4111-8111-111111111105', 'FreshCheck QC Services', 'Andi Pratama',
+   '+62 812 5550 0105', 'Penyedia layanan pemeriksaan mutu hasil pertanian (data demo).', 'pending'),
+  ('22222222-2222-4222-8222-222222222206', '11111111-1111-4111-8111-111111111106', 'AgroHub Collection Center', 'Siti Rahma',
+   '+62 812 5550 0106', 'Hub pengumpulan, sortir, dan pengemasan (data demo).', 'pending');
+
+-- ----------------------------------------------------------------------------
+-- Komoditas
+-- ----------------------------------------------------------------------------
+INSERT INTO commodities (id, name, category, description, image_url, is_active) VALUES
+  ('33333333-3333-4333-8333-333333333301', 'Cabai Merah', 'Hortikultura',
+   'Komoditas fokus untuk skenario demo MVP.', NULL, TRUE);
+
+-- ----------------------------------------------------------------------------
+-- Skenario demo: RFQ 2.000 kg cabai merah untuk Singapura
+-- ----------------------------------------------------------------------------
+INSERT INTO buyer_requests
+  (id, buyer_profile_id, title, commodity_id, target_quantity, unit, target_price_min, target_price_max,
+   quality_specification, quality_specification_snapshot, destination, deadline, required_services, notes, status)
+VALUES
+  ('44444444-4444-4444-8444-444444444401', '22222222-2222-4222-8222-222222222201',
+   'Cabai merah 2.000 kg untuk Singapura', '33333333-3333-4333-8333-333333333301', 2000.00, 'kg', NULL, NULL,
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo'),
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo'),
+   'Singapura', '2026-12-30', JSON_ARRAY('QC Inspection', 'Collection Hub', 'Packing'),
+   'Data demo untuk presentasi kompetisi.', 'partially_fulfilled');
+
+INSERT INTO panen_pools (id, buyer_request_id, status, intake_open) VALUES
+  ('55555555-5555-4555-8555-555555555501', '44444444-4444-4444-8444-444444444401', 'quality_check', FALSE);
+
+INSERT INTO supplier_offers
+  (id, panen_pool_id, supplier_profile_id, offered_quantity, accepted_quantity, committed_quantity,
+   proposed_price, availability_date, notes, status)
+VALUES
+  ('66666666-6666-4666-8666-666666666601', '55555555-5555-4555-8555-555555555501',
+   '22222222-2222-4222-8222-222222222202', 500.00, 500.00, 500.00, NULL, '2026-12-18',
+   'Data demo.', 'received'),
+  ('66666666-6666-4666-8666-666666666602', '55555555-5555-4555-8555-555555555501',
+   '22222222-2222-4222-8222-222222222203', 700.00, 700.00, 700.00, NULL, '2026-12-19',
+   'Data demo.', 'received'),
+  ('66666666-6666-4666-8666-666666666603', '55555555-5555-4555-8555-555555555501',
+   '22222222-2222-4222-8222-222222222204', 800.00, 800.00, 800.00, NULL, '2026-12-19',
+   'Data demo.', 'received');
+
+-- ----------------------------------------------------------------------------
+-- Batch & hasil PanenProof
+-- ----------------------------------------------------------------------------
+INSERT INTO supply_batches
+  (id, supplier_offer_id, panen_pool_id, supplier_profile_id, batch_code, expected_quantity,
+   received_quantity, received_at, location, packaging_condition, photos, status)
+VALUES
+  ('77777777-7777-4777-8777-777777777701', '66666666-6666-4666-8666-666666666601',
+   '55555555-5555-4555-8555-555555555501', '22222222-2222-4222-8222-222222222202', 'PB-001', 500.00,
+   500.00, '2026-12-20 09:00:00', 'AgroHub Collection Center, Sleman', 'Kardus berventilasi (demo)',
+   JSON_ARRAY(), 'partially_passed'),
+  ('77777777-7777-4777-8777-777777777702', '66666666-6666-4666-8666-666666666602',
+   '55555555-5555-4555-8555-555555555501', '22222222-2222-4222-8222-222222222203', 'PB-002', 700.00,
+   700.00, '2026-12-20 10:30:00', 'AgroHub Collection Center, Sleman', 'Kardus berventilasi (demo)',
+   JSON_ARRAY(), 'passed'),
+  ('77777777-7777-4777-8777-777777777703', '66666666-6666-4666-8666-666666666603',
+   '55555555-5555-4555-8555-555555555501', '22222222-2222-4222-8222-222222222204', 'PB-003', 800.00,
+   800.00, '2026-12-20 13:15:00', 'AgroHub Collection Center, Sleman', 'Kardus berventilasi (demo)',
+   JSON_ARRAY(), 'partially_passed');
+
+-- ----------------------------------------------------------------------------
+-- PanenPartner: layanan & direktori
+-- ----------------------------------------------------------------------------
+INSERT INTO service_offerings
+  (id, provider_profile_id, service_type, name, description, supported_commodities, capacity,
+   capacity_unit, coverage_areas, indicative_price, availability, qualification_details, status)
+VALUES
+  ('88888888-8888-4888-8888-888888888801', '22222222-2222-4222-8222-222222222205', 'Quality Inspection',
+   'QC Inspection Cabai Merah', 'Pemeriksaan mutu per batch terhadap spesifikasi pembeli (data demo).',
+   JSON_ARRAY('Cabai Merah'), 2000.00, 'kg/hari', 'DI Yogyakarta', 1500000.00, 'Senin–Sabtu',
+   'Data demo — belum ada akreditasi terverifikasi.', 'active'),
+  ('88888888-8888-4888-8888-888888888802', '22222222-2222-4222-8222-222222222206', 'Collection Hub',
+   'Hub Pengumpulan Sleman', 'Penerimaan, sortir, dan pencatatan batch masuk (data demo).',
+   JSON_ARRAY('Cabai Merah'), 3000.00, 'kg/hari', 'DI Yogyakarta dan Jawa Tengah', 1000000.00, 'Setiap hari',
+   'Data demo — belum ada akreditasi terverifikasi.', 'active'),
+  ('88888888-8888-4888-8888-888888888803', '22222222-2222-4222-8222-222222222206', 'Packing House',
+   'Pengemasan dan Sortir', 'Pengemasan sesuai permintaan pembeli (data demo).',
+   JSON_ARRAY('Cabai Merah'), 2500.00, 'kg/hari', 'DI Yogyakarta', 800000.00, 'Senin–Sabtu',
+   'Data demo — belum ada akreditasi terverifikasi.', 'active');
+
+INSERT INTO service_locations
+  (id, provider_profile_id, name, address, city, province, country, latitude, longitude, capacity, operating_hours)
+VALUES
+  ('99999999-9999-4999-8999-999999999901', '22222222-2222-4222-8222-222222222205', 'FreshCheck Yogyakarta',
+   'Jl. Contoh No. 1 (data demo)', 'Sleman', 'DI Yogyakarta', 'Indonesia', NULL, NULL, 2000.00, '08.00–17.00'),
+  ('99999999-9999-4999-8999-999999999902', '22222222-2222-4222-8222-222222222206', 'AgroHub Sleman',
+   'Jl. Contoh No. 2 (data demo)', 'Sleman', 'DI Yogyakarta', 'Indonesia', NULL, NULL, 3000.00, '07.00–18.00');
+
+-- ----------------------------------------------------------------------------
+-- Alur layanan demo: request -> quotation -> booking
+-- ----------------------------------------------------------------------------
+INSERT INTO service_requests
+  (id, panen_pool_id, buyer_profile_id, service_type, location, required_schedule, scope, status)
+VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01', '55555555-5555-4555-8555-555555555501',
+   '22222222-2222-4222-8222-222222222201', 'Quality Inspection', 'Sleman, DI Yogyakarta', '2026-12-22',
+   'Pemeriksaan mutu untuk batch PB-001 sampai PB-003 (data demo).', 'accepted');
+
+INSERT INTO service_quotations
+  (id, service_request_id, provider_profile_id, price, currency, cost_breakdown, scope_of_work,
+   proposed_schedule, valid_until, notes, status)
+VALUES
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb01', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01',
+   '22222222-2222-4222-8222-222222222205', 1500000.00, 'IDR',
+   JSON_OBJECT('inspeksi', 1200000, 'transport', 300000),
+   'Inspeksi mutu 3 batch di hub pengumpulan.', '2026-12-22', '2026-12-24', 'Data demo.', 'accepted');
+
+INSERT INTO service_bookings
+  (id, service_request_id, service_quotation_id, provider_profile_id, buyer_profile_id, panen_pool_id,
+   schedule, status, payment_status)
+VALUES
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccc01', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01',
+   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb01', '22222222-2222-4222-8222-222222222205',
+   '22222222-2222-4222-8222-222222222201', '55555555-5555-4555-8555-555555555501',
+   '2026-12-22', 'in_progress', 'Informatif — belum ada pembayaran');
+
+-- ----------------------------------------------------------------------------
+-- Hasil inspeksi (1.820 kg lolos, 180 kg ditolak, pass rate 91%)
+-- ----------------------------------------------------------------------------
+INSERT INTO quality_inspections
+  (id, supply_batch_id, service_booking_id, inspector_user_id, inspection_date, standard_snapshot,
+   passed_quantity, rejected_quantity, result, grade, photos, notes, status)
+VALUES
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddd01', '77777777-7777-4777-8777-777777777701',
+   'cccccccc-cccc-4ccc-8ccc-cccccccccc01', '11111111-1111-4111-8111-111111111105', '2026-12-20 15:00:00',
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo'),
+   470.00, 30.00, 'partially_passed', 'A', JSON_ARRAY(), 'Data demo.', 'submitted'),
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddd02', '77777777-7777-4777-8777-777777777702',
+   'cccccccc-cccc-4ccc-8ccc-cccccccccc01', '11111111-1111-4111-8111-111111111105', '2026-12-20 15:30:00',
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo'),
+   700.00, 0.00, 'passed', 'A', JSON_ARRAY(), 'Data demo.', 'submitted'),
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddd03', '77777777-7777-4777-8777-777777777703',
+   'cccccccc-cccc-4ccc-8ccc-cccccccccc01', '11111111-1111-4111-8111-111111111105', '2026-12-20 16:00:00',
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo'),
+   650.00, 150.00, 'partially_passed', 'B', JSON_ARRAY(), 'Data demo.', 'submitted');
