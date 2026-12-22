@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import mysql from 'mysql2/promise'
+import { isLoopbackHost } from '../server/db/mysql-options'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const databaseUrl = process.env.DATABASE_URL
@@ -25,6 +26,7 @@ const connection = await mysql.createConnection({
   port: Number(url.port || 3306),
   user: decodeURIComponent(url.username),
   password: decodeURIComponent(url.password),
+  allowPublicKeyRetrieval: isLoopbackHost(url.hostname),
   multipleStatements: true,
 })
 

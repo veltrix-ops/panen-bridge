@@ -57,6 +57,7 @@ Catatan penting:
 
 - **Nama database harus `panenbridge`** karena `database/schema.sql` membuat dan memakai database dengan nama itu. Jika ingin nama lain, ubah `CREATE DATABASE`/`USE` di file tersebut.
 - Karakter khusus pada password wajib di-encode: `!` → `%21`, `@` → `%40`, `#` → `%23`, `/` → `%2F`, `:` → `%3A`.
+- Untuk host loopback (`localhost`, `127.0.0.1`, atau `::1`), aplikasi mengizinkan MySQL mengambil public key saat autentikasi `caching_sha2_password`. Koneksi ke host lain tidak mengaktifkan opsi ini; gunakan TLS dengan sertifikat tepercaya untuk MySQL remote.
 - `.env` sudah masuk `.gitignore`. Jangan commit kredensial.
 - Jika Vite berjalan di port selain 5173 (mis. 5174 karena 5173 dipakai), ubah `APP_ORIGIN` agar sesuai; kalau tidak, request login akan ditolak oleh pemeriksaan origin.
 
@@ -160,6 +161,7 @@ Jangan set `NODE_ENV=production` saat mengakses lewat HTTP lokal: cookie sesi me
 |---|---|---|
 | Vite error `http proxy error: /api/... AggregateError [ECONNREFUSED]` | API di port 8787 tidak berjalan (baris `[api]` tidak muncul) | Hentikan `npm run dev`, lalu jalankan `npm run dev:api` di terminal terpisah untuk melihat error aslinya |
 | `Tidak dapat terhubung ke MySQL di 127.0.0.1:3306` | Server MySQL belum jalan / port salah | Nyalakan MySQL, cek host & port di `DATABASE_URL` |
+| Error `caching_sha2_password` meminta RSA public key | Autentikasi MySQL lokal memakai `caching_sha2_password` tanpa TLS | Pastikan host di `DATABASE_URL` adalah `127.0.0.1`, `localhost`, atau `::1`; koneksi loopback mengaktifkan pengambilan key secara otomatis |
 | `Access denied for user ...` | Password salah atau belum di-encode | Perbaiki password di `.env` (encode karakter khusus) |
 | `Unknown database 'panenbridge'` / peringatan dari `db:up` | Belum `db:init` | `npm run db:init` |
 | Login selalu `Email atau password tidak cocok` | Seed belum masuk | `npm run db:init`, pastikan 7 user |
