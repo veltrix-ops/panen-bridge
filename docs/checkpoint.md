@@ -1,6 +1,6 @@
 # checkpoint.md — Status Proyek
 
-> Diperbarui: 21 Desember 2026
+> Diperbarui: 23 Desember 2026
 > Acuan: `docs/PANENBRIDGE_MVP_ROADMAP.md` (Fase 0–7), `docs/PANENBRIDGE_PRODUCT_SPEC.md`
 
 ## Confirmed decisions
@@ -24,22 +24,22 @@
 |---|---|---|
 | 0 — Audit & pengamanan | **Selesai** | Baseline commit `e4a2b1f`, landing utuh |
 | 1 — App foundation | **Selesai** | Router, layout, navigasi role, primitif (`AppInput`, `AppSelect`, `EmptyState`), uji responsif 390/768/1280 |
-| 2 — Demo login | **Selesai** | 7 akun demo, sesi nyata, guard role, 403/404, redirect & logout terverifikasi di browser |
-| 3 — Data demo | **Selesai** | SQL schema/seed, repository `getPoolSummary`/`getDemoOverview`, `/api/demo/summary`, `db:verify` 28/28 |
+| 2 — Demo login | **Selesai** | 9 akun demo, sesi nyata, guard role, 403/404, redirect & logout terverifikasi di browser |
+| 3 — Data demo | **Selesai** | SQL schema/seed, repository `getPoolSummary`/`getDemoOverview`, `/api/demo/summary`, `db:verify` 66/66 (v1.1: 9 akun, 9 wilayah, 2 penugasan, 1 group chat demo) |
 | 4 — PanenPool | **Template** | 8 halaman buyer + 5 supplier kosong; endpoint 501 |
 | 5 — PanenProof | **Template** | Halaman proof/batch kosong; endpoint 501 |
 | 6 — PanenPartner | **Template** | 5 halaman provider + 2 buyer kosong; endpoint 501 |
 | 7 — Polish & QA | **Belum** | Rehearsal demo & paket presentasi belum |
 
-## Verifikasi (21 Des 2026)
+## Verifikasi (23 Des 2026)
 
 | Perintah | Hasil |
 |---|---|
 | `npm run typecheck` | lolos |
-| `npm run test` | 7 file, **33 tes lolos** |
+| `npm run test` | 9 file, **43 tes lolos** |
 | `npm run build` | lolos; landing & login dipisah chunk |
-| `npm run db:init` | 7 user, 3 offer, 3 batch |
-| `npm run db:verify` | **28/28** pemeriksaan konsistensi lolos |
+| `npm run db:init` | 9 user, 3 offer, 3 batch, 9 wilayah, 2 penugasan, 1 group chat |
+| `npm run db:verify` | **66/66** pemeriksaan konsistensi lolos |
 | `npm run ui:check` | **33/33** pemeriksaan UI lolos (Chrome headless, 390/768/1280) |
 | Uji API | login 200, `/api/me` 200, password salah 401, role salah 403, logout 200, `/api/demo/summary` 200, stub 501 |
 

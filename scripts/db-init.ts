@@ -51,9 +51,19 @@ try {
   const [batchRows] = await connection.query<mysql.RowDataPacket[]>(
     `SELECT COUNT(*) AS total FROM \`${databaseName}\`.supply_batches`,
   )
+  const [regionRows] = await connection.query<mysql.RowDataPacket[]>(
+    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.regions`,
+  )
+  const [assignmentRows] = await connection.query<mysql.RowDataPacket[]>(
+    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.request_service_assignments`,
+  )
+  const [chatRows] = await connection.query<mysql.RowDataPacket[]>(
+    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.group_chats`,
+  )
 
   console.log(
-    `Selesai: ${userRows[0]?.total ?? 0} user demo, ${offerRows[0]?.total ?? 0} offer, ${batchRows[0]?.total ?? 0} batch.`,
+    `Selesai: ${userRows[0]?.total ?? 0} user demo, ${offerRows[0]?.total ?? 0} offer, ${batchRows[0]?.total ?? 0} batch, ` +
+      `${regionRows[0]?.total ?? 0} wilayah, ${assignmentRows[0]?.total ?? 0} penugasan, ${chatRows[0]?.total ?? 0} group chat.`,
   )
 } finally {
   await connection.end()

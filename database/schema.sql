@@ -14,6 +14,10 @@ USE panenbridge;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS group_chat_messages;
+DROP TABLE IF EXISTS group_chat_members;
+DROP TABLE IF EXISTS group_chats;
+DROP TABLE IF EXISTS request_service_assignments;
 DROP TABLE IF EXISTS service_reports;
 DROP TABLE IF EXISTS quality_inspections;
 DROP TABLE IF EXISTS service_bookings;
@@ -31,6 +35,7 @@ DROP TABLE IF EXISTS supplier_profiles;
 DROP TABLE IF EXISTS buyer_profiles;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS regions;
 
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -60,6 +65,21 @@ CREATE TABLE sessions (
   KEY idx_sessions_user (user_id),
   KEY idx_sessions_expires (expires_at),
   CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- Referensi wilayah Indonesia (v1.1)
+-- ----------------------------------------------------------------------------
+CREATE TABLE regions (
+  code VARCHAR(10) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  level ENUM('province', 'regency', 'district') NOT NULL,
+  parent_code VARCHAR(10) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (code),
+  KEY idx_regions_level (level),
+  KEY idx_regions_parent (parent_code),
+  CONSTRAINT fk_regions_parent FOREIGN KEY (parent_code) REFERENCES regions (code)
 ) ENGINE = InnoDB;
 
 -- ----------------------------------------------------------------------------
@@ -138,12 +158,17 @@ CREATE TABLE buyer_requests (
   title VARCHAR(160) NOT NULL,
   commodity_id CHAR(36) NOT NULL,
   target_quantity DECIMAL(12, 2) NOT NULL,
+  min_request_quantity DECIMAL(12, 2) NULL,
   unit VARCHAR(16) NOT NULL DEFAULT 'kg',
   target_price_min DECIMAL(12, 2) NULL,
   target_price_max DECIMAL(12, 2) NULL,
   quality_specification JSON NOT NULL,
   quality_specification_snapshot JSON NULL,
   destination VARCHAR(160) NOT NULL,
+  region_province_code VARCHAR(10) NULL,
+  region_regency_code VARCHAR(10) NULL,
+  region_district_code VARCHAR(10) NULL,
+  use_service_provider BOOLEAN NOT NULL DEFAULT FALSE,
   deadline DATE NOT NULL,
   required_services JSON NOT NULL,
   notes TEXT NULL,
@@ -153,9 +178,16 @@ CREATE TABLE buyer_requests (
   PRIMARY KEY (id),
   KEY idx_buyer_requests_buyer (buyer_profile_id),
   KEY idx_buyer_requests_status (status),
+  KEY idx_buyer_requests_region (region_province_code, region_regency_code, region_district_code),
   CONSTRAINT chk_buyer_requests_target CHECK (target_quantity > 0),
+  CONSTRAINT chk_buyer_requests_min CHECK (
+    min_request_quantity IS NULL OR (min_request_quantity > 0 AND min_request_quantity <= target_quantity)
+  ),
   CONSTRAINT fk_buyer_requests_buyer FOREIGN KEY (buyer_profile_id) REFERENCES buyer_profiles (id),
-  CONSTRAINT fk_buyer_requests_commodity FOREIGN KEY (commodity_id) REFERENCES commodities (id)
+  CONSTRAINT fk_buyer_requests_commodity FOREIGN KEY (commodity_id) REFERENCES commodities (id),
+  CONSTRAINT fk_buyer_requests_province FOREIGN KEY (region_province_code) REFERENCES regions (code),
+  CONSTRAINT fk_buyer_requests_regency FOREIGN KEY (region_regency_code) REFERENCES regions (code),
+  CONSTRAINT fk_buyer_requests_district FOREIGN KEY (region_district_code) REFERENCES regions (code)
 ) ENGINE = InnoDB;
 
 CREATE TABLE panen_pools (
@@ -169,6 +201,24 @@ CREATE TABLE panen_pools (
   PRIMARY KEY (id),
   UNIQUE KEY uq_panen_pools_request (buyer_request_id),
   CONSTRAINT fk_panen_pools_request FOREIGN KEY (buyer_request_id) REFERENCES buyer_requests (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- Penugasan Service Provider per request Buyer (v1.1)
+-- ----------------------------------------------------------------------------
+CREATE TABLE request_service_assignments (
+  id CHAR(36) NOT NULL,
+  buyer_request_id CHAR(36) NOT NULL,
+  service_type VARCHAR(80) NOT NULL,
+  provider_profile_id CHAR(36) NOT NULL,
+  status ENUM('assigned', 'cancelled') NOT NULL DEFAULT 'assigned',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_request_service_assignment (buyer_request_id, service_type),
+  KEY idx_request_service_assignments_provider (provider_profile_id),
+  CONSTRAINT fk_request_service_assignments_request FOREIGN KEY (buyer_request_id) REFERENCES buyer_requests (id) ON DELETE CASCADE,
+  CONSTRAINT fk_request_service_assignments_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id)
 ) ENGINE = InnoDB;
 
 CREATE TABLE supplier_offers (
@@ -376,4 +426,47 @@ CREATE TABLE service_reports (
   KEY idx_service_reports_booking (service_booking_id),
   CONSTRAINT fk_service_reports_booking FOREIGN KEY (service_booking_id) REFERENCES service_bookings (id) ON DELETE CASCADE,
   CONSTRAINT fk_service_reports_submitter FOREIGN KEY (submitted_by) REFERENCES users (id)
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- Group Chat Buyer dan Supplier (v1.1)
+-- ----------------------------------------------------------------------------
+CREATE TABLE group_chats (
+  id CHAR(36) NOT NULL,
+  buyer_request_id CHAR(36) NOT NULL,
+  panen_pool_id CHAR(36) NULL,
+  title VARCHAR(160) NOT NULL,
+  created_by_user_id CHAR(36) NOT NULL,
+  status ENUM('open', 'archived') NOT NULL DEFAULT 'open',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_group_chats_request (buyer_request_id),
+  KEY idx_group_chats_pool (panen_pool_id),
+  CONSTRAINT fk_group_chats_request FOREIGN KEY (buyer_request_id) REFERENCES buyer_requests (id) ON DELETE CASCADE,
+  CONSTRAINT fk_group_chats_pool FOREIGN KEY (panen_pool_id) REFERENCES panen_pools (id) ON DELETE SET NULL,
+  CONSTRAINT fk_group_chats_creator FOREIGN KEY (created_by_user_id) REFERENCES users (id)
+) ENGINE = InnoDB;
+
+CREATE TABLE group_chat_members (
+  chat_id CHAR(36) NOT NULL,
+  user_id CHAR(36) NOT NULL,
+  member_role ENUM('buyer', 'supplier', 'service_provider') NOT NULL,
+  joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (chat_id, user_id),
+  KEY idx_group_chat_members_user (user_id),
+  CONSTRAINT fk_group_chat_members_chat FOREIGN KEY (chat_id) REFERENCES group_chats (id) ON DELETE CASCADE,
+  CONSTRAINT fk_group_chat_members_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+CREATE TABLE group_chat_messages (
+  id CHAR(36) NOT NULL,
+  chat_id CHAR(36) NOT NULL,
+  sender_user_id CHAR(36) NOT NULL,
+  body TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_group_chat_messages_chat (chat_id, created_at),
+  CONSTRAINT fk_group_chat_messages_chat FOREIGN KEY (chat_id) REFERENCES group_chats (id) ON DELETE CASCADE,
+  CONSTRAINT fk_group_chat_messages_sender FOREIGN KEY (sender_user_id) REFERENCES users (id)
 ) ENGINE = InnoDB;

@@ -2,11 +2,20 @@
 
 > **Dokumen kerja untuk implementa  si MVP dan kolaborasi tim**
 >
-> Versi: 1.0  
-> Tanggal: 21 Desember 2026  
+> Versi: 1.1  
+> Tanggal: 23 Desember 2026  
 > Status: Implementation roadmap  
 > Produk: PanenBridge  
 > Acuan produk: `PANENBRIDGE_PRODUCT_SPEC.md`
+>
+> **Changelog v1.1 (23 Des 2026):**
+>
+> - Menambahkan Group Chat Buyer-Supplier (opsional) beserta menu Chat di dashboard.
+> - Menjadikan Service Provider opsional pada pembuatan request, dengan pemilihan perusahaan per kategori layanan.
+> - Menambahkan Minimum Request Quantity pada request Buyer.
+> - Menambahkan informasi wilayah bertingkat (Provinsi/Kabupaten-Kota/Kecamatan) pada request Buyer.
+> - Menambahkan filter dan pencarian request untuk Supplier.
+> - Menambahkan catatan integrasi & konflik pada bagian 16. Seluruh fitur dan progres v1.0 tetap dipertahankan.
 
 ---
 
@@ -22,6 +31,9 @@ Fokusnya bukan membangun seluruh platform produksi, melainkan menghasilkan demo 
 4. Memperlihatkan alur dasar PanenPartner untuk mencari dan memilih penyedia layanan.
 5. Memiliki interaksi yang dapat didemokan dengan data contoh yang konsisten.
 6. Dapat dikerjakan bertahap, diuji, dan dibagi ke beberapa anggota tim.
+7. Menyediakan komunikasi opsional Buyer-Supplier melalui Group Chat yang terhubung ke transaksi.
+8. Memperluas request Buyer dengan minimum quantity, wilayah target, dan pilihan Service Provider opsional.
+9. Memudahkan Supplier menemukan request yang relevan melalui filter wilayah dan kuantitas.
 
 Dokumen ini adalah **scope implementasi MVP**, bukan pengganti spesifikasi produk lengkap. Jika ada detail yang tidak disebutkan di sini, gunakan spesifikasi lengkap sebagai referensi, tetapi jangan otomatis memasukkan seluruh fiturnya ke MVP.
 
@@ -72,10 +84,16 @@ Tambahkan area aplikasi di dalam proyek yang sama. Contoh pola route (sesuaikan 
 /app/buyer/pools/:id    Detail PanenPool
 /app/buyer/proof/:id    Detail PanenProof
 /app/buyer/partners     Direktori Service Provider
+/app/buyer/chats        Daftar Group Chat Buyer (v1.1)
+/app/buyer/chats/:id    Percakapan Group Chat Buyer (v1.1)
 /app/supplier           Dashboard Supplier
-/app/supplier/requests  Daftar RFQ yang tersedia
+/app/supplier/requests  Daftar RFQ yang tersedia + filter wilayah/kuantitas (v1.1)
+/app/supplier/chats     Daftar Group Chat Supplier (v1.1)
+/app/supplier/chats/:id Percakapan Group Chat Supplier (v1.1)
 /app/provider           Dashboard Service Provider
 ```
+
+Route chat dibuat role-scoped agar tetap memakai guard dan `AppLayout` yang sudah ada. Jangan membuat layout atau prefix route baru untuk chat.
 
 Route di atas merupakan rancangan. Jangan membuat route baru jika route sejenis sudah tersedia. Pertahankan URL landing page yang sekarang.
 
@@ -121,7 +139,7 @@ Gunakan empat role dari spesifikasi produk:
 
 1. **Buyer** â€” membuat RFQ, mengevaluasi kontribusi supplier, melihat PanenPool dan PanenProof, serta memilih service provider.
 2. **Supplier** â€” mencari RFQ, mengirim penawaran jumlah pasokan, mengonfirmasi komitmen, dan melihat batch miliknya.
-3. **Service Provider** â€” menampilkan layanan, menerima permintaan layanan, mengirim quotation, dan memperbarui status booking.
+3. **Service Provider** â€” bersifat **opsional**: menampilkan layanan, menerima permintaan/penugasan layanan dari request Buyer, mengirim quotation, dan memperbarui status booking. Service Provider bukan perantara wajib dalam transaksi.
 4. **Admin** â€” cukup sebagai akun demo/akses pengelolaan dasar jika waktu memungkinkan. Admin bukan fokus alur demo utama.
 
 Tidak perlu membuat role baru untuk QC Inspector atau Hub Operator. Aktivitas QC dan collection hub direpresentasikan sebagai bagian dari pekerjaan Service Provider.
@@ -158,6 +176,21 @@ Rincian per batch:
 
 Angka di atas adalah **sample/demo data**, bukan transaksi aktual.
 
+**Ekstensi skenario demo v1.1 (tetap memakai skenario 2.000 kg di atas):**
+
+| Elemen | Nilai demo |
+|---|---|
+| Minimum request quantity | 500 kg (sama dengan kontribusi Supplier A) |
+| Wilayah target | Provinsi DI Yogyakarta -> Kabupaten Sleman -> Kecamatan Depok |
+| Service Provider terpilih | Quality Control: FreshCheck QC Services; Transportasi & Logistik: CV Logistik Tani (akun demo baru, P3.17) |
+| Group Chat demo | Terhubung ke request/Pool demo 2.000 kg |
+| Anggota Group Chat | `buyer@demo.panenbridge.id` dan `tani.makmur@demo.panenbridge.id` |
+| Isi chat | 3-4 pesan contoh (kualitas, jadwal panen, pengiriman batch) |
+
+AgroHub Collection Center tetap menjadi provider demo untuk layanan Collection Hub/Packing yang sudah ada. Perusahaan baru hanya ditambahkan untuk kategori yang belum tercakup (Transportasi & Logistik, Pengeringan).
+
+Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan akun provider untuk kategori yang belum tersedia dilakukan pada Phase 3 extension, bukan daftar hardcoded.
+
 ## 3.4 Batasan penting pada logika produk
 
 - RFQ dibuat oleh Buyer, bukan Supplier.
@@ -167,6 +200,11 @@ Angka di atas adalah **sample/demo data**, bukan transaksi aktual.
 - Setiap supplier tetap memiliki batch dan asal pasokan masing-masing.
 - PanenProof adalah catatan operasional/inspeksi, bukan sertifikat ekspor atau sertifikat fitosanitari resmi.
 - Buyer menjadi pengambil keputusan akhir untuk menerima offer dan memilih provider.
+- Minimum request quantity tidak boleh melebihi target quantity; offer di bawah minimum ditolak validasi.
+- Wilayah target (provinsi/kabupaten/kecamatan) adalah area pencarian Supplier dan berbeda dari `destination` (tujuan pengiriman).
+- Service Provider bersifat opsional dan bukan perantara wajib; biaya layanan dicatat terpisah dari harga hasil panen.
+- Group Chat bersifat opsional, tidak wajib untuk setiap transaksi, dan pada MVP bersifat asynchronous (polling), bukan real-time.
+- Satu request dapat memiliki beberapa Group Chat, tetapi setiap chat hanya dapat diakses anggota yang terhubung dengan request/transaksi tersebut.
 - Payment gateway tidak termasuk MVP.
 
 ---
@@ -204,6 +242,12 @@ Angka di atas adalah **sample/demo data**, bukan transaksi aktual.
 - [ ] Detail PanenProof per batch.
 - [ ] Direktori Service Provider.
 - [ ] Detail provider dan action request/select service sederhana.
+- [ ] (v1.1) Form membuat RFQ memuat minimum request quantity.
+- [ ] (v1.1) Form membuat RFQ memuat wilayah target bertingkat: provinsi, kabupaten/kota, kecamatan.
+- [ ] (v1.1) Form membuat RFQ memuat pilihan penggunaan Service Provider (ya/tidak).
+- [ ] (v1.1) Jika Service Provider dipilih, Buyer memilih perusahaan terdaftar per kategori layanan.
+- [ ] (v1.1) Tombol opsional "Buat Group Chat" pada panel persetujuan transaksi.
+- [ ] (v1.1) Menu Chat pada dashboard Buyer: daftar chat dan percakapan.
 
 ### Supplier
 
@@ -214,6 +258,11 @@ Angka di atas adalah **sample/demo data**, bukan transaksi aktual.
 - [ ] Daftar kontribusi milik Supplier.
 - [ ] Detail kontribusi dan statusnya.
 - [ ] Daftar batch dan hasil QC milik Supplier.
+- [ ] (v1.1) Filter request berdasarkan provinsi, kabupaten/kota, dan kecamatan.
+- [ ] (v1.1) Filter request berdasarkan minimum quantity dan total quantity.
+- [ ] (v1.1) Pencarian request, kombinasi filter, dan tombol reset filter.
+- [ ] (v1.1) Minimum quantity dan wilayah tampil pada daftar dan detail request.
+- [ ] (v1.1) Menu Chat pada dashboard Supplier: daftar chat dan percakapan.
 
 ### Service Provider
 
@@ -225,6 +274,8 @@ Angka di atas adalah **sample/demo data**, bukan transaksi aktual.
 - [ ] Daftar booking.
 - [ ] Update status booking demo.
 - [ ] Form/catatan laporan layanan sederhana.
+- [ ] (v1.1) Daftar request Buyer yang memilih layanan perusahaan.
+- [ ] (v1.1) Detail penugasan layanan yang berkaitan dengan perusahaan.
 
 ### Data dan interaksi
   
@@ -233,12 +284,15 @@ Angka di atas adalah **sample/demo data**, bukan transaksi aktual.
 - [ ] Action penting mengubah state aplikasi, bukan hanya tombol dekoratif.
 - [ ] Perubahan data demo tetap konsisten ketika berpindah halaman/role.
 - [ ] Label `Demo Data` atau `Sample Data` terlihat pada area yang menggunakan data contoh.
+- [ ] (v1.1) Data referensi wilayah Indonesia tersedia sebagai seed.
+- [ ] (v1.1) Satu Group Chat demo beserta pesan contoh tersedia sebagai seed.
+- [ ] (v1.1) Akun demo Service Provider mencakup kategori layanan yang didemokan.
 
 ## 4.2 P1 â€” Dikerjakan hanya jika P0 stabil
 
 - [ ] Admin dashboard sederhana.
 - [ ] Verifikasi akun.
-- [ ] Search dan filter lanjutan.
+- [ ] Search dan filter lanjutan untuk area lain (filter request Supplier sudah masuk P0 v1.1).
 - [ ] Rating dan review.
 - [ ] Notifikasi dalam aplikasi.
 - [ ] Export laporan.
@@ -257,7 +311,7 @@ Angka di atas adalah **sample/demo data**, bukan transaksi aktual.
 - AI quality grading.
 - IoT sensor.
 - Matching berbasis machine learning.
-- Chat real-time kompleks.
+- Chat real-time kompleks (WebSocket/presence). Group Chat async polling v1.1 bukan bagian dari item ini.
 - Aplikasi mobile native.
 - Peta interaktif dan perhitungan jarak otomatis.
 - Multi-user staff account untuk satu perusahaan.
@@ -283,33 +337,39 @@ Jumlah halaman dibuat sengaja terbatas. Gunakan komponen dan layout yang dapat d
 | Halaman | Route contoh | Fitur minimum |
 |---|---|---|
 | Buyer Dashboard | `/app/buyer` | KPI, RFQ aktif, progress pool, aktivitas terbaru |
-| My Requests | `/app/buyer/requests` | Daftar RFQ dan status |
-| Create Request | `/app/buyer/requests/create` | Form membuat RFQ |
-| Request Detail | `/app/buyer/requests/:id` | Spesifikasi dan daftar offer; accept/reject |
+| My Requests | `/app/buyer/requests` | Daftar RFQ dan status, termasuk wilayah dan minimum quantity (v1.1) |
+| Create Request | `/app/buyer/requests/create` | Form membuat RFQ + minimum quantity, wilayah bertingkat, dan pilihan Service Provider (v1.1) |
+| Request Detail | `/app/buyer/requests/:id` | Spesifikasi dan daftar offer; accept/reject; tombol opsional Buat Group Chat (v1.1) |
 | PanenPool Detail | `/app/buyer/pools/:id` | Progress committed/received/passed dan kontribusi supplier |
 | PanenProof Detail | `/app/buyer/proof/:id` | Daftar batch, hasil QC, foto, catatan |
-| PanenPartner | `/app/buyer/partners` | Direktori dan filter dasar provider |
+| PanenPartner | `/app/buyer/partners` | Direktori dan filter dasar provider; menampilkan provider terpilih pada request (v1.1) |
 | Provider Detail | `/app/buyer/partners/:id` | Detail layanan dan request/select provider |
+| Chat List | `/app/buyer/chats` | Daftar Group Chat yang melibatkan Buyer (v1.1) |
+| Chat Detail | `/app/buyer/chats/:id` | Riwayat pesan dan kirim pesan; hanya anggota chat (v1.1) |
 
 ## 5.3 Supplier
 
 | Halaman | Route contoh | Fitur minimum |
 |---|---|---|
 | Supplier Dashboard | `/app/supplier` | Kontribusi aktif, jumlah komitmen, RFQ yang relevan |
-| Find Requests | `/app/supplier/requests` | Daftar RFQ open |
-| Request Detail | `/app/supplier/requests/:id` | Detail kebutuhan dan submit offer |
+| Find Requests | `/app/supplier/requests` | Daftar RFQ open + filter wilayah, minimum quantity, total quantity, dan pencarian (v1.1) |
+| Request Detail | `/app/supplier/requests/:id` | Detail kebutuhan (termasuk wilayah, minimum quantity, provider opsional) dan submit offer |
 | My Contributions | `/app/supplier/contributions` | Daftar offer dan status |
 | Contribution Detail | `/app/supplier/contributions/:id` | Detail offer, komitmen, batch, QC |
+| Chat List | `/app/supplier/chats` | Daftar Group Chat yang melibatkan Supplier (v1.1) |
+| Chat Detail | `/app/supplier/chats/:id` | Riwayat pesan dan kirim pesan; hanya anggota chat (v1.1) |
 
 ## 5.4 Service Provider
 
 | Halaman | Route contoh | Fitur minimum |
 |---|---|---|
-| Provider Dashboard | `/app/provider` | Request masuk, quotation pending, booking aktif |
-| Service Requests | `/app/provider/requests` | Daftar request layanan |
-| Request Detail | `/app/provider/requests/:id` | Detail kebutuhan dan submit quotation |
+| Provider Dashboard | `/app/provider` | Request masuk, penugasan dari request Buyer (v1.1), quotation pending, booking aktif |
+| Service Requests | `/app/provider/requests` | Daftar request layanan + penugasan yang berkaitan dengan perusahaan (v1.1) |
+| Request Detail | `/app/provider/requests/:id` | Detail kebutuhan/penugasan dan submit quotation |
 | My Bookings | `/app/provider/bookings` | Daftar booking dan status |
 | Booking Detail | `/app/provider/bookings/:id` | Update status dan catatan laporan |
+
+Halaman provider wajib menyaring data berdasarkan perusahaan yang login. Penugasan milik provider lain tidak boleh tampil, dan akses langsung ke ID penugasan lain harus ditolak.
 
 ## 5.5 Admin
 
@@ -437,10 +497,16 @@ Juri dapat berpindah role dan membuka dashboard masing-masing.
 - [x] P3.11 Buat service/repository layer agar komponen tidak mengakses data mock secara tersebar.
 - [x] P3.12 Pastikan KPI dan detail menggunakan sumber data yang sama.
 - [x] P3.13 Beri label `Demo Data` pada halaman yang relevan.
+- [x] (v1.1) P3.14 Tambah tabel referensi wilayah (`regions`) dan seed provinsi/kabupaten/kecamatan yang dipakai skenario demo.
+- [x] (v1.1) P3.15 Tambah kolom `min_request_quantity`, `use_service_provider`, dan kode wilayah pada `buyer_requests`, lalu backfill data demo.
+- [x] (v1.1) P3.16 Buat tabel `request_service_assignments` dan seed penugasan layanan untuk request demo.
+- [x] (v1.1) P3.17 Tambah akun demo Service Provider untuk kategori Transportasi & Logistik dan Pengeringan tanpa menghapus 7 akun demo yang ada.
+- [x] (v1.1) P3.18 Buat tabel `group_chats`, `group_chat_members`, `group_chat_messages` dan seed satu Group Chat demo + 3-4 pesan.
+- [x] (v1.1) P3.19 Perbarui `scripts/verify-demo-data.ts` untuk memeriksa data seed baru tanpa menghapus pemeriksaan lama.
 
 ### Deliverable
 
-Satu dataset demo PanenBridge yang konsisten untuk seluruh role.
+Satu dataset demo PanenBridge yang konsisten untuk seluruh role, termasuk data wilayah, penugasan provider, dan Group Chat demo (v1.1).
 
 ### Acceptance criteria
 
@@ -448,6 +514,9 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role.
 - [ ] Total kuantitas konsisten dengan rincian batch.
 - [ ] Tidak ada data sample yang ditampilkan sebagai data live.
 - [ ] Tidak ada angka KPI yang ditulis terpisah dari sumber data tanpa alasan.
+- [x] (v1.1) Data wilayah, minimum quantity, penugasan provider, dan Group Chat demo tersedia setelah `npm run db:init`.
+- [x] (v1.1) Group Chat demo dapat diakses oleh akun Buyer dan Supplier demo yang menjadi anggotanya.
+- [x] (v1.1) Pemeriksaan konsistensi lama (committed 2.000, received 2.000, passed 1.820, rejected 180, pass rate 91%) tetap lolos.
 
 ---
 
@@ -459,8 +528,8 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role.
 
 - [ ] P4.1 Buat Buyer Dashboard.
 - [ ] P4.2 Buat halaman My Requests.
-- [ ] P4.3 Buat form Create Request.
-- [ ] P4.4 Validasi komoditas, target quantity, unit, deadline, destination, dan quality specification.
+- [ ] P4.3 Buat form Create Request. Form harus memuat field v1.1 (minimum quantity, wilayah, pilihan Service Provider) sesuai P4.25-P4.50.
+- [ ] P4.4 Validasi komoditas, target quantity, unit, deadline, destination, quality specification, minimum quantity, dan wilayah target.
 - [ ] P4.5 Saat RFQ dibuat, buat satu PanenPool terkait.
 - [ ] P4.6 Buat Request Detail.
 - [ ] P4.7 Tampilkan daftar offer dari Supplier.
@@ -471,10 +540,10 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role.
 ### B. Supplier side
 
 - [ ] P4.11 Buat Supplier Dashboard.
-- [ ] P4.12 Buat Find Requests.
-- [ ] P4.13 Buat Request Detail untuk Supplier.
+- [ ] P4.12 Buat Find Requests. Tambahkan filter wilayah, minimum quantity, total quantity, dan pencarian sesuai P4.45-P4.49.
+- [ ] P4.13 Buat Request Detail untuk Supplier. Tampilkan wilayah target, minimum quantity, dan status penggunaan Service Provider.
 - [ ] P4.14 Buat form Submit Offer.
-- [ ] P4.15 Validasi quantity dan availability date.
+- [ ] P4.15 Validasi quantity (`>= minimum request quantity` dan `<= sisa kebutuhan request`) dan availability date.
 - [ ] P4.16 Buat My Contributions.
 - [ ] P4.17 Buat Contribution Detail.
 - [ ] P4.18 Supplier dapat mengonfirmasi komitmen setelah offer diterima Buyer.
@@ -484,13 +553,54 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role.
 - [ ] P4.19 Pending offer tidak masuk committed quantity.
 - [ ] P4.20 Hanya offer yang diterima dan dikonfirmasi yang masuk committed quantity.
 - [ ] P4.21 Hitung sisa kebutuhan dari target dikurangi committed quantity.
-- [ ] P4.22 Tampilkan status RFQ/Pool secara konsisten.
+- [ ] P4.22 Tampilkan status RFQ/Pool secara konsisten, termasuk berhenti menerima pengajuan ketika kebutuhan sudah terpenuhi atau request ditutup.
 - [ ] P4.23 Hindari komitmen ganda atau jumlah negatif.
 - [ ] P4.24 Tampilkan progress committed, received, dan QC-passed sebagai metrik terpisah.
 
+### D. Minimum request quantity (v1.1)
+
+- [ ] (v1.1) P4.25 Tambah field `min_request_quantity` (decimal) pada form create request dan payload API.
+- [ ] (v1.1) P4.26 Validasi `min_request_quantity > 0` dan `min_request_quantity <= target_quantity`.
+- [ ] (v1.1) P4.27 Tampilkan minimum quantity pada daftar request Supplier, detail request, dan detail RFQ Buyer.
+- [ ] (v1.1) P4.28 Validasi submit offer: `offered_quantity >= min_request_quantity` dan `offered_quantity <= sisa kebutuhan request`.
+- [ ] (v1.1) P4.29 Pastikan unit minimum quantity mengikuti unit komoditas/request.
+
+### E. Wilayah target request (v1.1)
+
+- [ ] (v1.1) P4.30 Sediakan endpoint data wilayah bertingkat (provinsi -> kabupaten/kota -> kecamatan) dari tabel `regions`.
+- [ ] (v1.1) P4.31 Buat komponen cascade select wilayah dan gunakan pada form create request.
+- [ ] (v1.1) P4.32 Validasi relasi wilayah: kabupaten harus milik provinsi, kecamatan harus milik kabupaten.
+- [ ] (v1.1) P4.33 Simpan kode wilayah pada `buyer_requests` dan tampilkan pada daftar/detail request Buyer dan Supplier.
+- [ ] (v1.1) P4.34 Pastikan field `destination` (tujuan pengiriman) tetap terpisah dari wilayah target Supplier.
+
+### F. Service Provider opsional pada request (v1.1)
+
+- [ ] (v1.1) P4.35 Tambah pilihan "Menggunakan Service Provider" / "Tidak menggunakan Service Provider" pada form create request.
+- [ ] (v1.1) P4.36 Sediakan endpoint kategori layanan dari `service_offerings` aktif (bukan daftar hardcoded).
+- [ ] (v1.1) P4.37 Sediakan endpoint daftar perusahaan Service Provider per kategori, hanya role `service_provider` dan hanya yang memiliki offering aktif pada kategori tersebut.
+- [ ] (v1.1) P4.38 Buat UI pemilihan satu perusahaan per kategori layanan yang dipilih Buyer; kategori tanpa pilihan tidak boleh disimpan.
+- [ ] (v1.1) P4.39 Simpan penugasan ke `request_service_assignments` bersamaan dengan create request dalam satu transaksi database.
+- [ ] (v1.1) P4.40 Validasi: akun Buyer/Supplier tidak dapat dipilih sebagai Service Provider; perusahaan harus terdaftar dan aktif.
+- [ ] (v1.1) P4.41 Jika Buyer tidak menggunakan Service Provider, request tetap dapat dipublikasikan dan alur transaksi berjalan normal.
+- [ ] (v1.1) P4.42 Tampilkan kategori layanan dan perusahaan terpilih pada detail request Buyer, detail request Supplier, dan dashboard Provider terkait.
+- [ ] (v1.1) P4.43 Pastikan harga hasil panen yang ditetapkan Buyer tidak berubah karena pemilihan Service Provider; biaya layanan dicatat terpisah.
+- [ ] (v1.1) P4.44 Tampilkan penanda bahwa Service Provider bersifat opsional pada UI request.
+
+### G. Filter dan pencarian request Supplier (v1.1)
+
+- [ ] (v1.1) P4.45 Tambah filter provinsi, kabupaten/kota, dan kecamatan (cascade) pada daftar request Supplier.
+- [ ] (v1.1) P4.46 Tambah filter minimum quantity dan total quantity (rentang min/max).
+- [ ] (v1.1) P4.47 Tambah pencarian teks (judul/komoditas) dan dukungan kombinasi seluruh filter.
+- [ ] (v1.1) P4.48 Tambah tombol reset filter; hasil memuat ulang tabel secara dinamis tanpa menghapus state role.
+- [ ] (v1.1) P4.49 Pastikan filter dan tabel nyaman digunakan pada desktop dan mobile (360-1440 px).
+
+### H. Kejelasan biaya layanan (v1.1)
+
+- [ ] (v1.1) P4.50 Tampilkan penanggung biaya Service Provider/logistik (Buyer) pada detail request dan quotation, terpisah dari harga hasil panen.
+
 ### Deliverable
 
-Buyer dapat membuat RFQ; Supplier dapat mengajukan offer; Buyer dapat menerima/menolak; progress PanenPool berubah berdasarkan data offer.
+Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Service Provider opsional); Supplier dapat memfilter request dan mengajukan offer; Buyer dapat menerima/menolak; progress PanenPool berubah berdasarkan data offer.
 
 ### Acceptance criteria
 
@@ -500,6 +610,76 @@ Buyer dapat membuat RFQ; Supplier dapat mengajukan offer; Buyer dapat menerima/m
 - [ ] Setelah Buyer menerima dan Supplier mengonfirmasi, committed quantity berubah.
 - [ ] Buyer dan Supplier melihat status yang sama.
 - [ ] Satu RFQ tidak membuat PanenPool duplikat.
+- [ ] (v1.1) Minimum quantity tervalidasi dan terlihat oleh Supplier.
+- [ ] (v1.1) Wilayah bertingkat tersimpan konsisten dan tampil pada daftar/detail request.
+- [ ] (v1.1) Request tanpa Service Provider dapat dipublikasikan.
+- [ ] (v1.1) Request dengan Service Provider menyimpan satu perusahaan per kategori layanan.
+- [ ] (v1.1) Filter Supplier (wilayah, minimum, total, pencarian) dapat dikombinasikan dan di-reset.
+- [ ] (v1.1) Penanggung biaya Service Provider/logistik jelas dan biaya layanan terpisah dari harga hasil panen.
+
+---
+
+## Phase 4.5 â€” Group Chat Buyer dan Supplier (v1.1)
+
+**Tujuan:** menyediakan ruang komunikasi opsional antara Buyer dan Supplier yang terhubung dengan request/transaksi, tanpa ketergantungan pada Service Provider.
+
+**Dependency:** Phase 4 (request detail dan accept/reject offer) dan Phase 3 (seed demo chat). Phase ini disisipkan setelah Phase 4 agar penomoran fase lama tidak berubah.
+
+> **Catatan scope:** Group Chat MVP bersifat asynchronous (polling). Fitur real-time kompleks tetap P2 dan tidak dikerjakan pada fase ini.
+
+### A. Database dan model
+
+- [ ] (v1.1) P4C.1 Buat tabel `group_chats` (id, buyer_request_id, panen_pool_id nullable, title, created_by_user_id, created_at).
+- [ ] (v1.1) P4C.2 Buat tabel `group_chat_members` (chat_id, user_id, member_role, joined_at) dengan unique (chat_id, user_id).
+- [ ] (v1.1) P4C.3 Buat tabel `group_chat_messages` (id, chat_id, sender_user_id, body, created_at) dan index (chat_id, created_at).
+- [ ] (v1.1) P4C.4 Pastikan FK chat ke `buyer_requests`/`panen_pools`, serta member/message ke `users` dan chat.
+- [ ] (v1.1) P4C.5 Dukung banyak Group Chat; tidak ada constraint unik yang membatasi satu chat per request.
+
+### B. Backend API dan otorisasi
+
+- [ ] (v1.1) P4C.6 `POST /api/requests/:id/group-chats` (Buyer pemilik request) membuat chat opsional beserta membership Buyer dan Supplier terkait.
+- [ ] (v1.1) P4C.7 `GET /api/group-chats` hanya mengembalikan chat yang melibatkan user login.
+- [ ] (v1.1) P4C.8 `GET /api/group-chats/:id` dan `GET /api/group-chats/:id/messages` menolak non-anggota (403) dan chat tidak dikenal (404).
+- [ ] (v1.1) P4C.9 `POST /api/group-chats/:id/messages` menyimpan pesan dengan validasi body (1-2000 karakter) dan sender = user login.
+- [ ] (v1.1) P4C.10 Sertakan relasi request/transaksi (requestId, poolId, title, lawan bicara) pada DTO daftar/detail chat.
+- [ ] (v1.1) P4C.11 Pembuatan chat hanya diizinkan jika request terkait milik Buyer dan sudah memiliki pengajuan Supplier (pending maupun accepted).
+- [ ] (v1.1) P4C.12 Chat tetap dapat dibuat meskipun request tidak menggunakan Service Provider.
+
+### C. Frontend Buyer
+
+- [ ] (v1.1) P4C.13 Tambah tombol opsional "Buat Group Chat" pada panel persetujuan transaksi di Request Detail.
+- [ ] (v1.1) P4C.14 Setelah chat dibuat, tampilkan link/aksi menuju percakapan dan cegah duplikasi tombol yang membingungkan.
+- [ ] (v1.1) P4C.15 Tambah menu "Chat" pada navigasi Buyer.
+- [ ] (v1.1) P4C.16 Halaman daftar chat Buyer: judul, lawan bicara, request terkait, pesan terakhir, dan waktu.
+- [ ] (v1.1) P4C.17 Halaman percakapan Buyer: riwayat pesan, composer, loading/empty/error state, dan polling ringan.
+
+### D. Frontend Supplier
+
+- [ ] (v1.1) P4C.18 Tambah menu "Chat" pada navigasi Supplier.
+- [ ] (v1.1) P4C.19 Halaman daftar chat Supplier hanya menampilkan chat yang melibatkan akun tersebut.
+- [ ] (v1.1) P4C.20 Halaman percakapan Supplier menampilkan riwayat pesan dan dapat mengirim pesan.
+- [ ] (v1.1) P4C.21 Supplier tidak dapat membuat/membuka chat di luar transaksi yang melibatkan dirinya.
+
+### E. Seed data dan demo
+
+- [ ] (v1.1) P4C.22 Seed satu Group Chat demo yang terhubung ke request/Pool demo 2.000 kg cabai merah.
+- [ ] (v1.1) P4C.23 Seed membership: `buyer@demo.panenbridge.id` dan `tani.makmur@demo.panenbridge.id`.
+- [ ] (v1.1) P4C.24 Seed 3-4 pesan contoh agar demo dapat langsung dilakukan tanpa membuat transaksi baru.
+- [ ] (v1.1) P4C.25 Pastikan kedua akun demo melihat chat dan isi pesan yang sama sesuai role.
+
+### Deliverable
+
+Group Chat opsional yang terhubung dengan request/transaksi, dapat diakses Buyer dan Supplier terkait, dengan data demo siap presentasi.
+
+### Acceptance criteria
+
+- [ ] (v1.1) Buyer dapat membuat Group Chat dari panel persetujuan transaksi.
+- [ ] (v1.1) Pembuatan chat tidak wajib; alur transaksi tetap berjalan tanpa chat.
+- [ ] (v1.1) Hanya anggota chat yang dapat melihat daftar, detail, dan pesan.
+- [ ] (v1.1) Role lain mendapat 403 dan chat tidak dikenal mendapat 404.
+- [ ] (v1.1) Percakapan terhubung jelas ke request/transaksi terkait.
+- [ ] (v1.1) Sistem mendukung banyak Group Chat sesuai jumlah transaksi.
+- [ ] (v1.1) Group Chat demo dapat dibuka oleh kedua akun demo dan menampilkan pesan yang sama.
 
 ---
 
@@ -561,9 +741,19 @@ Buyer dapat melihat hasil QC total dan detail per batch; Supplier dapat melihat 
 - [ ] P6.14 Provider dapat memperbarui status booking demo.
 - [ ] P6.15 Provider dapat menambahkan catatan/laporan pekerjaan.
 
+### C. Penugasan layanan dari request Buyer (v1.1)
+
+- [ ] (v1.1) P6.16 Provider Dashboard menampilkan request Buyer yang memilih layanan perusahaannya (dari `request_service_assignments`).
+- [ ] (v1.1) P6.17 Provider hanya dapat melihat detail request/penugasan yang berkaitan dengan perusahaannya; penugasan lain ditolak (403).
+- [ ] (v1.1) P6.18 Tampilkan kategori layanan, kebutuhan request, wilayah target, dan status penugasan pada halaman provider.
+- [ ] (v1.1) P6.19 Hubungkan penugasan dengan alur service request/quotation/booking tanpa mengubah alur lama.
+- [ ] (v1.1) P6.20 Pastikan penugasan hanya menampilkan perusahaan dengan role `service_provider` dan offering aktif pada kategori tersebut.
+- [ ] (v1.1) P6.21 Tampilkan informasi bahwa Service Provider bersifat opsional dan biaya layanan terpisah dari harga hasil panen.
+- [ ] (v1.1) P6.22 Tambahkan label Demo Data pada data penugasan demo.
+
 ### Deliverable
 
-Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan melihat booking. Provider dapat memproses request dan memperbarui status.
+Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan melihat booking. Provider dapat memproses request, melihat penugasan dari request Buyer, dan memperbarui status.
 
 ### Acceptance criteria
 
@@ -573,6 +763,9 @@ Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan mel
 - [ ] Buyer dapat menerima quotation.
 - [ ] Booking muncul di dashboard Buyer dan Provider.
 - [ ] Status booking konsisten pada kedua role.
+- [ ] (v1.1) Provider hanya melihat request yang memilih layanannya.
+- [ ] (v1.1) Relasi request - kategori layanan - perusahaan tersimpan dan tampil konsisten.
+- [ ] (v1.1) Request tanpa Service Provider tidak memunculkan penugasan.
 
 ---
 
@@ -597,10 +790,17 @@ Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan mel
 - [ ] P7.13 Siapkan akun demo dan reset data demo.
 - [ ] P7.14 Lakukan rehearsal alur demo dari awal sampai akhir.
 - [ ] P7.15 Siapkan fallback jika interaksi tertentu gagal saat presentasi.
+- [ ] (v1.1) P7.16 Uji alur minimum quantity: validasi create request dan submit offer.
+- [ ] (v1.1) P7.17 Uji cascade wilayah pada form dan filter Supplier, termasuk kombinasi filter dan reset.
+- [ ] (v1.1) P7.18 Uji request dengan dan tanpa Service Provider end-to-end.
+- [ ] (v1.1) P7.19 Uji akses Group Chat: anggota berhasil, non-anggota 403, demo chat tampil di kedua akun.
+- [ ] (v1.1) P7.20 Periksa responsive halaman Chat dan filter request pada mobile/tablet/desktop.
+- [ ] (v1.1) P7.21 Periksa kembali landing page dan route `/` setelah seluruh integrasi v1.1.
+- [ ] (v1.1) P7.22 Perbarui rehearsal demo agar mencakup fitur v1.1 tanpa menghapus langkah lama.
 
 ### Deliverable
 
-MVP stabil, responsive, dan siap dipresentasikan.
+MVP stabil, responsive, siap dipresentasikan, dan mencakup fitur v1.1.
 
 ### Acceptance criteria
 
@@ -611,6 +811,8 @@ MVP stabil, responsive, dan siap dipresentasikan.
 - [ ] Data antar-role konsisten.
 - [ ] Build berhasil.
 - [ ] Tidak ada blocker pada alur demo utama.
+- [ ] (v1.1) Fitur minimum quantity, wilayah, provider opsional, filter Supplier, dan Group Chat dapat didemokan.
+- [ ] (v1.1) Tidak ada regresi pada alur lama dan landing page.
 
 ---
 
@@ -622,25 +824,31 @@ Ini adalah acceptance test end-to-end utama. Gunakan urutan ini saat pengujian d
 2. [ ] Klik CTA menuju login/demo.
 3. [ ] Login sebagai Buyer.
 4. [ ] Buka Buyer Dashboard.
-5. [ ] Buat RFQ cabai merah dengan target 2.000 kg.
-6. [ ] Pastikan PanenPool dibuat untuk RFQ tersebut.
-7. [ ] Logout dan login sebagai Supplier A.
-8. [ ] Cari RFQ cabai merah dan kirim offer 500 kg.
-9. [ ] Ulangi dengan Supplier B (700 kg) dan Supplier C (800 kg), atau gunakan akun demo yang telah disiapkan.
-10. [ ] Login kembali sebagai Buyer.
-11. [ ] Terima ketiga offer.
-12. [ ] Pastikan committed quantity menjadi 2.000 kg setelah supplier mengonfirmasi komitmen (atau gunakan skenario demo yang mengotomatisasi konfirmasi dengan label yang jelas).
-13. [ ] Buka PanenPool Detail dan periksa progress.
-14. [ ] Buka PanenProof dan periksa batch A/B/C.
-15. [ ] Pastikan received 2.000 kg, passed 1.820 kg, rejected 180 kg, pass rate 91%.
-16. [ ] Buka PanenPartner.
-17. [ ] Pilih provider QC/logistik dari sample directory.
-18. [ ] Buat request layanan dan quotation.
-19. [ ] Login sebagai Service Provider.
-20. [ ] Kirim quotation dan perbarui status booking.
-21. [ ] Login kembali sebagai Buyer dan pastikan status booking ikut berubah.
+5. [ ] Buat RFQ cabai merah dengan target 2.000 kg dan minimum request 500 kg.
+6. [ ] Pilih wilayah target: Provinsi DI Yogyakarta -> Kabupaten Sleman -> Kecamatan Depok.
+7. [ ] Pilih "Menggunakan Service Provider": Quality Control = FreshCheck QC Services; Transportasi & Logistik = CV Logistik Tani (atau "Tidak menggunakan" untuk skenario alternatif).
+8. [ ] Pastikan PanenPool dibuat untuk RFQ tersebut.
+9. [ ] Logout dan login sebagai Supplier A.
+10. [ ] Gunakan filter wilayah/kuantitas/pencarian untuk menemukan RFQ, lalu pastikan minimum quantity dan wilayah tampil pada detail.
+11. [ ] Kirim offer 500 kg (valid karena sama dengan minimum).
+12. [ ] Ulangi dengan Supplier B (700 kg) dan Supplier C (800 kg), atau gunakan akun demo yang telah disiapkan.
+13. [ ] Login kembali sebagai Buyer.
+14. [ ] Terima ketiga offer.
+15. [ ] Pastikan committed quantity menjadi 2.000 kg setelah supplier mengonfirmasi komitmen (atau gunakan skenario demo yang mengotomatisasi konfirmasi dengan label yang jelas).
+16. [ ] Dari panel persetujuan transaksi, klik "Buat Group Chat" (opsional).
+17. [ ] Buka chat, kirim satu pesan, lalu login sebagai Supplier A dan balas pesan pada chat yang sama.
+18. [ ] Buka PanenPool Detail dan periksa progress.
+19. [ ] Buka PanenProof dan periksa batch A/B/C.
+20. [ ] Pastikan received 2.000 kg, passed 1.820 kg, rejected 180 kg, pass rate 91%.
+21. [ ] Buka PanenPartner dan pastikan provider yang dipilih pada request tampil.
+22. [ ] Pilih provider QC/logistik dari sample directory.
+23. [ ] Buat request layanan dan quotation.
+24. [ ] Login sebagai Service Provider dan pastikan penugasan dari request Buyer muncul.
+25. [ ] Kirim quotation dan perbarui status booking.
+26. [ ] Login kembali sebagai Buyer dan pastikan status booking ikut berubah.
+27. [ ] (Opsional) Demonstrasikan satu request tanpa Service Provider untuk membuktikan alur tetap berjalan.
 
-Jika waktu demo terbatas, gunakan dataset seed untuk menyediakan tiga supplier. Namun, tetap demonstrasikan setidaknya satu interaksi offer yang benar-benar mengubah state.
+Jika waktu demo terbatas, gunakan dataset seed untuk menyediakan tiga supplier. Namun, tetap demonstrasikan setidaknya satu interaksi offer yang benar-benar mengubah state. Fitur v1.1 yang wajib ditunjukkan minimal satu: filter request Supplier dan Group Chat demo.
 
 ---
 
@@ -667,6 +875,7 @@ Pembagian berikut fleksibel. Sesuaikan dengan jumlah anggota dan kemampuan tim.
 | Buyer flow | Halaman dan interaksi Buyer | Dashboard, RFQ, accept/reject, PanenPool |
 | Supplier flow | Halaman dan interaksi Supplier | Find Requests, submit offer, contributions |
 | Proof & Partner flow | PanenProof dan PanenPartner | Batch/QC, provider directory, quotation, booking |
+| Chat & extension flow | Group Chat, minimum quantity, wilayah, filter request | Chat Buyer/Supplier, cascade wilayah, filter Supplier (v1.1) |
 | QA / UI support | Uji tampilan, responsive, konsistensi | Test checklist, visual review, demo rehearsal |
 
 Jika anggota terbatas, satu anggota boleh menangani lebih dari satu area. Jangan membagi pekerjaan terlalu kecil sampai koordinasi lebih berat daripada implementasinya.
@@ -770,6 +979,8 @@ Sebelum pekerjaan paralel dimulai, sepakati hal-hal berikut.
 - Public route yang sudah ada tidak boleh berubah tanpa persetujuan integrator.
 - Route dashboard memakai prefix yang konsisten, misalnya `/app/...`.
 - Nama route dan parameter ID harus disepakati sebelum halaman dibuat.
+- Route chat role-scoped: `/app/buyer/chats`, `/app/buyer/chats/:id`, `/app/supplier/chats`, `/app/supplier/chats/:id` (v1.1).
+- Endpoint baru v1.1 memakai prefix `/api` yang sudah ada (mis. `/api/regions`, `/api/group-chats`, `/api/requests/:id/group-chats`).
 
 ## 9.2 Kontrak data
 
@@ -791,6 +1002,39 @@ Gunakan istilah dan field yang konsisten:
 
 Jangan membuat setiap halaman memiliki definisi data sendiri. Buat mock data/repository bersama dan gunakan dari seluruh halaman.
 
+Bentuk data request v1.1 (konseptual, sesuaikan dengan codebase):
+
+```js
+{
+  id: "req-001",
+  targetQuantity: 2000,
+  minRequestQuantity: 500,
+  unit: "kg",
+  region: { provinceCode: "34", regencyCode: "3404", districtCode: "340401" },
+  destination: "Singapura",
+  useServiceProvider: true,
+  serviceAssignments: [
+    { serviceType: "Quality Control", providerProfileId: "provider-qc-001" },
+    { serviceType: "Transportasi & Logistik", providerProfileId: "provider-log-001" }
+  ]
+}
+```
+
+`region` adalah wilayah target Supplier, sedangkan `destination` adalah tujuan pengiriman. Jangan menggabungkan keduanya.
+
+Bentuk data Group Chat v1.1 (konseptual):
+
+```js
+{
+  id: "chat-001",
+  requestId: "req-001",
+  poolId: "pool-001",
+  title: "Cabai Merah 2.000 kg",
+  members: [{ userId: "buyer-001", role: "buyer" }, { userId: "supplier-001", role: "supplier" }],
+  lastMessage: { senderId: "supplier-001", body: "Siap kirim besok pagi.", createdAt: "2026-12-20T10:00:00Z" }
+}
+```
+
 ## 9.3 Kontrak status
 
 Gunakan status yang sama lintas komponen:
@@ -800,6 +1044,8 @@ Gunakan status yang sama lintas komponen:
 - Offer: `submitted`, `pending_approval`, `accepted`, `rejected`, `committed`, `harvesting`, `ready_for_pickup`, `partially_received`, `received`, `cancelled`, `failed`.
 - Batch: `expected`, `received`, `inspection_pending`, `partially_passed`, `passed`, `rejected`, `reinspection_required`.
 - Booking: `scheduled`, `in_progress`, `report_submitted`, `accepted_by_client`, `completed`, `disputed`, `cancelled`.
+- Group Chat (v1.1): `open`, `archived` (MVP minimal).
+- Service assignment (v1.1): `assigned`, `cancelled` (MVP minimal).
 
 Untuk tampilan, buat satu mapping status â†’ label dan warna. Jangan menulis label status berbeda-beda pada setiap halaman.
 
@@ -821,7 +1067,12 @@ Komponen reusable awal:
 - `OfferCard`
 - `BatchCard`
 - `ProviderCard`
+- `RegionCascadeSelect` (v1.1)
+- `ProviderPicker` (v1.1)
+- `RequestFilterBar` (v1.1)
 - `BookingTimeline`
+- `ChatThread` (v1.1)
+- `ChatComposer` (v1.1)
 - `ConfirmDialog`
 - `EmptyState`
 
@@ -840,6 +1091,10 @@ Karena target saat ini adalah MVP kompetisi dan data dummy diperbolehkan:
 5. Jika membutuhkan persistensi antar-refresh, pilih mekanisme sederhana yang sesuai codebase dan dokumentasikan keterbatasannya.
 6. Sediakan fungsi reset demo agar data dapat dikembalikan ke kondisi awal saat presentasi.
 7. Tandai seluruh data contoh dengan label `Demo Data`.
+8. (v1.1) Data wilayah berasal dari tabel referensi `regions`, bukan input teks bebas.
+9. (v1.1) Daftar kategori layanan dan perusahaan Service Provider diambil dari database, bukan hardcoded.
+10. (v1.1) Group Chat demo disediakan sebagai seed dan tetap dapat ditambah chat baru saat demo.
+11. (v1.1) Biaya Service Provider disimpan terpisah dari harga hasil panen.
 
 **Jangan membuat backend kompleks hanya demi terlihat lengkap.** Jika backend belum tersedia, jangan mengklaim bahwa data tersimpan di server atau transaksi benar-benar terjadi.
 
@@ -861,6 +1116,9 @@ Sebuah task hanya boleh dipindahkan ke `Done` jika:
 - [ ] Tidak menimbulkan error console/build.
 - [ ] Acceptance criteria task lulus.
 - [ ] Perubahan sudah di-review dan di-merge.
+- [ ] (v1.1) Otorisasi data diperiksa: chat hanya untuk anggota, penugasan hanya untuk provider terkait, request hanya untuk pemiliknya.
+- [ ] (v1.1) Fitur opsional (Service Provider, Group Chat) tidak memblokir alur utama ketika tidak digunakan.
+- [ ] (v1.1) Data referensi (wilayah, kategori layanan, provider) berasal dari database, bukan hardcoded.
 
 ---
 
@@ -881,6 +1139,7 @@ KONDISI PENTING:
 - Tugasmu adalah melanjutkan repository yang sekarang dan MENAMBAHKAN fitur MVP.
 - Jangan mengganti framework, build tool, package manager, atau struktur besar tanpa alasan teknis dan persetujuan.
 - Jangan mengasumsikan struktur repository. Audit dahulu.
+- Fitur v1.1 (Group Chat, Service Provider opsional, minimum quantity, wilayah, filter Supplier) harus ditambahkan secara incremental tanpa menghapus fitur v1.0.
 
 CARA KERJA:
 1. Audit struktur proyek, package.json, router, layout, komponen, styling, dan asset.
@@ -900,6 +1159,10 @@ ATURAN SCOPE:
 - Jangan menambahkan fitur di luar dokumen tanpa menjelaskan alasan dan meminta persetujuan.
 - PanenPool, PanenProof, dan PanenPartner harus menggunakan data yang saling terhubung.
 - Committed, received, dan QC-passed quantity harus tetap dipisahkan.
+- Pertahankan data seed dan akun demo lama; tambahkan data baru bila perlu.
+- Jangan mengganti `destination` dengan wilayah target; keduanya field berbeda.
+- Jangan membuat chat real-time (WebSocket) pada MVP; gunakan polling sederhana.
+- Jangan menampilkan akun Buyer atau Supplier sebagai pilihan Service Provider.
 
 TASK YANG DIKERJAKAN SEKARANG:
 [TULIS PHASE DAN TASK ID DI SINI]
@@ -931,11 +1194,14 @@ Setelah coding, laporkan:
 | 1 | App foundation | Dashboard shell ditambahkan | P0 |
 | 2 | Demo auth | Bisa masuk sebagai Buyer/Supplier/Provider | P0 |
 | 3 | Demo data | Dataset terpusat dan konsisten | P0 |
-| 4 | PanenPool | RFQ dan kontribusi supplier end-to-end | P0 |
+| 4 | PanenPool | RFQ (minimum quantity, wilayah, provider opsional) dan kontribusi supplier end-to-end | P0 |
+| 4.5 | Group Chat | Chat opsional Buyer-Supplier, menu Chat, dan demo seed (v1.1) | P0 |
 | 5 | PanenProof | Batch dan QC dapat ditelusuri | P0 |
-| 6 | PanenPartner | Provider, quotation, dan booking sederhana | P0 |
-| 7 | Polish & QA | MVP stabil untuk presentasi | P0 |
+| 6 | PanenPartner | Provider, quotation, booking, dan penugasan dari request (v1.1) | P0 |
+| 7 | Polish & QA | MVP stabil untuk presentasi termasuk fitur v1.1 | P0 |
 | 8 | Admin/reputation tambahan | Fitur pelengkap | P1 |
+
+Phase 4.5 adalah fase sisipan v1.1. Penomoran fase 0-8 yang sudah ada tidak diubah agar referensi pekerjaan lama tetap valid.
 
 **Saran eksekusi:** selesaikan satu alur vertikal yang bisa didemokan sebelum memperluas halaman. Contohnya: Buyer membuat RFQ â†’ Supplier mengirim offer â†’ Buyer menerima offer â†’ PanenPool memperbarui progress. Setelah alur ini stabil, lanjutkan ke PanenProof dan PanenPartner.
 
@@ -953,6 +1219,20 @@ Hal-hal berikut harus dipastikan melalui audit atau keputusan tim, bukan ditebak
 - Apakah seluruh UI menggunakan Bahasa Indonesia atau English?
 - Siapa integrator yang menyetujui perubahan struktur dan dependency?
 
+**Keputusan v1.1 (23 Des 2026):**
+
+- Group Chat MVP memakai polling sederhana; WebSocket tetap P2.
+- Wilayah memakai tabel referensi `regions` yang di-seed, bukan API eksternal saat runtime.
+- Penugasan provider disimpan di tabel baru `request_service_assignments`; `buyer_requests.required_services` lama tetap dipertahankan.
+- Biaya provider dicatat pada `service_quotations`/booking, bukan dicampur ke harga hasil panen.
+- Data demo chat disimpan di database dan di-reset lewat `npm run db:reset`.
+- Pilihan Service Provider tidak menambah role baru; tetap memakai role `service_provider` dan `service_offerings`.
+
+**Pertanyaan terbuka v1.1 (pilih default paling sederhana jika belum diputuskan):**
+
+- Interval polling chat (default usulan: 5 detik).
+- Apakah penugasan provider otomatis membuat `service_requests` pada Phase 6 atau tetap manual (default usulan: manual, mengikuti alur Phase 6 yang ada).
+
 Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase saat ini dan tuliskan asumsi tersebut di catatan implementasi.
 
 ---
@@ -964,6 +1244,10 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 > Jangan mencentang task yang belum diverifikasi. Task Fase 4–7 masih `[ ]` karena baru berupa
 > struktur file template. Ringkasan status: **Fase 0–3 selesai, Fase 4–7 belum.**
 
+> **Status v1.1 (23 Des 2026):** P3.14-P3.19 sudah selesai dan diverifikasi; task v1.1 lain
+> (P4.25-P4.50, P4C.1-P4C.25, P6.16-P6.22, P7.16-P7.22) belum dikerjakan. Task Fase 0-3 yang
+> sudah `[x]` tetap dipertahankan; penambahan seed v1.1 tidak membatalkan hasil sebelumnya.
+
 | Tanggal | Fase | Task selesai | Bukti |
 |---|---|---|---|
 | 21 Des 2026 | 0 | P0.1–P0.10 audit codebase & baseline commit | Baseline `e4a2b1f`; strukur proyek, stack, token, dan landing page tercatat di `docs/checkpoint.md` |
@@ -974,6 +1258,16 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 21 Des 2026 | 1 | P1.6, P1.10 komponen reusable & uji responsif | `src/components/ui/AppInput.vue`, `AppSelect.vue`, `EmptyState.vue`; `scripts/ui-check.ts` (Chrome headless) 33/33 lolos di 390/768/1280; bug overflow mobile di `S06ProductPreview.vue` diperbaiki (`grid-cols-1` + `min-w-0`) |
 | 21 Des 2026 | 2 | Verifikasi browser P2.6–P2.8 + halaman 403/404 | `scripts/ui-check.ts`: login → `/app/buyer`, role salah → `/403`, logout → `/`, route terproteksi → `/login`; `src/pages/ForbiddenPage.vue`, `src/pages/NotFoundPage.vue`; tes `src/pages/LoginPage.spec.ts`, `src/router/guard.spec.ts` |
 | 21 Des 2026 | 3 | P3.11–P3.12 repository & konsistensi data | `server/repositories/poolSummary.ts`, `demoOverview.ts`, `server/routes/demo.ts` (`/api/demo/summary`), `src/services/demo.ts`; `scripts/verify-demo-data.ts` — 28/28 pemeriksaan lolos |
+| 23 Des 2026 | 3 (v1.1) | P3.14-P3.19 wilayah, minimum quantity, penugasan provider, provider baru, Group Chat demo, verifikasi | `database/schema.sql`, `database/seed.sql`, `server/db/schema.ts`, `server/repositories/demoOverview.ts`, `shared/dto.ts`, `shared/roles.ts`, `scripts/db-init.ts`, `scripts/verify-demo-data.ts`; `db:init` 9 user/9 wilayah/2 penugasan/1 group chat, `db:verify` 66/66 |
+
+**Verifikasi Phase 3 v1.1 (23 Des 2026):**
+
+- `npm run typecheck` - lolos tanpa error.
+- `npm run test` - 9 file, 43 tes lolos.
+- `npm run build` - lolos.
+- `npm run db:init` - 9 user demo, 3 offer, 3 batch, 9 wilayah, 2 penugasan, 1 group chat.
+- `npm run db:verify` - 66/66 pemeriksaan lolos (termasuk 28 pemeriksaan lama).
+- Smoke API langsung: login `logistik@demo.panenbridge.id` 200, `/api/demo/summary` 200 dengan counts baru (regions 9, providers 4, offerings 5, assignments 2, chats 1/2/4), `/api/group-chats` 404 (fitur Fase 4.5 belum dibuat, sesuai scope).
 
 **Verifikasi terakhir (21 Des 2026):**
 
@@ -988,4 +1282,64 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 **Celah yang belum dicentang (sengaja):**
 
 - Seluruh Fase 4–7 masih template kosong; centang hanya setelah halaman dan endpoint-nya diisi serta diverifikasi.
+- Task v1.1 yang belum dikerjakan: P4.25-P4.50, P4C.1-P4C.25, P6.16-P6.22, P7.16-P7.22 (P3.14-P3.19 sudah selesai).
+
+**Status task v1.1:**
+
+| Fase | Task | Cakupan | Status |
+|---|---|---|---|
+| 3 (ext) | P3.14-P3.19 | Seed wilayah, minimum quantity, penugasan provider, akun provider baru, Group Chat demo | Selesai (23 Des 2026, `db:verify` 66/66) |
+| 4 (ext) | P4.25-P4.50 | Minimum quantity, wilayah bertingkat, Service Provider opsional, filter request Supplier | Belum dikerjakan |
+| 4.5 | P4C.1-P4C.25 | Group Chat Buyer-Supplier, menu Chat, otorisasi anggota, demo seed | Belum dikerjakan |
+| 6 (ext) | P6.16-P6.22 | Penugasan layanan di dashboard Provider | Belum dikerjakan |
+| 7 (ext) | P7.16-P7.22 | QA, responsive, dan rehearsal fitur v1.1 | Belum dikerjakan |
+
+---
+
+# 16. Catatan Integrasi v1.1: Extend, Don't Replace
+
+## 16.1 Ringkasan konflik dan solusi
+
+| Area | Implementasi saat ini | Kebutuhan v1.1 | Keputusan integrasi |
+|---|---|---|---|
+| Layanan pada request | `buyer_requests.required_services` (JSON) | Pilihan provider per kategori | Pertahankan kolom lama; tambah `use_service_provider` + tabel `request_service_assignments`. `required_services` tetap diisi sebagai ringkasan kategori untuk kompatibilitas. |
+| Tujuan vs wilayah | `buyer_requests.destination` (tujuan kirim) | Wilayah target Supplier (provinsi/kabupaten/kecamatan) | Tambah kolom kode wilayah terpisah; `destination` tidak diubah maknanya. |
+| Harga | `target_price_min`/`target_price_max` (nullable) | Buyer menetapkan harga penawaran | Gunakan field yang ada dan tampilkan transparan ke Supplier. Tidak menambah kolom harga baru. |
+| Biaya provider | `service_quotations.price` | Biaya layanan terpisah dari harga panen | Tetap di quotation/booking; jangan mencampur ke harga hasil panen. |
+| Alur layanan | `service_requests.panen_pool_id NOT NULL` | Provider dipilih saat create request | Penugasan disimpan di level request; `service_requests` tetap dipakai untuk quotation/booking Phase 6. `panen_pool_id` tidak diubah. |
+| Chat | Belum ada; "Chat real-time kompleks" = P2 | Group Chat opsional | Tambah modul chat async polling (bukan WebSocket). Item P2 tetap tidak dikerjakan. |
+| Seed & verifikasi | 9 akun (4 provider), 5 offering; `db:verify` 66 pemeriksaan | Provider dan chat demo baru | Sudah ditambahkan tanpa menghapus data lama; ekspektasi `db:verify` diperbarui secara eksplisit (28 pemeriksaan lama tetap ada). |
+| Validasi kuantitas | `shared/schemas.ts` + `shared/quantities.ts` | Minimum quantity + sisa kebutuhan | Perluas schema/helper yang ada; jangan duplikasi logika di halaman. |
+| Role | `Role = buyer/supplier/service_provider/admin` | Filter provider per role | Tidak menambah role baru; gunakan role yang ada + `service_offerings`. |
+
+## 16.2 Aturan integrasi wajib
+
+- Semua perubahan skema bersifat aditif dan kompatibel mundur (kolom nullable/default, tabel baru, FK baru yang tidak memutus data lama).
+- `npm run db:reset` harus tetap menghasilkan dataset demo yang konsisten dan dapat dipakai rehearsal.
+- Landing page, auth demo, router guard, dan endpoint yang sudah berjalan tidak boleh diubah perilakunya.
+- Fitur opsional tidak boleh menambah langkah wajib pada alur lama.
+- Setiap task v1.1 harus menambah acceptance criteria sendiri; jangan mengubah acceptance criteria lama kecuali memperluasnya.
+- Seed lama dan akun demo lama tidak boleh dihapus atau diganti namanya.
+
+## 16.3 Urutan dependency v1.1
+
+Urutan implementasi yang disarankan agar tidak melompat:
+
+1. `P3.14` tabel/seed wilayah -> dipakai `P4.30-P4.33`.
+2. `P3.15` kolom minimum quantity, wilayah, dan `use_service_provider` -> dipakai `P4.25-P4.35`.
+3. `P3.16` tabel assignment + `P3.17` akun provider -> dipakai `P4.36-P4.42` dan `P6.16-P6.20`.
+4. `P4.25-P4.50` form, validasi, filter, dan tampilan request.
+5. `P3.18` seed Group Chat -> dipakai `P4C.22-P4C.25`; implementasi chat `P4C.1-P4C.21` membutuhkan `P4.6-P4.10`.
+6. `P6.16-P6.22` dashboard Provider membutuhkan assignment `P3.16` dan `P4.39`.
+7. `P7.16-P7.22` QA dan rehearsal setelah seluruh task di atas selesai.
+
+Jangan mengerjakan `P4C` sebelum accept/reject offer stabil. Jangan mengerjakan `P6.16` sebelum assignment tersimpan dari sisi Buyer.
+
+## 16.4 Checklist regresi sebelum menutup v1.1
+
+- [ ] `npm run typecheck`, `npm run test`, `npm run build` lolos.
+- [ ] `npm run db:init` dan `npm run db:verify` lolos (termasuk pemeriksaan lama).
+- [ ] `npm run ui:check` lolos untuk landing, login, dashboard, chat, dan filter.
+- [ ] Landing page di `/` tetap identik secara fungsi dan tidak overflow.
+- [ ] Alur lama (RFQ -> offer -> accept -> pool -> proof -> quotation -> booking) tetap berjalan tanpa Service Provider dan tanpa Group Chat.
 

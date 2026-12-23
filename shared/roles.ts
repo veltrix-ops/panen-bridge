@@ -66,7 +66,19 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     email: 'hub@demo.panenbridge.id',
     role: 'service_provider',
     actor: 'AgroHub Collection Center',
-    description: 'Mitra layanan — Collection Hub & Packing',
+    description: 'Mitra layanan â€” Collection Hub & Packing',
+  },
+  {
+    email: 'logistik@demo.panenbridge.id',
+    role: 'service_provider',
+    actor: 'CV Logistik Tani',
+    description: 'Mitra layanan - Transportasi & Logistik',
+  },
+  {
+    email: 'pengering@demo.panenbridge.id',
+    role: 'service_provider',
+    actor: 'CV Pengering Nusantara',
+    description: 'Mitra layanan - Pengeringan',
   },
   {
     email: 'admin@demo.panenbridge.id',

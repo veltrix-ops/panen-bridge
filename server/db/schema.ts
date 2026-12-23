@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { AnyMySqlColumn } from 'drizzle-orm/mysql-core'
 import {
   boolean,
   char,
@@ -8,6 +9,7 @@ import {
   json,
   mysqlEnum,
   mysqlTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -108,6 +110,18 @@ export const commodities = mysqlTable('commodities', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 })
 
+export const regions = mysqlTable(
+  'regions',
+  {
+    code: varchar('code', { length: 10 }).primaryKey(),
+    name: varchar('name', { length: 120 }).notNull(),
+    level: mysqlEnum('level', ['province', 'regency', 'district']).notNull(),
+    parentCode: varchar('parent_code', { length: 10 }).references((): AnyMySqlColumn => regions.code),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_regions_level').on(table.level), index('idx_regions_parent').on(table.parentCode)],
+)
+
 export const buyerRequests = mysqlTable(
   'buyer_requests',
   {
@@ -120,12 +134,17 @@ export const buyerRequests = mysqlTable(
       .notNull()
       .references(() => commodities.id),
     targetQuantity: decimal('target_quantity', { precision: 12, scale: 2, mode: 'number' }).notNull(),
+    minRequestQuantity: decimal('min_request_quantity', { precision: 12, scale: 2, mode: 'number' }),
     unit: varchar('unit', { length: 16 }).notNull().default('kg'),
     targetPriceMin: decimal('target_price_min', { precision: 12, scale: 2, mode: 'number' }),
     targetPriceMax: decimal('target_price_max', { precision: 12, scale: 2, mode: 'number' }),
     qualitySpecification: json('quality_specification').$type<Record<string, string>>().notNull(),
     qualitySpecificationSnapshot: json('quality_specification_snapshot').$type<Record<string, string>>(),
     destination: varchar('destination', { length: 160 }).notNull(),
+    regionProvinceCode: varchar('region_province_code', { length: 10 }).references(() => regions.code),
+    regionRegencyCode: varchar('region_regency_code', { length: 10 }).references(() => regions.code),
+    regionDistrictCode: varchar('region_district_code', { length: 10 }).references(() => regions.code),
+    useServiceProvider: boolean('use_service_provider').notNull().default(false),
     deadline: date('deadline', { mode: 'string' }).notNull(),
     requiredServices: json('required_services').$type<string[]>().notNull(),
     notes: text('notes'),
@@ -137,6 +156,11 @@ export const buyerRequests = mysqlTable(
   (table) => [
     index('idx_buyer_requests_buyer').on(table.buyerProfileId),
     index('idx_buyer_requests_status').on(table.status),
+    index('idx_buyer_requests_region').on(
+      table.regionProvinceCode,
+      table.regionRegencyCode,
+      table.regionDistrictCode,
+    ),
   ],
 )
 
@@ -163,6 +187,26 @@ export const panenPools = mysqlTable(
     ...timestamps,
   },
   (table) => [uniqueIndex('uq_panen_pools_request').on(table.buyerRequestId)],
+)
+
+export const requestServiceAssignments = mysqlTable(
+  'request_service_assignments',
+  {
+    id: uuidPk(),
+    buyerRequestId: char('buyer_request_id', { length: 36 })
+      .notNull()
+      .references(() => buyerRequests.id, { onDelete: 'cascade' }),
+    serviceType: varchar('service_type', { length: 80 }).notNull(),
+    providerProfileId: char('provider_profile_id', { length: 36 })
+      .notNull()
+      .references(() => serviceProviderProfiles.id),
+    status: mysqlEnum('status', ['assigned', 'cancelled']).notNull().default('assigned'),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('uq_request_service_assignment').on(table.buyerRequestId, table.serviceType),
+    index('idx_request_service_assignments_provider').on(table.providerProfileId),
+  ],
 )
 
 export const supplierOffers = mysqlTable(
@@ -446,8 +490,69 @@ export const serviceReports = mysqlTable(
   (table) => [index('idx_service_reports_booking').on(table.serviceBookingId)],
 )
 
+export const groupChats = mysqlTable(
+  'group_chats',
+  {
+    id: uuidPk(),
+    buyerRequestId: char('buyer_request_id', { length: 36 })
+      .notNull()
+      .references(() => buyerRequests.id, { onDelete: 'cascade' }),
+    panenPoolId: char('panen_pool_id', { length: 36 }).references(() => panenPools.id, {
+      onDelete: 'set null',
+    }),
+    title: varchar('title', { length: 160 }).notNull(),
+    createdByUserId: char('created_by_user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    status: mysqlEnum('status', ['open', 'archived']).notNull().default('open'),
+    ...timestamps,
+  },
+  (table) => [
+    index('idx_group_chats_request').on(table.buyerRequestId),
+    index('idx_group_chats_pool').on(table.panenPoolId),
+  ],
+)
+
+export const groupChatMembers = mysqlTable(
+  'group_chat_members',
+  {
+    chatId: char('chat_id', { length: 36 })
+      .notNull()
+      .references(() => groupChats.id, { onDelete: 'cascade' }),
+    userId: char('user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    memberRole: mysqlEnum('member_role', ['buyer', 'supplier', 'service_provider']).notNull(),
+    joinedAt: timestamp('joined_at').defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.chatId, table.userId] }),
+    index('idx_group_chat_members_user').on(table.userId),
+  ],
+)
+
+export const groupChatMessages = mysqlTable(
+  'group_chat_messages',
+  {
+    id: uuidPk(),
+    chatId: char('chat_id', { length: 36 })
+      .notNull()
+      .references(() => groupChats.id, { onDelete: 'cascade' }),
+    senderUserId: char('sender_user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_group_chat_messages_chat').on(table.chatId, table.createdAt)],
+)
+
 export type UserRow = typeof users.$inferSelect
 export type BuyerRequestRow = typeof buyerRequests.$inferSelect
+export type RegionRow = typeof regions.$inferSelect
+export type RequestServiceAssignmentRow = typeof requestServiceAssignments.$inferSelect
+export type GroupChatRow = typeof groupChats.$inferSelect
+export type GroupChatMessageRow = typeof groupChatMessages.$inferSelect
 export type PanenPoolRow = typeof panenPools.$inferSelect
 export type SupplierOfferRow = typeof supplierOffers.$inferSelect
 export type SupplyBatchRow = typeof supplyBatches.$inferSelect

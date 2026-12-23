@@ -4,8 +4,13 @@ import { db } from '../db/client'
 import {
   buyerRequests,
   commodities,
+  groupChatMembers,
+  groupChatMessages,
+  groupChats,
   panenPools,
   qualityInspections,
+  regions,
+  requestServiceAssignments,
   serviceBookings,
   serviceOfferings,
   serviceProviderProfiles,
@@ -41,6 +46,7 @@ export async function getDemoOverview(): Promise<DemoSummaryDto> {
 
   const counts: DemoCountsDto = {
     usersByRole,
+    regions: await countRows(db.select({ value: count() }).from(regions)),
     commodities: await countRows(db.select({ value: count() }).from(commodities)),
     requests: await countRows(db.select({ value: count() }).from(buyerRequests)),
     pools: await countRows(db.select({ value: count() }).from(panenPools)),
@@ -49,9 +55,15 @@ export async function getDemoOverview(): Promise<DemoSummaryDto> {
     inspections: await countRows(db.select({ value: count() }).from(qualityInspections)),
     providers: await countRows(db.select({ value: count() }).from(serviceProviderProfiles)),
     offerings: await countRows(db.select({ value: count() }).from(serviceOfferings)),
+    requestServiceAssignments: await countRows(
+      db.select({ value: count() }).from(requestServiceAssignments),
+    ),
     serviceRequests: await countRows(db.select({ value: count() }).from(serviceRequests)),
     quotations: await countRows(db.select({ value: count() }).from(serviceQuotations)),
     bookings: await countRows(db.select({ value: count() }).from(serviceBookings)),
+    groupChats: await countRows(db.select({ value: count() }).from(groupChats)),
+    groupChatMembers: await countRows(db.select({ value: count() }).from(groupChatMembers)),
+    groupChatMessages: await countRows(db.select({ value: count() }).from(groupChatMessages)),
   }
 
   return { counts, poolId, summary }

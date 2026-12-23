@@ -51,6 +51,7 @@ export interface PoolSummaryDto {
 
 export interface DemoCountsDto {
   usersByRole: Record<string, number>
+  regions: number
   commodities: number
   requests: number
   pools: number
@@ -59,9 +60,13 @@ export interface DemoCountsDto {
   inspections: number
   providers: number
   offerings: number
+  requestServiceAssignments: number
   serviceRequests: number
   quotations: number
   bookings: number
+  groupChats: number
+  groupChatMembers: number
+  groupChatMessages: number
 }
 
 export interface DemoSummaryDto {

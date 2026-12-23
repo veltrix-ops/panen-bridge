@@ -80,8 +80,8 @@ npm run db:init
 
 Yang dijalankan:
 
-1. `database/schema.sql` — membuat database `panenbridge`, 17 tabel, enum, foreign key, constraint, dan index.
-2. `database/seed.sql` — 7 akun demo, 1 RFQ 2.000 kg, 3 offer, 3 batch, 3 inspeksi, 2 provider, 1 service request/quotation/booking.
+1. `database/schema.sql` — membuat database `panenbridge`, 22 tabel, enum, foreign key, constraint, dan index.
+2. `database/seed.sql` — 9 akun demo (4 di antaranya Service Provider), 1 RFQ 2.000 kg (minimum request 500 kg, wilayah DI Yogyakarta -> Sleman -> Depok), 3 offer, 3 batch, 3 inspeksi, 5 offering, 9 wilayah referensi, 2 penugasan provider, 1 group chat demo (4 pesan), 1 service request/quotation/booking.
 
 Perintah terkait:
 
@@ -164,7 +164,7 @@ Jangan set `NODE_ENV=production` saat mengakses lewat HTTP lokal: cookie sesi me
 | Error `caching_sha2_password` meminta RSA public key | Autentikasi MySQL lokal memakai `caching_sha2_password` tanpa TLS | Pastikan host di `DATABASE_URL` adalah `127.0.0.1`, `localhost`, atau `::1`; koneksi loopback mengaktifkan pengambilan key secara otomatis |
 | `Access denied for user ...` | Password salah atau belum di-encode | Perbaiki password di `.env` (encode karakter khusus) |
 | `Unknown database 'panenbridge'` / peringatan dari `db:up` | Belum `db:init` | `npm run db:init` |
-| Login selalu `Email atau password tidak cocok` | Seed belum masuk | `npm run db:init`, pastikan 7 user |
+| Login selalu `Email atau password tidak cocok` | Seed belum masuk | `npm run db:init`, pastikan 9 user |
 | Login 403 `Origin tidak diizinkan` | Frontend diakses dari origin yang tidak terdaftar | Same-origin otomatis diizinkan; untuk origin lain (port/domain berbeda) tambahkan ke `APP_ORIGIN` |
 | Port 5173/8787 dipakai proses lain | Dev server sebelumnya masih hidup | Tutup proses lama, atau ubah `PORT`/port Vite |
 | `npm run ui:check` gagal membuka Chrome | Chrome tidak terpasang | Pasang Google Chrome, atau ubah `channel` di `scripts/ui-check.ts` |
