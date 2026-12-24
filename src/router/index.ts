@@ -95,6 +95,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           meta: appMeta(['buyer'], 'Detail mitra layanan'),
         },
         {
+          path: 'bookings',
+          name: 'buyer-bookings',
+          component: () => import('../pages/buyer/BuyerBookingsPage.vue'),
+          meta: appMeta(['buyer'], 'Booking layanan'),
+        },
+        {
+          path: 'bookings/:id',
+          name: 'buyer-booking-detail',
+          component: () => import('../pages/buyer/BuyerBookingDetailPage.vue'),
+          meta: appMeta(['buyer'], 'Detail booking'),
+        },
+        {
           path: 'chats',
           name: 'buyer-chats',
           component: () => import('../pages/chat/ChatListPage.vue'),
@@ -144,6 +156,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           meta: appMeta(['supplier'], 'Detail kontribusi'),
         },
         {
+          path: 'batches',
+          name: 'supplier-batches',
+          component: () => import('../pages/supplier/SupplierBatchesPage.vue'),
+          meta: appMeta(['supplier'], 'Batch & QC'),
+        },
+        {
+          path: 'batches/:id',
+          name: 'supplier-batch-detail',
+          component: () => import('../pages/supplier/SupplierBatchDetailPage.vue'),
+          meta: appMeta(['supplier'], 'Detail batch'),
+        },
+        {
           path: 'chats',
           name: 'supplier-chats',
           component: () => import('../pages/chat/ChatListPage.vue'),
@@ -167,6 +191,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           name: 'provider-dashboard',
           component: () => import('../pages/provider/ProviderDashboardPage.vue'),
           meta: appMeta(['service_provider'], 'Dashboard mitra layanan'),
+        },
+        {
+          path: 'assignments',
+          name: 'provider-assignments',
+          component: () => import('../pages/provider/ProviderAssignmentsPage.vue'),
+          meta: appMeta(['service_provider'], 'Penugasan layanan'),
+        },
+        {
+          path: 'assignments/:id',
+          name: 'provider-assignment-detail',
+          component: () => import('../pages/provider/ProviderAssignmentDetailPage.vue'),
+          meta: appMeta(['service_provider'], 'Detail penugasan'),
         },
         {
           path: 'requests',

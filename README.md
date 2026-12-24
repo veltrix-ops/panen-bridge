@@ -3,7 +3,7 @@
 Proyek ini terdiri dari dua bagian:
 
 1. **Landing page publik** di `/` — sudah selesai (12 section S01–S12).
-2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier dan Group Chat sudah diimplementasikan; PanenProof, PanenPartner, dan QA lanjutan masih bertahap.
+2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier, Group Chat, PanenProof (batch & QC), dan PanenPartner (direktori provider, quotation, booking, laporan, penugasan) sudah diimplementasikan. QA lanjutan (Fase 7) dan fitur v1.2 (riwayat/rating/profil) belum dikerjakan.
 
 Sumber kebenaran produk: `docs/PANENBRIDGE_PRODUCT_SPEC.md`.
 Scope MVP dan checklist: `docs/PANENBRIDGE_MVP_ROADMAP.md`.
@@ -61,7 +61,7 @@ docker compose down
 | `npm run build` | Typecheck + build statis ke `dist/` |
 | `npm run serve` | Sajikan `dist/` + API dari satu server Node (port 8787) |
 | `npm run typecheck` | `vue-tsc --noEmit` |
-| `npm run test` | Vitest (landing, router, domain kuantitas, validasi) |
+| `npm run test` | Vitest (landing, router, domain kuantitas, workflow layanan, validasi) |
 | `docker compose exec app npm run db:up` | Cek koneksi aplikasi ke MySQL container |
 | `docker compose exec app npm run db:init` | Jalankan `database/schema.sql` + `database/seed.sql` (reset tabel terkait) |
 | `docker compose exec app npm run db:verify` | Verifikasi konsistensi data demo |
@@ -101,11 +101,13 @@ server/
   app.ts                 Hono app + middleware CSRF & sesi
   db/{schema,client}.ts  Skema Drizzle + koneksi mysql2
   middleware/auth.ts     Session loader + requireAuth/requireRole
-  routes/                auth, PanenPool, offer, dan Group Chat + modul bertahap
+  routes/                auth, PanenPool, offer, Group Chat, batch/QC, provider, layanan & booking
+  repositories/          Query agregasi pool, PanenProof, provider, service request, booking
 shared/
   roles.ts               Role, label, akun demo
   status.ts              Enum status + label/tone badge
-  quantities.ts          Rumus committed/received/QC-passed
+  quantities.ts          Rumus committed/received/QC-passed + inspeksi
+  workflow.ts            Transisi status quotation, booking, dan laporan
   schemas.ts             Skema Zod input API
   quantities.spec.ts     Tes domain
 src/
@@ -123,7 +125,7 @@ docs/                    PRD, roadmap MVP, planning, checkpoint
 
 - Landing page tidak boleh dihapus/ditulis ulang; route `/` harus tetap utuh.
 - Jangan menulis copy di komponen (gunakan `src/content/landing.ts`), angka demo di luar `database/seed.sql`/`shared`, atau warna di luar token.
-- Halaman Fase 4–7 masih file kosong; isi hanya setelah task roadmap dikerjakan dan diverifikasi.
+- Fase 5 dan 6 sudah diisi dan diverifikasi; Fase 7 serta Phase 6.5 (v1.2) belum dikerjakan.
 - Jangan commit `.env` atau kredensial. File SQL aman dibaca publik, tetapi password demo bukan untuk produksi.
 
 ## Status

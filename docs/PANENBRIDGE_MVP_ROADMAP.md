@@ -763,17 +763,17 @@ Group Chat opsional yang terhubung dengan request/transaksi, dapat diakses Buyer
 
 ### Tasks
 
-- [ ] P5.1 Buat struktur data Supply Batch.
-- [ ] P5.2 Hubungkan setiap batch dengan offer, supplier, dan pool.
-- [ ] P5.3 Buat halaman PanenProof Detail untuk Buyer.
-- [ ] P5.4 Buat halaman batch/hasil QC untuk Supplier.
-- [ ] P5.5 Tampilkan batch ID, supplier, asal/lokasi, received quantity, dan tanggal penerimaan.
-- [ ] P5.6 Tampilkan foto bukti atau placeholder foto yang diberi label demo.
-- [ ] P5.7 Tampilkan inspector/provider.
-- [ ] P5.8 Tampilkan passed quantity, rejected quantity, grade, dan catatan.
-- [ ] P5.9 Hitung total received, passed, rejected, dan pass rate dari data batch.
-- [ ] P5.10 Validasi passed + rejected tidak melebihi received.
-- [ ] P5.11 Tampilkan disclaimer bahwa PanenProof adalah catatan operasional, bukan sertifikat resmi.
+- [x] P5.1 Buat struktur data Supply Batch.
+- [x] P5.2 Hubungkan setiap batch dengan offer, supplier, dan pool.
+- [x] P5.3 Buat halaman PanenProof Detail untuk Buyer.
+- [x] P5.4 Buat halaman batch/hasil QC untuk Supplier.
+- [x] P5.5 Tampilkan batch ID, supplier, asal/lokasi, received quantity, dan tanggal penerimaan.
+- [x] P5.6 Tampilkan foto bukti atau placeholder foto yang diberi label demo.
+- [x] P5.7 Tampilkan inspector/provider.
+- [x] P5.8 Tampilkan passed quantity, rejected quantity, grade, dan catatan.
+- [x] P5.9 Hitung total received, passed, rejected, dan pass rate dari data batch.
+- [x] P5.10 Validasi passed + rejected tidak melebihi received.
+- [x] P5.11 Tampilkan disclaimer bahwa PanenProof adalah catatan operasional, bukan sertifikat resmi.
 
 ### Deliverable
 
@@ -781,12 +781,12 @@ Buyer dapat melihat hasil QC total dan detail per batch; Supplier dapat melihat 
 
 ### Acceptance criteria
 
-- [ ] Batch A/B/C tetap terpisah dan terhubung ke supplier masing-masing.
-- [ ] Total received = 2.000 kg.
-- [ ] Total passed = 1.820 kg.
-- [ ] Total rejected = 180 kg.
-- [ ] Pass rate = 91%.
-- [ ] Angka ringkasan sama dengan jumlah detail batch.
+- [x] Batch A/B/C tetap terpisah dan terhubung ke supplier masing-masing.
+- [x] Total received = 2.000 kg.
+- [x] Total passed = 1.820 kg.
+- [x] Total rejected = 180 kg.
+- [x] Pass rate = 91%.
+- [x] Angka ringkasan sama dengan jumlah detail batch.
 - [ ] (v1.2) Baris batch menampilkan rating badge + link profil inspector/provider jika tersedia.
 
 ---
@@ -797,34 +797,34 @@ Buyer dapat melihat hasil QC total dan detail per batch; Supplier dapat melihat 
 
 ### Buyer side
 
-- [ ] P6.1 Buat direktori Service Provider.
-- [ ] P6.2 Tampilkan nama perusahaan, jenis layanan, coverage area, komoditas yang didukung, kapasitas indikatif, dan status verifikasi demo.
-- [ ] P6.3 Buat filter minimum berdasarkan jenis layanan dan area.
-- [ ] P6.4 Buat Provider Detail.
-- [ ] P6.5 Buat action Request Quotation/Select Service.
-- [ ] P6.6 Hubungkan permintaan layanan dengan PanenPool terkait.
+- [x] P6.1 Buat direktori Service Provider.
+- [x] P6.2 Tampilkan nama perusahaan, jenis layanan, coverage area, komoditas yang didukung, kapasitas indikatif, dan status verifikasi demo.
+- [x] P6.3 Buat filter minimum berdasarkan jenis layanan dan area.
+- [x] P6.4 Buat Provider Detail.
+- [x] P6.5 Buat action Request Quotation/Select Service.
+- [x] P6.6 Hubungkan permintaan layanan dengan PanenPool terkait.
 
 ### Provider side
 
-- [ ] P6.7 Buat Provider Dashboard.
-- [ ] P6.8 Buat Service Requests.
-- [ ] P6.9 Buat Service Request Detail.
-- [ ] P6.10 Buat form quotation sederhana (harga, scope, jadwal, catatan).
-- [ ] P6.11 Buyer dapat menerima atau menolak quotation.
-- [ ] P6.12 Jika diterima, buat booking.
-- [ ] P6.13 Buat My Bookings.
-- [ ] P6.14 Provider dapat memperbarui status booking demo.
-- [ ] P6.15 Provider dapat menambahkan catatan/laporan pekerjaan.
+- [x] P6.7 Buat Provider Dashboard.
+- [x] P6.8 Buat Service Requests.
+- [x] P6.9 Buat Service Request Detail.
+- [x] P6.10 Buat form quotation sederhana (harga, scope, jadwal, catatan).
+- [x] P6.11 Buyer dapat menerima atau menolak quotation.
+- [x] P6.12 Jika diterima, buat booking.
+- [x] P6.13 Buat My Bookings.
+- [x] P6.14 Provider dapat memperbarui status booking demo.
+- [x] P6.15 Provider dapat menambahkan catatan/laporan pekerjaan.
 
 ### C. Penugasan layanan dari request Buyer (v1.1)
 
-- [ ] (v1.1) P6.16 Provider Dashboard menampilkan request Buyer yang memilih layanan perusahaannya (dari `request_service_assignments`).
-- [ ] (v1.1) P6.17 Provider hanya dapat melihat detail request/penugasan yang berkaitan dengan perusahaannya; penugasan lain ditolak (403).
-- [ ] (v1.1) P6.18 Tampilkan kategori layanan, kebutuhan request, wilayah target, dan status penugasan pada halaman provider.
-- [ ] (v1.1) P6.19 Hubungkan penugasan dengan alur service request/quotation/booking tanpa mengubah alur lama.
-- [ ] (v1.1) P6.20 Pastikan penugasan hanya menampilkan perusahaan dengan role `service_provider` dan offering aktif pada kategori tersebut.
-- [ ] (v1.1) P6.21 Tampilkan informasi bahwa Service Provider bersifat opsional dan biaya layanan terpisah dari harga hasil panen.
-- [ ] (v1.1) P6.22 Tambahkan label Demo Data pada data penugasan demo.
+- [x] (v1.1) P6.16 Provider Dashboard menampilkan request Buyer yang memilih layanan perusahaannya (dari `request_service_assignments`).
+- [x] (v1.1) P6.17 Provider hanya dapat melihat detail request/penugasan yang berkaitan dengan perusahaannya; penugasan lain ditolak (403).
+- [x] (v1.1) P6.18 Tampilkan kategori layanan, kebutuhan request, wilayah target, dan status penugasan pada halaman provider.
+- [x] (v1.1) P6.19 Hubungkan penugasan dengan alur service request/quotation/booking tanpa mengubah alur lama.
+- [x] (v1.1) P6.20 Pastikan penugasan hanya menampilkan perusahaan dengan role `service_provider` dan offering aktif pada kategori tersebut.
+- [x] (v1.1) P6.21 Tampilkan informasi bahwa Service Provider bersifat opsional dan biaya layanan terpisah dari harga hasil panen.
+- [x] (v1.1) P6.22 Tambahkan label Demo Data pada data penugasan demo.
 
 ### Deliverable
 
@@ -832,15 +832,15 @@ Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan mel
 
 ### Acceptance criteria
 
-- [ ] Direktori provider menampilkan sample data yang jelas.
-- [ ] Request layanan terhubung dengan pool/RFQ.
-- [ ] Provider dapat mengirim quotation.
-- [ ] Buyer dapat menerima quotation.
-- [ ] Booking muncul di dashboard Buyer dan Provider.
-- [ ] Status booking konsisten pada kedua role.
-- [ ] (v1.1) Provider hanya melihat request yang memilih layanannya.
-- [ ] (v1.1) Relasi request - kategori layanan - perusahaan tersimpan dan tampil konsisten.
-- [ ] (v1.1) Request tanpa Service Provider tidak memunculkan penugasan.
+- [x] Direktori provider menampilkan sample data yang jelas.
+- [x] Request layanan terhubung dengan pool/RFQ.
+- [x] Provider dapat mengirim quotation.
+- [x] Buyer dapat menerima quotation.
+- [x] Booking muncul di dashboard Buyer dan Provider.
+- [x] Status booking konsisten pada kedua role.
+- [x] (v1.1) Provider hanya melihat request yang memilih layanannya.
+- [x] (v1.1) Relasi request - kategori layanan - perusahaan tersimpan dan tampil konsisten.
+- [x] (v1.1) Request tanpa Service Provider tidak memunculkan penugasan.
 - [ ] (v1.2) Direktori/detail Provider menampilkan rating di kartu + link profil; Buyer dapat melihat profil Provider sebelum memilih.
 - [ ] (v1.2) Booking/riwayat layanan menampilkan rating Provider dan status laporan yang konsisten di Buyer dan Provider.
 
@@ -1526,7 +1526,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 
 > **Konvensi ceklis:** task dicentang setelah implementasi lolos pemeriksaan relevan. Jika QA
 > menemukan gap atau perilaku belum diuji, kembalikan ke `[ ]` sampai diperbaiki/diverifikasi.
-> Ringkasan terakhir per 24 Des 2026: **Fase 4 selesai untuk task P4 dan gap 4.5 ditutup; Fase 4.5 selesai untuk P4C.5/P4C.10/P4C.11; Fase 5-6 belum; Phase 6.5 (v1.2) sudah direncanakan dan belum dikerjakan.**
+> Ringkasan terakhir per 24 Des 2026: **Fase 4 selesai untuk task P4 dan gap 4.5 ditutup; Fase 4.5 selesai untuk P4C.5/P4C.10/P4C.11; Fase 5 selesai untuk P5.1-P5.11; Fase 6 selesai untuk P6.1-P6.22 (termasuk P6.16-P6.22); Fase 7 dan Phase 6.5 (v1.2) belum dikerjakan.**
 
 > **Snapshot historis (23 Des 2026):** P3.14-P3.19 selesai; fase 4 dan 4.5 belum dimulai saat itu.
 > Hasil cross-check terbaru dan gap yang ditemukan dicatat pada baris 24 Des 2026 di bawah.
@@ -1546,6 +1546,17 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 24 Des 2026 | 6.5 (v1.2) | Rencana dan checklist riwayat, rating, dan profil ditambahkan ke roadmap (belum dikerjakan) | Bagian 4.1, 5.6, Phase 6.5, 9, 14, dan 16.5; task `P6R.1-P6R.24` dan `P6P.1-P6P.13` |
 | 24 Des 2026 | 4 (gap) | P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50 + acceptance criteria terkait | `server/routes/{offers,pools,buyerRequests,providers}.ts`, `server/repositories/poolSummary.ts`, `shared/{dto,quantities,status}.ts`, halaman Buyer/Supplier/Provider; `npm run typecheck`, `npm run test` (57 tes), `npm run build` lolos; API test 33/33 pada DB uji sementara (termasuk uji konkurensi) |
 | 24 Des 2026 | 4.5 (gap) | P4C.5, P4C.10, P4C.11 + acceptance criteria terkait | `server/routes/{groupChats,buyerRequests}.ts`, `shared/status.ts`, `ChatDetailPage.vue`, `ChatListPage.vue`, `BuyerRequestDetailPage.vue`; API test 14/14 dan UI check chat 8/8 pada DB uji sementara; build lolos |
+| 24 Des 2026 | 5, 6 | P5.1-P5.11, P6.1-P6.22 + acceptance criteria terkait (tanpa item v1.2) | `server/routes/{batches,pools,buyerRequests,providers,serviceRequests,bookings}.ts`, `server/repositories/{panenProof,providers,serviceRequests,bookings}.ts`, `shared/{dto,schemas,quantities,status,workflow}.ts`, halaman Buyer/Supplier/Provider; `npm run typecheck`, `npm run test` (10 file, 67 tes), `npm run build` lolos; `npm run ui:check` 33/33; `npm run db:verify` 66/66; smoke API read-only 32/32; mutation flow 35/35 pada DB sementara |
+
+**Verifikasi Phase 5 dan Phase 6 (24 Des 2026):**
+
+- `npm run typecheck` - lolos tanpa error.
+- `npm run test` - 10 file, 67 tes lolos (termasuk `deriveInspectionResult`, `deriveBatchStatus`, workflow booking/quotation/report, dan route baru).
+- `npm run build` - lolos.
+- `npm run db:verify` - 66/66 pemeriksaan lolos (2.000 received / 1.820 passed / 180 rejected / 91%).
+- `npm run ui:check` - 33/33 lolos di 390/768/1280 (landing, login, dashboard, guard role, logout, tanpa error konsol/overflow).
+- Smoke API read-only - 32/32 lolos: proof totals 2.000/1.820/180/91, tiga batch terpisah, supplier hanya melihat batch sendiri (403 batch lain), direktori + filter layanan/area, request/quotation/booking terhubung, penugasan dan request hanya untuk provider terpilih (403 untuk provider lain).
+- Mutation flow pada DB sementara - 35/35 lolos: create service request dengan/tanpa provider, assignment conflict 409, quotation provider, duplicate quotation 409, accept/reject quotation, booking dibuat otomatis dan konsisten di Buyer/Provider, transisi status booking, laporan pekerjaan, validasi `passed + rejected <= received` 400 dan permission inspeksi 403.
 
 **Verifikasi Phase 3 v1.1 (23 Des 2026):**
 
@@ -1570,7 +1581,8 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 
 - Gap P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50 sudah ditutup pada 24 Des 2026 (kode + API test 33/33 pada DB uji sementara).
 - Gap P4C.5, P4C.10, P4C.11 sudah ditutup pada 24 Des 2026 (kode + API test 14/14 + UI chat 8/8 pada DB uji sementara); detail lama di `docs/PHASE_4_QA_CHECKLIST.md`.
-- Fase 5-7 masih belum dikerjakan; P6.16-P6.22 dan P7.16-P7.22 tetap pending. Phase 6.5 (v1.2) sudah direncanakan; P6R.1-P6R.24 dan P6P.1-P6P.13 belum dikerjakan.
+- Fase 5 (P5.1-P5.11) dan Fase 6 (P6.1-P6.22, termasuk P6.16-P6.22) sudah dikerjakan dan diverifikasi pada 24 Des 2026.
+- Fase 7 dan P7.16-P7.22 masih belum dikerjakan. Phase 6.5 (v1.2) sudah direncanakan; P6R.1-P6R.24 dan P6P.1-P6P.13 belum dikerjakan.
 
 **Status task v1.1:**
 
@@ -1579,7 +1591,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 3 (ext) | P3.14-P3.19 | Seed wilayah, minimum quantity, penugasan provider, akun provider baru, Group Chat demo | Selesai (23 Des 2026, `db:verify` 66/66) |
 | 4 (ext) | P4.25-P4.50 | Minimum quantity, wilayah bertingkat, Service Provider opsional, filter request Supplier | P4 dan gap QA terkait sudah ditutup (termasuk P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50); API test 33/33 |
 | 4.5 | P4C.1-P4C.25 | Group Chat Buyer-Supplier, menu Chat, otorisasi anggota, demo seed | Selesai untuk P4C.5/P4C.10/P4C.11 (24 Des 2026; API 14/14, UI chat 8/8) |
-| 6 (ext) | P6.16-P6.22 | Penugasan layanan di dashboard Provider | Belum dikerjakan |
+| 6 (ext) | P6.16-P6.22 | Penugasan layanan di dashboard Provider | Selesai (24 Des 2026; smoke 32/32, mutation 35/35 pada DB sementara) |
 | 7 (ext) | P7.16-P7.22 | QA, responsive, dan rehearsal fitur v1.1 | Belum dikerjakan |
 
 **Status task v1.2 (rencana, belum dikerjakan):**

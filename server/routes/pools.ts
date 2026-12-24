@@ -5,7 +5,19 @@ import { alias } from 'drizzle-orm/mysql-core'
 import { requireAuth, requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
 import { db } from '../db/client'
-import { buyerRequests, commodities, panenPools, regions, supplierOffers, supplierProfiles } from '../db/schema'
+import {
+  buyerProfiles,
+  buyerRequests,
+  commodities,
+  panenPools,
+  regions,
+  requestServiceAssignments,
+  serviceBookings,
+  serviceProviderProfiles,
+  supplierOffers,
+  supplierProfiles,
+} from '../db/schema'
+import { getPanenProof } from '../repositories/panenProof'
 import { getPoolSummary } from '../repositories/poolSummary'
 import { isPositiveQuantity, sumCommitted } from '../../shared/quantities'
 import { notImplemented } from './helpers'
@@ -243,13 +255,107 @@ poolRoutes.post('/:id/offers', requireRole('supplier'), (c) =>
   submitOffer(c),
 )
 
-poolRoutes.get('/:id/batches', (c) =>
-  notImplemented(c, 'Fase 5', 'Daftar batch pool belum diambil dari database (P5.3–P5.6).'),
-)
+async function canViewPoolProof(
+  user: { id: string; role: string },
+  poolId: string,
+): Promise<boolean> {
+  if (user.role === 'admin') return true
+  const contextRows = await db
+    .select({
+      requestId: buyerRequests.id,
+      buyerProfileId: buyerRequests.buyerProfileId,
+    })
+    .from(panenPools)
+    .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .where(eq(panenPools.id, poolId))
+    .limit(1)
+  const context = contextRows[0]
+  if (!context) return false
 
-poolRoutes.get('/:id/proof', (c) =>
-  notImplemented(c, 'Fase 5', 'Ringkasan PanenProof (received/passed/rejected/pass rate) belum dihitung (P5.9).'),
-)
+  if (user.role === 'buyer') {
+    const profile = await db
+      .select({ id: buyerProfiles.id })
+      .from(buyerProfiles)
+      .where(eq(buyerProfiles.userId, user.id))
+      .limit(1)
+    return profile[0]?.id === context.buyerProfileId
+  }
+  if (user.role === 'supplier') {
+    const profile = await db
+      .select({ id: supplierProfiles.id })
+      .from(supplierProfiles)
+      .where(eq(supplierProfiles.userId, user.id))
+      .limit(1)
+    if (!profile[0]) return false
+    const offer = await db
+      .select({ id: supplierOffers.id })
+      .from(supplierOffers)
+      .where(
+        and(
+          eq(supplierOffers.panenPoolId, poolId),
+          eq(supplierOffers.supplierProfileId, profile[0].id),
+        ),
+      )
+      .limit(1)
+    return Boolean(offer[0])
+  }
+  if (user.role === 'service_provider') {
+    const profile = await db
+      .select({ id: serviceProviderProfiles.id })
+      .from(serviceProviderProfiles)
+      .where(eq(serviceProviderProfiles.userId, user.id))
+      .limit(1)
+    if (!profile[0]) return false
+    const assignment = await db
+      .select({ id: requestServiceAssignments.id })
+      .from(requestServiceAssignments)
+      .where(
+        and(
+          eq(requestServiceAssignments.buyerRequestId, context.requestId),
+          eq(requestServiceAssignments.providerProfileId, profile[0].id),
+          eq(requestServiceAssignments.status, 'assigned'),
+        ),
+      )
+      .limit(1)
+    if (assignment[0]) return true
+    const booking = await db
+      .select({ id: serviceBookings.id })
+      .from(serviceBookings)
+      .where(
+        and(
+          eq(serviceBookings.panenPoolId, poolId),
+          eq(serviceBookings.providerProfileId, profile[0].id),
+        ),
+      )
+      .limit(1)
+    return Boolean(booking[0])
+  }
+  return false
+}
+
+poolRoutes.get('/:id/batches', async (c) => {
+  const poolId = c.req.param('id')
+  const proof = await getPanenProof(poolId)
+  if (!proof) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'PanenPool tidak ditemukan.' } }, 404)
+  }
+  if (!(await canViewPoolProof(c.get('user')!, poolId))) {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'Anda tidak memiliki akses ke batch pool ini.' } }, 403)
+  }
+  return c.json({ data: proof.batches })
+})
+
+poolRoutes.get('/:id/proof', async (c) => {
+  const poolId = c.req.param('id')
+  const proof = await getPanenProof(poolId)
+  if (!proof) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'PanenProof tidak ditemukan.' } }, 404)
+  }
+  if (!(await canViewPoolProof(c.get('user')!, poolId))) {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'Anda tidak memiliki akses ke PanenProof ini.' } }, 403)
+  }
+  return c.json({ data: proof })
+})
 
 poolRoutes.post('/:id/reopen', requireRole('buyer', 'admin'), (c) =>
   notImplemented(c, 'Fase 4', 'Buka kembali intake pool belum diaktifkan (PRD §11.3).'),

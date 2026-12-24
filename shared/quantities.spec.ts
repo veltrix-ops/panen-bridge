@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   computeCommitmentOutcome,
   computePoolTotals,
+  deriveBatchStatus,
+  deriveInspectionResult,
   isPositiveQuantity,
   passRate,
   ratioPercent,
@@ -128,5 +130,44 @@ describe('validateInspectionQuantities', () => {
     expect(
       validateInspectionQuantities({ receivedQuantity: 500, passedQuantity: -1, rejectedQuantity: 0 }).ok,
     ).toBe(false)
+  })
+})
+
+describe('deriveInspectionResult', () => {
+  it('returns null when no inspected quantity exists', () => {
+    expect(
+      deriveInspectionResult({ receivedQuantity: 500, passedQuantity: 0, rejectedQuantity: 0 }),
+    ).toBeNull()
+  })
+
+  it('classifies fully passed, partially passed, and rejected batches', () => {
+    expect(
+      deriveInspectionResult({ receivedQuantity: 700, passedQuantity: 700, rejectedQuantity: 0 }),
+    ).toBe('passed')
+    expect(
+      deriveInspectionResult({ receivedQuantity: 500, passedQuantity: 470, rejectedQuantity: 30 }),
+    ).toBe('partially_passed')
+    expect(
+      deriveInspectionResult({ receivedQuantity: 500, passedQuantity: 0, rejectedQuantity: 500 }),
+    ).toBe('rejected')
+  })
+
+  it('treats full passed quantity with partial rejection as partially passed', () => {
+    expect(
+      deriveInspectionResult({ receivedQuantity: 500, passedQuantity: 470, rejectedQuantity: 0 }),
+    ).toBe('partially_passed')
+  })
+})
+
+describe('deriveBatchStatus', () => {
+  it('maps inspection results to batch quality status', () => {
+    expect(deriveBatchStatus(null, 500)).toBe('inspection_pending')
+    expect(deriveBatchStatus('passed', 700)).toBe('passed')
+    expect(deriveBatchStatus('partially_passed', 500)).toBe('partially_passed')
+    expect(deriveBatchStatus('rejected', 500)).toBe('rejected')
+  })
+
+  it('keeps a passed result pending when received quantity is zero', () => {
+    expect(deriveBatchStatus('passed', 0)).toBe('inspection_pending')
   })
 })

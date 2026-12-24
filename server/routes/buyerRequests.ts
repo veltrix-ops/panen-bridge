@@ -25,6 +25,8 @@ import {
   users,
 } from '../db/schema'
 import { getPoolSummary } from '../repositories/poolSummary'
+import { listBookingSummaries } from '../repositories/bookings'
+import { listServiceRequests } from '../repositories/serviceRequests'
 import type { QuotationSummaryDto } from '../../shared/dto'
 import { CHAT_ELIGIBLE_OFFER_STATUSES } from '../../shared/status'
 import { notImplemented } from './helpers'
@@ -372,6 +374,8 @@ buyerRequestRoutes.get('/:id', async (c) => {
           id: serviceQuotations.id,
           serviceType: serviceRequests.serviceType,
           providerName: serviceProviderProfiles.companyName,
+          providerProfileId: serviceQuotations.providerProfileId,
+          serviceRequestId: serviceQuotations.serviceRequestId,
           price: serviceQuotations.price,
           currency: serviceQuotations.currency,
           costBreakdown: serviceQuotations.costBreakdown,
@@ -380,6 +384,7 @@ buyerRequestRoutes.get('/:id', async (c) => {
           validUntil: serviceQuotations.validUntil,
           notes: serviceQuotations.notes,
           status: serviceQuotations.status,
+          createdAt: serviceQuotations.createdAt,
         })
         .from(serviceQuotations)
         .innerJoin(serviceRequests, eq(serviceQuotations.serviceRequestId, serviceRequests.id))
@@ -391,6 +396,8 @@ buyerRequestRoutes.get('/:id', async (c) => {
     id: quotation.id,
     serviceType: quotation.serviceType,
     providerName: quotation.providerName,
+    providerProfileId: quotation.providerProfileId,
+    serviceRequestId: quotation.serviceRequestId,
     price: quotation.price,
     currency: quotation.currency,
     costBreakdown: quotation.costBreakdown ?? null,
@@ -399,9 +406,16 @@ buyerRequestRoutes.get('/:id', async (c) => {
     validUntil: quotation.validUntil ?? null,
     notes: quotation.notes ?? null,
     status: quotation.status,
+    createdAt: quotation.createdAt ? new Date(quotation.createdAt).toISOString() : undefined,
     costPayer: 'buyer',
     separateFromHarvestPrice: true,
   }))
+  const poolServiceRequests = pool[0]
+    ? await listServiceRequests({ poolId: pool[0].id, buyerProfileId: profile[0]?.id ?? '' })
+    : []
+  const poolBookings = pool[0]
+    ? await listBookingSummaries({ panenPoolId: pool[0].id, buyerProfileId: profile[0]?.id ?? '' })
+    : []
   const chats = await db
     .select({
       id: groupChats.id,
@@ -418,6 +432,8 @@ buyerRequestRoutes.get('/:id', async (c) => {
       summary,
       assignments,
       quotations,
+      serviceRequests: poolServiceRequests,
+      bookings: poolBookings,
       serviceCostPolicy: { payer: 'buyer', separateFromHarvestPrice: true },
       chats,
     },

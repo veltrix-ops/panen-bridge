@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import type { ServiceBookingSummaryDto, ServiceRequestSummaryDto } from '../../../shared/dto'
 import { apiFetch, ApiError } from '../../lib/http'
+import { formatDate, formatMoney } from '../../lib/format'
 import DemoTag from '../../components/ui/DemoTag.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import { statusMeta } from '../../../shared/status'
 
@@ -17,6 +20,8 @@ interface QuotationItem {
   id: string
   serviceType: string
   providerName: string
+  providerProfileId?: string
+  serviceRequestId?: string
   price: number
   currency: string
   costBreakdown: Record<string, number> | null
@@ -25,6 +30,7 @@ interface QuotationItem {
   validUntil: string | null
   notes: string | null
   status: string
+  createdAt?: string
   costPayer: 'buyer'
   separateFromHarvestPrice: boolean
 }
@@ -53,6 +59,8 @@ interface RequestDetail {
   } | null
   assignments: Assignment[]
   quotations: QuotationItem[]
+  serviceRequests: ServiceRequestSummaryDto[]
+  bookings: ServiceBookingSummaryDto[]
   serviceCostPolicy: { payer: 'buyer'; separateFromHarvestPrice: boolean }
   chats: { id: string; title: string; status: string; createdAt: string }[]
 }
@@ -64,6 +72,7 @@ const error = ref('')
 const actionError = ref('')
 const actingId = ref('')
 const pendingDecision = ref<{ id: string; action: 'accept' | 'reject' } | null>(null)
+const quotationDecision = ref<{ id: string; action: 'accept' | 'reject'; providerName: string } | null>(null)
 const closingConfirm = ref(false)
 const closing = ref(false)
 const creatingChat = ref(false)
@@ -74,14 +83,6 @@ const regionLabel = computed(() => {
   if (!region) return 'Wilayah belum diisi'
   return [region.districtName, region.regencyName, region.provinceName].filter(Boolean).join(', ') || 'Wilayah belum diisi'
 })
-
-function formatMoney(value: number, currency: string): string {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: currency || 'IDR',
-    maximumFractionDigits: 0,
-  }).format(value)
-}
 
 async function load() {
   try {
@@ -103,6 +104,26 @@ async function act(offerId: string, action: 'accept' | 'reject') {
     await load()
   } catch (caught) {
     actionError.value = caught instanceof ApiError ? caught.message : 'Aksi offer gagal.'
+  } finally {
+    actingId.value = ''
+  }
+}
+
+async function actQuotation(quotationId: string, action: 'accept' | 'reject') {
+  actionError.value = ''
+  actingId.value = quotationId
+  const decision = quotationDecision.value
+  quotationDecision.value = null
+  try {
+    await apiFetch(`/quotations/${quotationId}/${action}`, { method: 'POST' })
+    await load()
+  } catch (caught) {
+    actionError.value =
+      caught instanceof ApiError
+        ? caught.message
+        : decision?.action === 'accept'
+          ? 'Quotation gagal diterima.'
+          : 'Quotation gagal ditolak.'
   } finally {
     actingId.value = ''
   }
@@ -203,12 +224,179 @@ onMounted(load)
               <li v-for="(amount, label) in quotation.costBreakdown" :key="label">{{ label }}: {{ formatMoney(amount, quotation.currency) }}</li>
             </ul>
             <p class="mt-2 text-xs text-muted-strong">
-              <template v-if="quotation.proposedSchedule">Jadwal: {{ quotation.proposedSchedule }} · </template>
-              <template v-if="quotation.validUntil">Berlaku hingga: {{ quotation.validUntil }} · </template>
+              <template v-if="quotation.proposedSchedule">Jadwal: {{ formatDate(quotation.proposedSchedule) }} · </template>
+              <template v-if="quotation.validUntil">Berlaku hingga: {{ formatDate(quotation.validUntil) }} · </template>
               Biaya layanan terpisah dari harga hasil panen.
             </p>
             <p v-if="quotation.notes" class="mt-1 text-xs text-muted-strong">Catatan: {{ quotation.notes }}</p>
+            <div
+              v-if="quotation.providerProfileId || quotation.serviceRequestId"
+              class="mt-2 flex flex-wrap gap-3 text-xs font-semibold text-primary"
+            >
+              <RouterLink
+                v-if="quotation.providerProfileId"
+                :to="`/app/buyer/partners/${quotation.providerProfileId}`"
+              >
+                Lihat mitra layanan
+              </RouterLink>
+              <RouterLink
+                v-if="quotation.serviceRequestId"
+                to="/app/buyer/bookings"
+              >
+                Lihat booking layanan
+              </RouterLink>
+            </div>
+            <div v-if="quotation.status === 'submitted'" class="mt-3">
+              <div
+                v-if="quotationDecision?.id === quotation.id"
+                class="flex flex-wrap items-center gap-2 rounded-md border border-warning-soft bg-warning-soft/40 p-3 text-sm"
+              >
+                <span>
+                  Yakin {{ quotationDecision.action === 'accept' ? 'menerima' : 'menolak' }} quotation
+                  {{ quotation.providerName }}?
+                  <template v-if="quotationDecision.action === 'accept'">
+                    Booking layanan akan dibuat otomatis.
+                  </template>
+                </span>
+                <button
+                  type="button"
+                  class="rounded-md bg-primary px-3 py-1.5 font-semibold text-on-primary disabled:opacity-50"
+                  :disabled="actingId === quotation.id"
+                  @click="actQuotation(quotation.id, quotationDecision.action)"
+                >
+                  {{ actingId === quotation.id ? 'Memproses...' : 'Ya, lanjutkan' }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-border px-3 py-1.5"
+                  :disabled="actingId === quotation.id"
+                  @click="quotationDecision = null"
+                >
+                  Batal
+                </button>
+              </div>
+              <div v-else class="flex gap-2">
+                <button
+                  type="button"
+                  class="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-on-primary"
+                  @click="
+                    quotationDecision = {
+                      id: quotation.id,
+                      action: 'accept',
+                      providerName: quotation.providerName,
+                    }
+                  "
+                >
+                  Terima quotation
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-danger px-3 py-2 text-sm font-semibold text-danger"
+                  @click="
+                    quotationDecision = {
+                      id: quotation.id,
+                      action: 'reject',
+                      providerName: quotation.providerName,
+                    }
+                  "
+                >
+                  Tolak quotation
+                </button>
+              </div>
+            </div>
           </article>
+        </div>
+      </div>
+
+      <div class="rounded-lg border border-border bg-surface p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display font-bold">Permintaan layanan</h2>
+            <p class="mt-1 text-sm text-muted-strong">
+              Service request untuk PanenPool ini. Penawaran provider dikelola pada masing-masing
+              request layanan.
+            </p>
+          </div>
+          <DemoTag label="Demo data" />
+        </div>
+        <EmptyState
+          v-if="!detail.serviceRequests.length"
+          class="mt-3"
+          title="Belum ada permintaan layanan"
+          description="Buat permintaan layanan dari halaman mitra layanan atau detail PanenPool."
+        />
+        <div v-else class="mt-3 grid gap-2">
+          <div
+            v-for="serviceRequest in detail.serviceRequests"
+            :key="serviceRequest.id"
+            class="flex flex-wrap items-start justify-between gap-2 rounded-md border border-border p-3"
+          >
+            <div>
+              <p class="font-semibold">
+                {{ serviceRequest.serviceType }} · {{ serviceRequest.location }}
+              </p>
+              <p class="mt-1 text-sm text-muted-strong">
+                Jadwal {{ formatDate(serviceRequest.requiredSchedule) }} · Quotation
+                {{ serviceRequest.quotationCount }} · Ditugaskan ke
+                {{ serviceRequest.assignedProviderName || 'provider terpilih' }}
+              </p>
+              <p v-if="serviceRequest.scope" class="mt-1 text-sm text-muted-strong">
+                Lingkup: {{ serviceRequest.scope }}
+              </p>
+            </div>
+            <div class="flex shrink-0 flex-col items-end gap-1">
+              <StatusBadge
+                v-bind="statusMeta('serviceRequest', serviceRequest.status)"
+              />
+              <StatusBadge
+                v-if="serviceRequest.myQuotation"
+                v-bind="statusMeta('quotation', serviceRequest.myQuotation.status)"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-lg border border-border bg-surface p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display font-bold">Booking layanan</h2>
+            <p class="mt-1 text-sm text-muted-strong">
+              Booking muncul setelah Anda menerima quotation Service Provider.
+            </p>
+          </div>
+          <RouterLink
+            to="/app/buyer/bookings"
+            class="text-sm font-semibold text-primary"
+          >
+            Semua booking
+          </RouterLink>
+        </div>
+        <EmptyState
+          v-if="!detail.bookings.length"
+          class="mt-3"
+          title="Belum ada booking"
+          description="Terima quotation provider untuk membuat booking layanan."
+        />
+        <div v-else class="mt-3 grid gap-2">
+          <RouterLink
+            v-for="booking in detail.bookings"
+            :key="booking.id"
+            :to="`/app/buyer/bookings/${booking.id}`"
+            class="flex flex-wrap items-start justify-between gap-2 rounded-md border border-border p-3 hover:border-primary"
+          >
+            <div>
+              <p class="font-semibold">
+                {{ booking.serviceType }} · {{ booking.providerName }}
+              </p>
+              <p class="mt-1 text-sm text-muted-strong">
+                Jadwal {{ formatDate(booking.schedule) }} ·
+                {{ formatMoney(booking.quotationPrice, booking.currency) }} · Biaya layanan terpisah
+                dari harga hasil panen.
+              </p>
+            </div>
+            <StatusBadge v-bind="statusMeta('booking', booking.status)" />
+          </RouterLink>
         </div>
       </div>
 
@@ -279,7 +467,10 @@ onMounted(load)
           </article>
         </div>
       </div>
-      <RouterLink v-if="detail.summary" :to="`/app/buyer/pools/${detail.summary.pool.id}`" class="inline-flex text-sm font-semibold text-primary">Lihat PanenPool</RouterLink>
+      <div v-if="detail.summary" class="flex flex-wrap gap-4">
+        <RouterLink :to="`/app/buyer/pools/${detail.summary.pool.id}`" class="inline-flex text-sm font-semibold text-primary">Lihat PanenPool</RouterLink>
+        <RouterLink :to="`/app/buyer/proof/${detail.summary.pool.id}`" class="inline-flex text-sm font-semibold text-primary">Lihat PanenProof</RouterLink>
+      </div>
     </template>
   </section>
 </template>

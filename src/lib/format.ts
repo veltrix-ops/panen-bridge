@@ -11,3 +11,45 @@ export function formatKg(value: number): string {
 export function formatPercent(value: number): string {
   return `${formatNumber(value)}%`
 }
+
+function parseDateValue(value: string): Date | null {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+  }
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return '-'
+  const parsed = parseDateValue(value)
+  if (!parsed) return value
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed)
+}
+
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return '-'
+  const parsed = parseDateValue(value)
+  if (!parsed) return value
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(parsed)
+}
+
+export function formatMoney(value: number | null | undefined, currency = 'IDR'): string {
+  if (value === null || value === undefined) return '-'
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: currency || 'IDR',
+    maximumFractionDigits: 0,
+  }).format(value)
+}

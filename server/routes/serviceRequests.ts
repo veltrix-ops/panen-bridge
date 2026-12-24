@@ -1,40 +1,619 @@
 import { Hono } from 'hono'
+import type { Context } from 'hono'
+import { zValidator } from '@hono/zod-validator'
+import { and, eq, inArray } from 'drizzle-orm'
 import { requireAuth, requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
-import { notImplemented } from './helpers'
+import { db } from '../db/client'
+import {
+  buyerProfiles,
+  buyerRequests,
+  panenPools,
+  requestServiceAssignments,
+  serviceBookings,
+  serviceOfferings,
+  serviceProviderProfiles,
+  serviceQuotations,
+  serviceRequests,
+  users,
+} from '../db/schema'
+import {
+  getServiceRequestContext,
+  getServiceRequestDetail,
+  isServiceRequestVisibleToProvider,
+  listServiceRequests,
+} from '../repositories/serviceRequests'
+import { getBookingDetail } from '../repositories/bookings'
+import { createQuotationSchema, createServiceRequestSchema } from '../../shared/schemas'
+import {
+  canSubmitQuotationForStatus,
+  QUOTABLE_REQUEST_STATUSES,
+} from '../../shared/workflow'
+
+class ServiceHttpError extends Error {
+  constructor(
+    readonly status: 400 | 403 | 404 | 409,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+function respondServiceError(c: Context<AppEnv>, error: unknown) {
+  if (error instanceof ServiceHttpError) {
+    return c.json({ error: { code: error.code, message: error.message } }, error.status)
+  }
+  throw error
+}
+
+function validationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
+  const fields: Record<string, string> = {}
+  for (const issue of issues) {
+    const key = String(issue.path?.[0] ?? 'form')
+    if (!fields[key]) fields[key] = issue.message
+  }
+  return { error: { code: 'VALIDATION_ERROR', message: 'Isian belum benar.', fields } }
+}
+
+function isValidDateString(value: string | undefined): boolean {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+async function currentBuyerProfile(userId: string) {
+  const rows = await db
+    .select()
+    .from(buyerProfiles)
+    .where(eq(buyerProfiles.userId, userId))
+    .limit(1)
+  return rows[0] ?? null
+}
+
+async function currentProviderProfile(userId: string) {
+  const rows = await db
+    .select()
+    .from(serviceProviderProfiles)
+    .where(eq(serviceProviderProfiles.userId, userId))
+    .limit(1)
+  return rows[0] ?? null
+}
 
 /**
- * Template Fase 6 — service request & quotation.
- * TODO(P6.5–P6.12): request terhubung ke pool/RFQ, quotation, penerimaan buyer.
+ * Fase 6 — service request & quotation.
+ * Request selalu terhubung ke PanenPool/RFQ; assignment provider opsional saat
+ * request dibuat dan tidak pernah dibuat otomatis tanpa provider yang dipilih.
  */
 export const serviceRequestRoutes = new Hono<AppEnv>()
 
 serviceRequestRoutes.use('*', requireAuth)
 
-serviceRequestRoutes.get('/', (c) =>
-  notImplemented(c, 'Fase 6', 'Daftar service request per role belum diambil dari database (P6.8).'),
+serviceRequestRoutes.get('/', async (c) => {
+  const user = c.get('user')!
+  const status = c.req.query('status') || undefined
+  const serviceType = c.req.query('serviceType') || undefined
+
+  if (user.role === 'buyer') {
+    const profile = await currentBuyerProfile(user.id)
+    if (!profile) return c.json({ data: [] })
+    const data = await listServiceRequests({
+      buyerProfileId: profile.id,
+      status,
+      serviceType,
+    })
+    return c.json({ data })
+  }
+
+  if (user.role === 'service_provider') {
+    const profile = await currentProviderProfile(user.id)
+    if (!profile) {
+      return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil provider tidak ditemukan.' } }, 404)
+    }
+    const data = await listServiceRequests({
+      providerProfileId: profile.id,
+      status,
+      serviceType,
+    })
+    return c.json({ data })
+  }
+
+  if (user.role === 'admin') {
+    const data = await listServiceRequests({ status, serviceType })
+    return c.json({ data })
+  }
+
+  return c.json({ error: { code: 'FORBIDDEN', message: 'Peran ini tidak memiliki akses ke daftar service request.' } }, 403)
+})
+
+serviceRequestRoutes.post(
+  '/',
+  requireRole('buyer'),
+  zValidator('json', createServiceRequestSchema, (result, c) => {
+    if (!result.success) return c.json(validationErrorBody(result.error.issues), 400)
+  }),
+  async (c) => {
+    const body = c.req.valid('json')
+    const user = c.get('user')!
+    const profile = await currentBuyerProfile(user.id)
+    if (!profile) {
+      return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil buyer tidak ditemukan.' } }, 404)
+    }
+    if (!isValidDateString(body.requiredSchedule)) {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Jadwal kebutuhan tidak valid.' } }, 400)
+    }
+
+    const poolRows = await db
+      .select({
+        poolId: panenPools.id,
+        poolStatus: panenPools.status,
+        buyerRequestId: buyerRequests.id,
+        buyerProfileId: buyerRequests.buyerProfileId,
+        requiredServices: buyerRequests.requiredServices,
+      })
+      .from(panenPools)
+      .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
+      .where(eq(panenPools.id, body.panenPoolId))
+      .limit(1)
+    const pool = poolRows[0]
+    if (!pool) {
+      return c.json({ error: { code: 'NOT_FOUND', message: 'PanenPool tidak ditemukan.' } }, 404)
+    }
+    if (pool.buyerProfileId !== profile.id) {
+      return c.json({ error: { code: 'FORBIDDEN', message: 'PanenPool ini bukan milik permintaan Anda.' } }, 403)
+    }
+    if (pool.poolStatus === 'cancelled') {
+      return c.json({ error: { code: 'INVALID_STATUS', message: 'PanenPool sudah dibatalkan.' } }, 409)
+    }
+
+    if (body.providerProfileId) {
+      const providerRows = await db
+        .select({ id: serviceProviderProfiles.id })
+        .from(serviceProviderProfiles)
+        .innerJoin(users, eq(serviceProviderProfiles.userId, users.id))
+        .innerJoin(serviceOfferings, eq(serviceOfferings.providerProfileId, serviceProviderProfiles.id))
+        .where(
+          and(
+            eq(serviceProviderProfiles.id, body.providerProfileId),
+            eq(users.role, 'service_provider'),
+            eq(users.accountStatus, 'active'),
+            eq(serviceOfferings.status, 'active'),
+            eq(serviceOfferings.serviceType, body.serviceType),
+          ),
+        )
+        .limit(1)
+      if (!providerRows[0]) {
+        return c.json(
+          {
+            error: {
+              code: 'INVALID_PROVIDER',
+              message: 'Provider tidak aktif atau tidak menawarkan kategori layanan ini.',
+            },
+          },
+          400,
+        )
+      }
+    }
+
+    try {
+      const requestId = await db.transaction(async (tx) => {
+        if (body.providerProfileId) {
+          const existingRows = await tx
+            .select()
+            .from(requestServiceAssignments)
+            .where(
+              and(
+                eq(requestServiceAssignments.buyerRequestId, pool.buyerRequestId),
+                eq(requestServiceAssignments.serviceType, body.serviceType),
+              ),
+            )
+            .limit(1)
+            .for('update')
+          const existing = existingRows[0]
+          if (existing) {
+            if (existing.providerProfileId !== body.providerProfileId) {
+              throw new ServiceHttpError(
+                409,
+                'ASSIGNMENT_CONFLICT',
+                'Kategori layanan ini sudah ditugaskan ke provider lain pada permintaan tersebut.',
+              )
+            }
+            if (existing.status !== 'assigned') {
+              await tx
+                .update(requestServiceAssignments)
+                .set({ status: 'assigned' })
+                .where(eq(requestServiceAssignments.id, existing.id))
+            }
+          } else {
+            await tx.insert(requestServiceAssignments).values({
+              buyerRequestId: pool.buyerRequestId,
+              serviceType: body.serviceType,
+              providerProfileId: body.providerProfileId,
+              status: 'assigned',
+            })
+          }
+
+          const requiredServices = Array.isArray(pool.requiredServices)
+            ? pool.requiredServices
+            : []
+          await tx
+            .update(buyerRequests)
+            .set({
+              useServiceProvider: true,
+              requiredServices: requiredServices.includes(body.serviceType)
+                ? requiredServices
+                : [...requiredServices, body.serviceType],
+            })
+            .where(eq(buyerRequests.id, pool.buyerRequestId))
+        }
+
+        const inserted = await tx
+          .insert(serviceRequests)
+          .values({
+            panenPoolId: pool.poolId,
+            buyerProfileId: profile.id,
+            serviceType: body.serviceType,
+            location: body.location,
+            requiredSchedule: body.requiredSchedule,
+            scope: body.scope,
+            status: 'requested',
+          })
+          .$returningId()
+        return inserted[0]?.id ?? null
+      })
+
+      const detail = requestId ? await getServiceRequestDetail(requestId) : null
+      return c.json({ data: detail }, 201)
+    } catch (error) {
+      return respondServiceError(c, error)
+    }
+  },
 )
 
-serviceRequestRoutes.post('/', requireRole('buyer'), (c) =>
-  notImplemented(c, 'Fase 6', 'Request layanan belum terhubung ke pool/RFQ (P6.5–P6.6).'),
-)
+serviceRequestRoutes.get('/:id', async (c) => {
+  const id = c.req.param('id')
+  const user = c.get('user')!
 
-serviceRequestRoutes.get('/:id', (c) =>
-  notImplemented(c, 'Fase 6', 'Detail service request belum diambil dari database (P6.9).'),
-)
+  const context = await getServiceRequestContext(id)
+  if (!context) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'Service request tidak ditemukan.' } }, 404)
+  }
 
-serviceRequestRoutes.post('/:id/quotations', requireRole('service_provider'), (c) =>
-  notImplemented(c, 'Fase 6', 'Submit quotation provider belum diaktifkan (P6.10).'),
+  if (user.role === 'buyer') {
+    const profile = await currentBuyerProfile(user.id)
+    if (!profile) {
+      return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil buyer tidak ditemukan.' } }, 404)
+    }
+    if (context.buyerProfileId !== profile.id) {
+      return c.json({ error: { code: 'FORBIDDEN', message: 'Anda tidak memiliki akses ke service request ini.' } }, 403)
+    }
+    const detail = await getServiceRequestDetail(id)
+    return c.json({ data: detail })
+  }
+
+  if (user.role === 'service_provider') {
+    const profile = await currentProviderProfile(user.id)
+    if (!profile) {
+      return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil provider tidak ditemukan.' } }, 404)
+    }
+    if (!(await isServiceRequestVisibleToProvider(id, profile.id))) {
+      return c.json({ error: { code: 'FORBIDDEN', message: 'Service request ini tidak ditujukan ke layanan perusahaan Anda.' } }, 403)
+    }
+    const detail = await getServiceRequestDetail(id, { providerProfileId: profile.id })
+    return c.json({ data: detail })
+  }
+
+  if (user.role === 'admin') {
+    const detail = await getServiceRequestDetail(id)
+    return c.json({ data: detail })
+  }
+
+  return c.json({ error: { code: 'FORBIDDEN', message: 'Peran ini tidak memiliki akses ke service request.' } }, 403)
+})
+
+serviceRequestRoutes.post(
+  '/:id/quotations',
+  requireRole('service_provider'),
+  zValidator('json', createQuotationSchema, (result, c) => {
+    if (!result.success) return c.json(validationErrorBody(result.error.issues), 400)
+  }),
+  async (c) => {
+    const id = c.req.param('id')
+    const body = c.req.valid('json')
+    const user = c.get('user')!
+    const profile = await currentProviderProfile(user.id)
+    if (!profile) {
+      return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil provider tidak ditemukan.' } }, 404)
+    }
+
+    const context = await getServiceRequestContext(id)
+    if (!context) {
+      return c.json({ error: { code: 'NOT_FOUND', message: 'Service request tidak ditemukan.' } }, 404)
+    }
+    if (!(await isServiceRequestVisibleToProvider(id, profile.id))) {
+      return c.json({ error: { code: 'FORBIDDEN', message: 'Service request ini tidak ditujukan ke layanan perusahaan Anda.' } }, 403)
+    }
+    if (!isValidDateString(body.proposedSchedule) || !isValidDateString(body.validUntil)) {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Tanggal jadwal atau masa berlaku quotation tidak valid.' } }, 400)
+    }
+    if (body.validUntil < body.proposedSchedule) {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Masa berlaku quotation tidak boleh sebelum jadwal usulan.' } }, 400)
+    }
+
+    try {
+      await db.transaction(async (tx) => {
+        const requestRows = await tx
+          .select()
+          .from(serviceRequests)
+          .where(eq(serviceRequests.id, id))
+          .limit(1)
+          .for('update')
+        const request = requestRows[0]
+        if (!request) throw new ServiceHttpError(404, 'NOT_FOUND', 'Service request tidak ditemukan.')
+        if (!canSubmitQuotationForStatus(request.status)) {
+          throw new ServiceHttpError(409, 'INVALID_STATUS', 'Service request ini sudah tidak menerima quotation.')
+        }
+
+        const existingRows = await tx
+          .select({ id: serviceQuotations.id })
+          .from(serviceQuotations)
+          .where(
+            and(
+              eq(serviceQuotations.serviceRequestId, id),
+              eq(serviceQuotations.providerProfileId, profile.id),
+              inArray(serviceQuotations.status, ['submitted', 'accepted']),
+            ),
+          )
+          .limit(1)
+        if (existingRows[0]) {
+          throw new ServiceHttpError(
+            409,
+            'DUPLICATE_QUOTATION',
+            'Perusahaan Anda masih memiliki quotation aktif untuk request ini.',
+          )
+        }
+
+        await tx.insert(serviceQuotations).values({
+          serviceRequestId: id,
+          providerProfileId: profile.id,
+          price: body.price,
+          currency: body.currency.toUpperCase(),
+          costBreakdown: body.costBreakdown ?? null,
+          scopeOfWork: body.scopeOfWork,
+          proposedSchedule: body.proposedSchedule,
+          validUntil: body.validUntil,
+          notes: body.notes?.trim() ? body.notes.trim() : null,
+          status: 'submitted',
+        })
+
+        if (request.status === 'requested') {
+          await tx
+            .update(serviceRequests)
+            .set({ status: 'quoted' })
+            .where(eq(serviceRequests.id, id))
+        }
+      })
+
+      const detail = await getServiceRequestDetail(id, { providerProfileId: profile.id })
+      return c.json({ data: detail }, 201)
+    } catch (error) {
+      return respondServiceError(c, error)
+    }
+  },
 )
 
 export const quotationRoutes = new Hono<AppEnv>()
 
 quotationRoutes.use('*', requireAuth)
 
-quotationRoutes.post('/:id/accept', requireRole('buyer'), (c) =>
-  notImplemented(c, 'Fase 6', 'Terima quotation + buat booking belum memakai transaksi (P6.11–P6.12).'),
-)
+quotationRoutes.post('/:id/accept', requireRole('buyer'), async (c) => {
+  const quotationId = c.req.param('id')
+  const user = c.get('user')!
+  const profile = await currentBuyerProfile(user.id)
+  if (!profile) {
+    return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil buyer tidak ditemukan.' } }, 404)
+  }
 
-quotationRoutes.post('/:id/reject', requireRole('buyer'), (c) =>
-  notImplemented(c, 'Fase 6', 'Tolak quotation belum diaktifkan (P6.11).'),
-)
+  try {
+    const result = await db.transaction(async (tx) => {
+      const quotationRows = await tx
+        .select()
+        .from(serviceQuotations)
+        .where(eq(serviceQuotations.id, quotationId))
+        .limit(1)
+        .for('update')
+      const quotation = quotationRows[0]
+      if (!quotation) throw new ServiceHttpError(404, 'NOT_FOUND', 'Quotation tidak ditemukan.')
+
+      const requestRows = await tx
+        .select()
+        .from(serviceRequests)
+        .where(eq(serviceRequests.id, quotation.serviceRequestId))
+        .limit(1)
+        .for('update')
+      const request = requestRows[0]
+      if (!request) throw new ServiceHttpError(404, 'NOT_FOUND', 'Service request tidak ditemukan.')
+      if (request.buyerProfileId !== profile.id) {
+        throw new ServiceHttpError(403, 'FORBIDDEN', 'Quotation ini bukan milik permintaan Anda.')
+      }
+      if (quotation.status !== 'submitted') {
+        throw new ServiceHttpError(409, 'INVALID_STATUS', 'Quotation ini sudah tidak dapat diterima.')
+      }
+      if (!(QUOTABLE_REQUEST_STATUSES as readonly string[]).includes(request.status)) {
+        throw new ServiceHttpError(409, 'INVALID_STATUS', 'Service request sudah tidak menerima quotation.')
+      }
+
+      const existingBooking = await tx
+        .select({ id: serviceBookings.id })
+        .from(serviceBookings)
+        .where(eq(serviceBookings.serviceRequestId, request.id))
+        .limit(1)
+        .for('update')
+      if (existingBooking[0]) {
+        throw new ServiceHttpError(409, 'BOOKING_EXISTS', 'Service request ini sudah memiliki booking.')
+      }
+
+      await tx
+        .update(serviceQuotations)
+        .set({ status: 'accepted' })
+        .where(eq(serviceQuotations.id, quotation.id))
+      await tx
+        .update(serviceQuotations)
+        .set({ status: 'rejected' })
+        .where(
+          and(
+            eq(serviceQuotations.serviceRequestId, request.id),
+            eq(serviceQuotations.status, 'submitted'),
+          ),
+        )
+      await tx
+        .update(serviceRequests)
+        .set({ status: 'accepted' })
+        .where(eq(serviceRequests.id, request.id))
+
+      const poolRows = await tx
+        .select({ buyerRequestId: panenPools.buyerRequestId })
+        .from(panenPools)
+        .where(eq(panenPools.id, request.panenPoolId))
+        .limit(1)
+      if (poolRows[0]) {
+        const buyerRequestId = poolRows[0].buyerRequestId
+        const assignmentRows = await tx
+          .select()
+          .from(requestServiceAssignments)
+          .where(
+            and(
+              eq(requestServiceAssignments.buyerRequestId, buyerRequestId),
+              eq(requestServiceAssignments.serviceType, request.serviceType),
+            ),
+          )
+          .limit(1)
+          .for('update')
+        const assignment = assignmentRows[0]
+        if (!assignment) {
+          await tx.insert(requestServiceAssignments).values({
+            buyerRequestId,
+            serviceType: request.serviceType,
+            providerProfileId: quotation.providerProfileId,
+            status: 'assigned',
+          })
+        } else if (
+          assignment.providerProfileId !== quotation.providerProfileId ||
+          assignment.status !== 'assigned'
+        ) {
+          await tx
+            .update(requestServiceAssignments)
+            .set({ providerProfileId: quotation.providerProfileId, status: 'assigned' })
+            .where(eq(requestServiceAssignments.id, assignment.id))
+        }
+
+        const requestContextRows = await tx
+          .select({ requiredServices: buyerRequests.requiredServices })
+          .from(buyerRequests)
+          .where(eq(buyerRequests.id, buyerRequestId))
+          .limit(1)
+        const requiredServices = Array.isArray(requestContextRows[0]?.requiredServices)
+          ? (requestContextRows[0]?.requiredServices as string[])
+          : []
+        await tx
+          .update(buyerRequests)
+          .set({
+            useServiceProvider: true,
+            requiredServices: requiredServices.includes(request.serviceType)
+              ? requiredServices
+              : [...requiredServices, request.serviceType],
+          })
+          .where(eq(buyerRequests.id, buyerRequestId))
+      }
+
+      const inserted = await tx
+        .insert(serviceBookings)
+        .values({
+          serviceRequestId: request.id,
+          serviceQuotationId: quotation.id,
+          providerProfileId: quotation.providerProfileId,
+          buyerProfileId: request.buyerProfileId,
+          panenPoolId: request.panenPoolId,
+          schedule: quotation.proposedSchedule ?? request.requiredSchedule,
+          status: 'scheduled',
+          paymentStatus: null,
+        })
+        .$returningId()
+      return inserted[0]?.id ?? null
+    })
+
+    const detail = result ? await getBookingDetail(result) : null
+    return c.json({ data: detail }, 201)
+  } catch (error) {
+    return respondServiceError(c, error)
+  }
+})
+
+quotationRoutes.post('/:id/reject', requireRole('buyer'), async (c) => {
+  const quotationId = c.req.param('id')
+  const user = c.get('user')!
+  const profile = await currentBuyerProfile(user.id)
+  if (!profile) {
+    return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil buyer tidak ditemukan.' } }, 404)
+  }
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const quotationRows = await tx
+        .select()
+        .from(serviceQuotations)
+        .where(eq(serviceQuotations.id, quotationId))
+        .limit(1)
+        .for('update')
+      const quotation = quotationRows[0]
+      if (!quotation) throw new ServiceHttpError(404, 'NOT_FOUND', 'Quotation tidak ditemukan.')
+
+      const requestRows = await tx
+        .select()
+        .from(serviceRequests)
+        .where(eq(serviceRequests.id, quotation.serviceRequestId))
+        .limit(1)
+        .for('update')
+      const request = requestRows[0]
+      if (!request) throw new ServiceHttpError(404, 'NOT_FOUND', 'Service request tidak ditemukan.')
+      if (request.buyerProfileId !== profile.id) {
+        throw new ServiceHttpError(403, 'FORBIDDEN', 'Quotation ini bukan milik permintaan Anda.')
+      }
+      if (quotation.status !== 'submitted') {
+        throw new ServiceHttpError(409, 'INVALID_STATUS', 'Quotation ini sudah tidak dapat ditolak.')
+      }
+      if (!(QUOTABLE_REQUEST_STATUSES as readonly string[]).includes(request.status)) {
+        throw new ServiceHttpError(409, 'INVALID_STATUS', 'Service request sudah tidak menerima quotation.')
+      }
+
+      await tx
+        .update(serviceQuotations)
+        .set({ status: 'rejected' })
+        .where(eq(serviceQuotations.id, quotation.id))
+
+      const remaining = await tx
+        .select({ id: serviceQuotations.id })
+        .from(serviceQuotations)
+        .where(
+          and(
+            eq(serviceQuotations.serviceRequestId, request.id),
+            eq(serviceQuotations.status, 'submitted'),
+          ),
+        )
+      const nextRequestStatus = remaining.length > 0 ? 'quoted' : 'requested'
+      await tx
+        .update(serviceRequests)
+        .set({ status: nextRequestStatus })
+        .where(eq(serviceRequests.id, request.id))
+
+      return {
+        id: quotation.id,
+        status: 'rejected' as const,
+        requestStatus: nextRequestStatus,
+      }
+    })
+    return c.json({ data: result })
+  } catch (error) {
+    return respondServiceError(c, error)
+  }
+})

@@ -100,6 +100,13 @@ export const SERVICE_ASSIGNMENT_STATUS = {
   cancelled: { label: 'Dibatalkan', tone: 'neutral' },
 } as const satisfies Record<string, StatusMeta>
 
+export const SERVICE_REPORT_STATUS = {
+  draft: { label: 'Draf', tone: 'neutral' },
+  submitted: { label: 'Terkirim', tone: 'success' },
+  accepted: { label: 'Diterima', tone: 'success' },
+  revision_requested: { label: 'Perlu revisi', tone: 'warning' },
+} as const satisfies Record<string, StatusMeta>
+
 export const STATUS_MAPS = {
   rfq: RFQ_STATUS,
   pool: POOL_STATUS,
@@ -112,6 +119,7 @@ export const STATUS_MAPS = {
   booking: BOOKING_STATUS,
   verification: VERIFICATION_STATUS,
   serviceAssignment: SERVICE_ASSIGNMENT_STATUS,
+  serviceReport: SERVICE_REPORT_STATUS,
 } as const
 
 export type StatusDomain = keyof typeof STATUS_MAPS

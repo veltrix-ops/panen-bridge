@@ -1,0 +1,402 @@
+import { and, desc, eq, inArray } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/mysql-core'
+import type {
+  ProviderAssignmentDetailDto,
+  ProviderAssignmentDto,
+  ProviderDetailDto,
+  ProviderDirectoryItemDto,
+  ProviderDirectoryMetaDto,
+  ProviderLocationDto,
+  ProviderOfferingDto,
+} from '../../shared/dto'
+import { db } from '../db/client'
+import {
+  buyerRequests,
+  commodities,
+  panenPools,
+  regions,
+  requestServiceAssignments,
+  serviceLocations,
+  serviceOfferings,
+  serviceProviderProfiles,
+  users,
+} from '../db/schema'
+import { listBookingSummaries } from './bookings'
+import { listServiceRequests } from './serviceRequests'
+
+const provinceRegion = alias(regions, 'province_region')
+const regencyRegion = alias(regions, 'regency_region')
+const districtRegion = alias(regions, 'district_region')
+
+const iso = (value: Date | string) => new Date(value).toISOString()
+
+function splitAreas(value: string | null | undefined): string[] {
+  if (!value) return []
+  return value
+    .split(/\s*(?:,|;|\/|&)\s*|\s+dan\s+/i)
+    .map((part) => part.trim())
+    .filter(Boolean)
+}
+
+function uniqueStrings(values: string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const value of values) {
+    const key = value.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(value)
+  }
+  return result
+}
+
+function providerBaseQuery() {
+  return db
+    .select({
+      id: serviceProviderProfiles.id,
+      userId: serviceProviderProfiles.userId,
+      companyName: serviceProviderProfiles.companyName,
+      contactPerson: serviceProviderProfiles.contactPerson,
+      phone: serviceProviderProfiles.phone,
+      description: serviceProviderProfiles.description,
+      verificationStatus: serviceProviderProfiles.verificationStatus,
+    })
+    .from(serviceProviderProfiles)
+    .innerJoin(users, eq(serviceProviderProfiles.userId, users.id))
+}
+
+const activeProviderCondition = and(
+  eq(users.role, 'service_provider'),
+  eq(users.accountStatus, 'active'),
+)
+
+type ProviderBaseRow = Awaited<ReturnType<typeof providerBaseQuery>>[number]
+
+async function loadProviderAggregates(rows: ProviderBaseRow[]): Promise<{
+  offeringsByProvider: Map<string, ProviderOfferingDto[]>
+  locationsByProvider: Map<string, ProviderLocationDto[]>
+}> {
+  const offeringsByProvider = new Map<string, ProviderOfferingDto[]>()
+  const locationsByProvider = new Map<string, ProviderLocationDto[]>()
+  if (rows.length === 0) return { offeringsByProvider, locationsByProvider }
+
+  const ids = rows.map((row) => row.id)
+  const [offeringRows, locationRows] = await Promise.all([
+    db
+      .select()
+      .from(serviceOfferings)
+      .where(and(inArray(serviceOfferings.providerProfileId, ids), eq(serviceOfferings.status, 'active')))
+      .orderBy(serviceOfferings.serviceType, serviceOfferings.name),
+    db
+      .select()
+      .from(serviceLocations)
+      .where(inArray(serviceLocations.providerProfileId, ids))
+      .orderBy(serviceLocations.name),
+  ])
+
+  for (const row of offeringRows) {
+    const list = offeringsByProvider.get(row.providerProfileId) ?? []
+    list.push({
+      id: row.id,
+      providerProfileId: row.providerProfileId,
+      serviceType: row.serviceType,
+      name: row.name,
+      description: row.description ?? null,
+      supportedCommodities: row.supportedCommodities ?? [],
+      capacity: row.capacity ?? null,
+      capacityUnit: row.capacityUnit ?? null,
+      coverageAreas: row.coverageAreas ?? null,
+      indicativePrice: row.indicativePrice ?? null,
+      availability: row.availability ?? null,
+      qualificationDetails: row.qualificationDetails ?? null,
+      status: row.status,
+    })
+    offeringsByProvider.set(row.providerProfileId, list)
+  }
+
+  for (const row of locationRows) {
+    const list = locationsByProvider.get(row.providerProfileId) ?? []
+    list.push({
+      id: row.id,
+      name: row.name,
+      address: row.address,
+      city: row.city,
+      province: row.province,
+      country: row.country,
+      capacity: row.capacity ?? null,
+      operatingHours: row.operatingHours ?? null,
+    })
+    locationsByProvider.set(row.providerProfileId, list)
+  }
+
+  return { offeringsByProvider, locationsByProvider }
+}
+
+function buildDirectoryItem(
+  row: ProviderBaseRow,
+  offerings: ProviderOfferingDto[],
+  locations: ProviderLocationDto[],
+): ProviderDirectoryItemDto {
+  const prices = offerings
+    .map((offering) => offering.indicativePrice)
+    .filter((price): price is number => typeof price === 'number' && Number.isFinite(price))
+
+  const coverageAreas = uniqueStrings([
+    ...offerings.flatMap((offering) => splitAreas(offering.coverageAreas)),
+    ...locations.flatMap((location) => [location.province, location.city]),
+  ])
+
+  return {
+    id: row.id,
+    companyName: row.companyName,
+    description: row.description ?? null,
+    verificationStatus: row.verificationStatus,
+    serviceTypes: uniqueStrings(offerings.map((offering) => offering.serviceType)),
+    coverageAreas,
+    supportedCommodities: uniqueStrings(
+      offerings.flatMap((offering) => offering.supportedCommodities),
+    ),
+    offerings,
+    locations,
+    indicativePriceMin: prices.length ? Math.min(...prices) : null,
+    indicativePriceMax: prices.length ? Math.max(...prices) : null,
+  }
+}
+
+export interface ProviderDirectoryFilters {
+  serviceType?: string
+  area?: string
+  commodity?: string
+  q?: string
+}
+
+export interface ProviderDirectoryResult {
+  items: ProviderDirectoryItemDto[]
+  meta: ProviderDirectoryMetaDto
+}
+
+function matchesFilters(
+  item: ProviderDirectoryItemDto,
+  filters: ProviderDirectoryFilters,
+): boolean {
+  const serviceType = filters.serviceType?.trim().toLowerCase()
+  if (serviceType && !item.serviceTypes.some((type) => type.toLowerCase() === serviceType)) {
+    return false
+  }
+
+  const area = filters.area?.trim().toLowerCase()
+  if (area) {
+    const haystack = [
+      ...item.coverageAreas,
+      ...item.locations.flatMap((location) => [location.city, location.province]),
+    ].map((value) => value.toLowerCase())
+    if (!haystack.some((value) => value.includes(area))) return false
+  }
+
+  const commodity = filters.commodity?.trim().toLowerCase()
+  if (
+    commodity &&
+    !item.supportedCommodities.some((name) => name.toLowerCase() === commodity)
+  ) {
+    return false
+  }
+
+  const q = filters.q?.trim().toLowerCase()
+  if (q) {
+    const haystack = [
+      item.companyName,
+      item.description ?? '',
+      ...item.serviceTypes,
+      ...item.coverageAreas,
+      ...item.supportedCommodities,
+      ...item.offerings.flatMap((offering) => [
+        offering.name,
+        offering.description ?? '',
+        offering.coverageAreas ?? '',
+      ]),
+    ]
+      .join(' ')
+      .toLowerCase()
+    if (!haystack.includes(q)) return false
+  }
+
+  return true
+}
+
+function buildMeta(items: ProviderDirectoryItemDto[]): ProviderDirectoryMetaDto {
+  return {
+    serviceTypes: [...new Set(items.flatMap((item) => item.serviceTypes))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+    areas: [...new Set(items.flatMap((item) => item.coverageAreas))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+    commodities: [...new Set(items.flatMap((item) => item.supportedCommodities))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  }
+}
+
+export async function listProviderDirectory(
+  filters: ProviderDirectoryFilters = {},
+): Promise<ProviderDirectoryResult> {
+  const rows = await providerBaseQuery()
+    .where(activeProviderCondition)
+    .orderBy(serviceProviderProfiles.companyName)
+  const { offeringsByProvider, locationsByProvider } = await loadProviderAggregates(rows)
+
+  const allItems: ProviderDirectoryItemDto[] = []
+  for (const row of rows) {
+    const offerings = offeringsByProvider.get(row.id) ?? []
+    if (offerings.length === 0) continue
+    allItems.push(buildDirectoryItem(row, offerings, locationsByProvider.get(row.id) ?? []))
+  }
+
+  const meta = buildMeta(allItems)
+  const items = allItems.filter((item) => matchesFilters(item, filters))
+  return { items, meta }
+}
+
+export async function getProviderDetail(id: string): Promise<ProviderDetailDto | null> {
+  const rows = await providerBaseQuery()
+    .where(and(activeProviderCondition, eq(serviceProviderProfiles.id, id)))
+    .limit(1)
+  const row = rows[0]
+  if (!row) return null
+  const { offeringsByProvider, locationsByProvider } = await loadProviderAggregates(rows)
+  const item = buildDirectoryItem(
+    row,
+    offeringsByProvider.get(row.id) ?? [],
+    locationsByProvider.get(row.id) ?? [],
+  )
+  return {
+    ...item,
+    contactPerson: row.contactPerson,
+    phone: row.phone,
+  }
+}
+
+export async function getProviderOfferings(id: string): Promise<ProviderOfferingDto[] | null> {
+  const providerRows = await providerBaseQuery()
+    .where(and(activeProviderCondition, eq(serviceProviderProfiles.id, id)))
+    .limit(1)
+  if (!providerRows[0]) return null
+  const { offeringsByProvider } = await loadProviderAggregates(providerRows)
+  return offeringsByProvider.get(id) ?? []
+}
+
+function assignmentBaseQuery() {
+  return db
+    .select({
+      id: requestServiceAssignments.id,
+      serviceType: requestServiceAssignments.serviceType,
+      status: requestServiceAssignments.status,
+      createdAt: requestServiceAssignments.createdAt,
+      requestId: buyerRequests.id,
+      title: buyerRequests.title,
+      commodity: commodities.name,
+      targetQuantity: buyerRequests.targetQuantity,
+      unit: buyerRequests.unit,
+      destination: buyerRequests.destination,
+      deadline: buyerRequests.deadline,
+      requestStatus: buyerRequests.status,
+      poolId: panenPools.id,
+      poolStatus: panenPools.status,
+      provinceCode: buyerRequests.regionProvinceCode,
+      regencyCode: buyerRequests.regionRegencyCode,
+      districtCode: buyerRequests.regionDistrictCode,
+      provinceName: provinceRegion.name,
+      regencyName: regencyRegion.name,
+      districtName: districtRegion.name,
+    })
+    .from(requestServiceAssignments)
+    .innerJoin(buyerRequests, eq(requestServiceAssignments.buyerRequestId, buyerRequests.id))
+    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
+    .innerJoin(
+      serviceProviderProfiles,
+      eq(requestServiceAssignments.providerProfileId, serviceProviderProfiles.id),
+    )
+    .leftJoin(panenPools, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
+    .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
+    .leftJoin(districtRegion, eq(buyerRequests.regionDistrictCode, districtRegion.code))
+}
+
+type AssignmentRow = Awaited<ReturnType<typeof assignmentBaseQuery>>[number]
+
+function mapAssignment(row: AssignmentRow): ProviderAssignmentDto {
+  return {
+    id: row.id,
+    serviceType: row.serviceType,
+    status: row.status,
+    requestId: row.requestId,
+    title: row.title,
+    commodity: row.commodity,
+    targetQuantity: row.targetQuantity,
+    unit: row.unit,
+    destination: row.destination,
+    deadline: row.deadline,
+    requestStatus: row.requestStatus,
+    poolId: row.poolId ?? null,
+    poolStatus: row.poolStatus ?? null,
+    provinceCode: row.provinceCode ?? null,
+    regencyCode: row.regencyCode ?? null,
+    districtCode: row.districtCode ?? null,
+    provinceName: row.provinceName ?? null,
+    regencyName: row.regencyName ?? null,
+    districtName: row.districtName ?? null,
+    createdAt: iso(row.createdAt),
+  }
+}
+
+export async function listProviderAssignments(
+  providerProfileId: string,
+): Promise<ProviderAssignmentDto[]> {
+  const rows = await assignmentBaseQuery()
+    .where(eq(requestServiceAssignments.providerProfileId, providerProfileId))
+    .orderBy(desc(requestServiceAssignments.createdAt))
+  return rows.map(mapAssignment)
+}
+
+export async function getProviderAssignmentDetail(
+  providerProfileId: string,
+  assignmentId: string,
+): Promise<ProviderAssignmentDetailDto | null> {
+  const rows = await assignmentBaseQuery()
+    .where(
+      and(
+        eq(requestServiceAssignments.id, assignmentId),
+        eq(requestServiceAssignments.providerProfileId, providerProfileId),
+      ),
+    )
+    .limit(1)
+  const row = rows[0]
+  if (!row) return null
+
+  const profileRows = await db
+    .select({ companyName: serviceProviderProfiles.companyName })
+    .from(serviceProviderProfiles)
+    .where(eq(serviceProviderProfiles.id, providerProfileId))
+    .limit(1)
+
+  const serviceRequests = row.poolId
+    ? (await listServiceRequests({
+        providerProfileId,
+        poolId: row.poolId,
+        serviceType: row.serviceType,
+      }))
+    : []
+
+  const bookings = row.poolId
+    ? (await listBookingSummaries({ providerProfileId, panenPoolId: row.poolId })).filter(
+        (booking) => booking.serviceType === row.serviceType,
+      )
+    : []
+
+  return {
+    ...mapAssignment(row),
+    providerCompanyName: profileRows[0]?.companyName ?? '',
+    serviceRequests,
+    bookings,
+  }
+}

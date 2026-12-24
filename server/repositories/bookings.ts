@@ -1,0 +1,227 @@
+import { and, desc, eq, inArray, type SQL } from 'drizzle-orm'
+import type {
+  ServiceBookingDetailDto,
+  ServiceBookingSummaryDto,
+  ServiceReportDto,
+} from '../../shared/dto'
+import { db } from '../db/client'
+import {
+  buyerProfiles,
+  buyerRequests,
+  commodities,
+  panenPools,
+  serviceBookings,
+  serviceProviderProfiles,
+  serviceQuotations,
+  serviceReports,
+  serviceRequests,
+  users,
+} from '../db/schema'
+
+const iso = (value: Date | string) => new Date(value).toISOString()
+
+function bookingSummaryQuery() {
+  return db
+    .select({
+      id: serviceBookings.id,
+      serviceRequestId: serviceBookings.serviceRequestId,
+      serviceQuotationId: serviceBookings.serviceQuotationId,
+      providerProfileId: serviceBookings.providerProfileId,
+      providerName: serviceProviderProfiles.companyName,
+      buyerProfileId: serviceBookings.buyerProfileId,
+      buyerCompanyName: buyerProfiles.companyName,
+      panenPoolId: serviceBookings.panenPoolId,
+      serviceType: serviceRequests.serviceType,
+      location: serviceRequests.location,
+      schedule: serviceBookings.schedule,
+      status: serviceBookings.status,
+      paymentStatus: serviceBookings.paymentStatus,
+      createdAt: serviceBookings.createdAt,
+      updatedAt: serviceBookings.updatedAt,
+      quotationPrice: serviceQuotations.price,
+      currency: serviceQuotations.currency,
+      requestId: buyerRequests.id,
+      requestTitle: buyerRequests.title,
+      commodity: commodities.name,
+      targetQuantity: buyerRequests.targetQuantity,
+      unit: buyerRequests.unit,
+      destination: buyerRequests.destination,
+      poolStatus: panenPools.status,
+      requestStatus: buyerRequests.status,
+    })
+    .from(serviceBookings)
+    .innerJoin(serviceRequests, eq(serviceBookings.serviceRequestId, serviceRequests.id))
+    .innerJoin(serviceQuotations, eq(serviceBookings.serviceQuotationId, serviceQuotations.id))
+    .innerJoin(
+      serviceProviderProfiles,
+      eq(serviceBookings.providerProfileId, serviceProviderProfiles.id),
+    )
+    .innerJoin(buyerProfiles, eq(serviceBookings.buyerProfileId, buyerProfiles.id))
+    .innerJoin(panenPools, eq(serviceBookings.panenPoolId, panenPools.id))
+    .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
+}
+
+function mapBookingSummary(row: Awaited<ReturnType<typeof bookingSummaryQuery>>[number]): ServiceBookingSummaryDto {
+  return {
+    id: row.id,
+    serviceRequestId: row.serviceRequestId,
+    serviceQuotationId: row.serviceQuotationId,
+    providerProfileId: row.providerProfileId,
+    providerName: row.providerName,
+    buyerProfileId: row.buyerProfileId,
+    buyerCompanyName: row.buyerCompanyName,
+    panenPoolId: row.panenPoolId,
+    serviceType: row.serviceType,
+    location: row.location,
+    schedule: row.schedule ?? null,
+    status: row.status,
+    paymentStatus: row.paymentStatus ?? null,
+    createdAt: iso(row.createdAt),
+    updatedAt: iso(row.updatedAt),
+    quotationPrice: row.quotationPrice,
+    currency: row.currency,
+    requestId: row.requestId,
+    requestTitle: row.requestTitle,
+    commodity: row.commodity,
+    targetQuantity: row.targetQuantity,
+    unit: row.unit,
+    destination: row.destination,
+    poolStatus: row.poolStatus,
+    requestStatus: row.requestStatus,
+  }
+}
+
+export async function listBookingSummaries(
+  filters: {
+    buyerProfileId?: string
+    providerProfileId?: string
+    panenPoolId?: string
+    serviceRequestId?: string
+    status?: string
+  } = {},
+): Promise<ServiceBookingSummaryDto[]> {
+  const conditions: SQL[] = []
+  if (filters.buyerProfileId) conditions.push(eq(serviceBookings.buyerProfileId, filters.buyerProfileId))
+  if (filters.providerProfileId) {
+    conditions.push(eq(serviceBookings.providerProfileId, filters.providerProfileId))
+  }
+  if (filters.panenPoolId) conditions.push(eq(serviceBookings.panenPoolId, filters.panenPoolId))
+  if (filters.serviceRequestId) {
+    conditions.push(eq(serviceBookings.serviceRequestId, filters.serviceRequestId))
+  }
+  if (filters.status) conditions.push(eq(serviceBookings.status, filters.status as never))
+
+  const rows = await bookingSummaryQuery()
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(desc(serviceBookings.createdAt))
+  return rows.map(mapBookingSummary)
+}
+
+export async function loadBookingSummariesByRequestIds(
+  requestIds: string[],
+): Promise<Map<string, ServiceBookingSummaryDto>> {
+  const result = new Map<string, ServiceBookingSummaryDto>()
+  if (requestIds.length === 0) return result
+  const rows = await bookingSummaryQuery()
+    .where(inArray(serviceBookings.serviceRequestId, requestIds))
+    .orderBy(desc(serviceBookings.createdAt))
+  for (const row of rows) {
+    if (!result.has(row.serviceRequestId)) result.set(row.serviceRequestId, mapBookingSummary(row))
+  }
+  return result
+}
+
+export async function getBookingSummary(id: string): Promise<ServiceBookingSummaryDto | null> {
+  const rows = await bookingSummaryQuery().where(eq(serviceBookings.id, id)).limit(1)
+  return rows[0] ? mapBookingSummary(rows[0]) : null
+}
+
+export async function getBookingReports(bookingId: string): Promise<ServiceReportDto[]> {
+  const rows = await db
+    .select({
+      id: serviceReports.id,
+      serviceBookingId: serviceReports.serviceBookingId,
+      submittedBy: serviceReports.submittedBy,
+      submittedByName: users.name,
+      reportData: serviceReports.reportData,
+      attachments: serviceReports.attachments,
+      status: serviceReports.status,
+      submittedAt: serviceReports.submittedAt,
+      createdAt: serviceReports.createdAt,
+    })
+    .from(serviceReports)
+    .innerJoin(users, eq(serviceReports.submittedBy, users.id))
+    .where(eq(serviceReports.serviceBookingId, bookingId))
+    .orderBy(desc(serviceReports.createdAt))
+
+  return rows.map((row) => ({
+    id: row.id,
+    serviceBookingId: row.serviceBookingId,
+    submittedBy: row.submittedBy,
+    submittedByName: row.submittedByName,
+    reportData: row.reportData ?? {},
+    attachments: row.attachments ?? [],
+    status: row.status,
+    submittedAt: row.submittedAt ? iso(row.submittedAt) : null,
+    createdAt: iso(row.createdAt),
+  }))
+}
+
+export async function getBookingDetail(id: string): Promise<ServiceBookingDetailDto | null> {
+  const summary = await getBookingSummary(id)
+  if (!summary) return null
+
+  const extraRows = await db
+    .select({
+      requiredSchedule: serviceRequests.requiredSchedule,
+      requestScope: serviceRequests.scope,
+      scopeOfWork: serviceQuotations.scopeOfWork,
+      quotationNotes: serviceQuotations.notes,
+      costBreakdown: serviceQuotations.costBreakdown,
+      validUntil: serviceQuotations.validUntil,
+      providerContactPerson: serviceProviderProfiles.contactPerson,
+      providerPhone: serviceProviderProfiles.phone,
+      providerDescription: serviceProviderProfiles.description,
+      providerVerificationStatus: serviceProviderProfiles.verificationStatus,
+      buyerCompanyName: buyerProfiles.companyName,
+      buyerContactPerson: buyerProfiles.contactPerson,
+      buyerPhone: buyerProfiles.phone,
+    })
+    .from(serviceBookings)
+    .innerJoin(serviceRequests, eq(serviceBookings.serviceRequestId, serviceRequests.id))
+    .innerJoin(serviceQuotations, eq(serviceBookings.serviceQuotationId, serviceQuotations.id))
+    .innerJoin(
+      serviceProviderProfiles,
+      eq(serviceBookings.providerProfileId, serviceProviderProfiles.id),
+    )
+    .innerJoin(buyerProfiles, eq(serviceBookings.buyerProfileId, buyerProfiles.id))
+    .where(eq(serviceBookings.id, id))
+    .limit(1)
+  const extra = extraRows[0]
+  if (!extra) return null
+
+  const reports = await getBookingReports(id)
+
+  return {
+    ...summary,
+    requiredSchedule: extra.requiredSchedule ?? null,
+    requestScope: extra.requestScope ?? null,
+    scopeOfWork: extra.scopeOfWork ?? null,
+    quotationNotes: extra.quotationNotes ?? null,
+    costBreakdown: extra.costBreakdown ?? null,
+    validUntil: extra.validUntil ?? null,
+    providerContact: {
+      contactPerson: extra.providerContactPerson,
+      phone: extra.providerPhone,
+      description: extra.providerDescription ?? null,
+      verificationStatus: extra.providerVerificationStatus,
+    },
+    buyerContact: {
+      companyName: extra.buyerCompanyName,
+      contactPerson: extra.buyerContactPerson,
+      phone: extra.buyerPhone,
+    },
+    reports,
+  }
+}

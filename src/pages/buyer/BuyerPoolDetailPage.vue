@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -8,6 +8,7 @@ import { statusMeta } from '../../../shared/status'
 
 interface Summary {
   request: {
+    id: string
     title: string
     targetQuantity: number
     unit: string
@@ -58,6 +59,10 @@ onMounted(async () => {
           <span>{{ offer.supplierName }}</span>
           <span class="flex items-center gap-2">{{ offer.committedQuantity }} kg <StatusBadge v-bind="statusMeta('offer', offer.status)" /></span>
         </div>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <RouterLink :to="`/app/buyer/proof/${String(route.params.id)}`" class="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary">Lihat PanenProof</RouterLink>
+        <RouterLink :to="`/app/buyer/requests/${data.request.id}`" class="rounded-md border border-border px-4 py-2.5 text-sm font-semibold hover:border-primary">Lihat permintaan (RFQ)</RouterLink>
       </div>
     </template>
   </section>

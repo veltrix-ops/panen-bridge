@@ -139,3 +139,35 @@ export function validateInspectionQuantities(input: {
   }
   return { ok: true }
 }
+
+export type InspectionResultValue = 'passed' | 'partially_passed' | 'rejected'
+
+/**
+ * Hasil inspeksi diturunkan dari kuantitas batch, bukan diterima dari input bebas.
+ * Mengembalikan null bila belum ada kuantitas yang diperiksa.
+ */
+export function deriveInspectionResult(input: {
+  receivedQuantity: number
+  passedQuantity: number
+  rejectedQuantity: number
+}): InspectionResultValue | null {
+  if (input.passedQuantity + input.rejectedQuantity <= 0) return null
+  if (input.passedQuantity <= 0) return 'rejected'
+  if (input.rejectedQuantity <= 0 && input.passedQuantity >= input.receivedQuantity) return 'passed'
+  return 'partially_passed'
+}
+
+export type BatchQualityStatus =
+  | 'inspection_pending'
+  | 'partially_passed'
+  | 'passed'
+  | 'rejected'
+
+export function deriveBatchStatus(
+  result: InspectionResultValue | null,
+  receivedQuantity: number,
+): BatchQualityStatus {
+  if (!result) return 'inspection_pending'
+  if (result === 'passed' && receivedQuantity <= 0) return 'inspection_pending'
+  return result
+}

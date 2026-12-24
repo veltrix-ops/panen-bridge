@@ -16,7 +16,7 @@
 | Konfigurasi lokal | `.env.docker` untuk app dan MySQL container; tidak membutuhkan MySQL host. Panduan: `docs/RUN_LOCAL.md` | Disetujui |
 | Dev runner | `dev:api` memakai `tsx server/index.ts` (tanpa watch) karena `tsx watch` macet di bawah `concurrently` pada Windows; proxy Vite memakai `127.0.0.1` | Diperbaiki 21 Des 2026 |
 | CSRF origin | Request same-origin selalu diizinkan (mendukung `serve` di 8787); `APP_ORIGIN` hanya untuk origin tambahan | Diperbaiki 21 Des 2026 |
-| Cakupan | Landing + Fase 1–3 selesai; Fase 4 dan 4.5 diimplementasikan sebagian, dengan gap QA tercatat | Disetujui |
+| Cakupan | Landing + Fase 1–3 selesai; Fase 4/4.5 gap QA sudah ditutup; Fase 5 dan Fase 6 selesai (tanpa v1.2); Fase 7 belum | Disetujui |
 
 ## Status fase (roadmap)
 
@@ -28,8 +28,8 @@
 | 3 — Data demo | **Selesai** | SQL schema/seed, repository `getPoolSummary`/`getDemoOverview`, `/api/demo/summary`, `db:verify` 66/66 (v1.1: 9 akun, 9 wilayah, 2 penugasan, 1 group chat demo) |
 | 4 — PanenPool | **Sebagian** | RFQ dan halaman tersedia; status target/locking, tampilan wilayah, filter quantity, dan validasi provider masih perlu diperbaiki/diverifikasi |
 | 4.5 — Group Chat | **Sebagian** | Daftar/pesan dan otorisasi anggota berjalan; konteks percakapan, syarat offer saat membuat chat, serta banyak chat per request masih gap |
-| 5 — PanenProof | **Template** | Halaman proof/batch kosong; endpoint 501 |
-| 6 — PanenPartner | **Template** | 5 halaman provider + 2 buyer kosong; endpoint 501 |
+| 5 — PanenProof | **Selesai** | P5.1–P5.11: batch & inspeksi, halaman Proof Buyer, batch/QC Supplier, validasi kuantitas, total 2.000/1.820/180/91% |
+| 6 — PanenPartner | **Selesai** | P6.1–P6.22 (termasuk v1.1): direktori & detail provider, service request terhubung PanenPool, quotation, accept/reject, booking, status & laporan, penugasan provider; item v1.2 belum |
 | 7 — Polish & QA | **Belum** | Rehearsal demo & paket presentasi belum |
 
 ## Verifikasi (23 Des 2026)
@@ -57,12 +57,22 @@
 | `npm run db:verify` | 61/66; 5 hitungan meleset karena volume berisi RFQ/pool/offer/pesan tambahan. Metrik bisnis demo tetap lolos. Tidak ada data yang di-reset. |
 | Catatan | Happy-path accept/reject/konfirmasi komitmen tidak dijalankan agar data transaksi tersimpan tidak berubah. Rincian dan cara uji: `docs/PHASE_4_QA_CHECKLIST.md`. |
 
+## Verifikasi Phase 5 dan 6 (24 Des 2026)
+
+| Perintah/Pemeriksaan | Hasil |
+|---|---|
+| `npm run typecheck` | Lolos |
+| `npm run test` | 10 file, 67 tes lolos |
+| `npm run build` | Lolos |
+| `npm run db:verify` | 66/66 lolos (2.000 received / 1.820 passed / 180 rejected / 91%) |
+| `npm run ui:check` | 33/33 lolos di 390/768/1280 |
+| Smoke API read-only | 32/32 lolos (PanenProof, batch Supplier, direktori/filter provider, service request/quotation/booking, assignment & request hanya untuk provider terpilih) |
+| Mutation flow DB sementara | 35/35 lolos (assignment conflict, quotation, accept/reject, booking otomatis, status/report, validasi inspeksi & permission) |
+| Catatan | Data utama sesuai seed (`db:verify` 66/66); mutation test memakai database sementara yang dihapus setelah tes |
+
 ## Known gaps / next steps
 
-1. Perbaiki gap QA Phase 4/4.5 di `docs/PHASE_4_QA_CHECKLIST.md`; jangan mengklaim fase lengkap sebelum task terkait kembali lolos.
-2. Jalankan happy-path RFQ → offer → accept/reject → konfirmasi pada data uji yang boleh berubah.
-3. Isi Fase 5 (PanenProof): batch, inspeksi, validasi `passed + rejected <= received`.
-4. Isi Fase 6 (PanenPartner): direktori, quotation, booking, laporan.
-5. Fase 7: rehearsal browser penuh, aksesibilitas menyeluruh, paket presentasi.
-6. Upload foto batch tetap placeholder sampai storage ditentukan.
-7. Jangan commit `.env`; kredensial database hanya lokal.
+1. Fase 7: rehearsal browser penuh, aksesibilitas menyeluruh, paket presentasi.
+2. Phase 6.5 (v1.2): riwayat transaksi, rating, profil, dan task P6R/P6P belum dikerjakan.
+3. Upload foto batch tetap placeholder sampai storage ditentukan.
+4. Jangan commit `.env`; kredensial database hanya lokal.

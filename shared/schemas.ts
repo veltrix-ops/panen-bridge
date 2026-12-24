@@ -35,9 +35,26 @@ export const createInspectionSchema = z.object({
   rejectedQuantity: z.number().nonnegative(),
   grade: z.string().trim().min(1).max(40),
   notes: z.string().trim().max(2000).optional().default(''),
+  photos: z.array(z.string().trim().min(1).max(500)).max(8).optional().default([]),
+  standardSnapshot: z.record(z.string(), z.string()).optional(),
+  inspectionDate: z.string().trim().min(8).optional(),
 })
 
 export type CreateInspectionInput = z.infer<typeof createInspectionSchema>
+
+export const createBatchSchema = z.object({
+  supplierOfferId: z.string().trim().uuid(),
+  batchCode: z.string().trim().min(1).max(40).optional(),
+  expectedQuantity: z.number().positive().optional(),
+})
+
+export const updateBatchReceiptSchema = z.object({
+  receivedQuantity: z.number().nonnegative(),
+  receivedAt: z.string().trim().min(8).optional(),
+  location: z.string().trim().min(2).max(190).optional(),
+  packagingCondition: z.string().trim().max(160).optional(),
+  photos: z.array(z.string().trim().min(1).max(500)).max(8).optional(),
+})
 
 export const createServiceRequestSchema = z.object({
   panenPoolId: z.string().trim().min(1),
@@ -45,13 +62,35 @@ export const createServiceRequestSchema = z.object({
   location: z.string().trim().min(2).max(190),
   requiredSchedule: z.string().trim().min(8).max(10),
   scope: z.string().trim().min(3).max(2000),
+  providerProfileId: z.string().trim().uuid().optional(),
 })
 
 export const createQuotationSchema = z.object({
   price: z.number().nonnegative(),
   currency: z.string().trim().length(3).default('IDR'),
+  costBreakdown: z.record(z.string(), z.number().nonnegative()).optional(),
   scopeOfWork: z.string().trim().min(3).max(2000),
   proposedSchedule: z.string().trim().min(8).max(10),
   validUntil: z.string().trim().min(8).max(10),
   notes: z.string().trim().max(2000).optional().default(''),
+})
+
+export const updateBookingStatusSchema = z.object({
+  status: z.enum([
+    'scheduled',
+    'in_progress',
+    'report_submitted',
+    'accepted_by_client',
+    'completed',
+    'disputed',
+    'cancelled',
+  ]),
+})
+
+export const createServiceReportSchema = z.object({
+  workPerformed: z.string().trim().min(3).max(2000),
+  quantityHandled: z.number().nonnegative().nullable().optional(),
+  findings: z.string().trim().max(2000).optional().default(''),
+  notes: z.string().trim().max(2000).optional().default(''),
+  attachments: z.array(z.string().trim().min(1).max(500)).max(8).optional().default([]),
 })
