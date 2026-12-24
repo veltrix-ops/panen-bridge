@@ -3,6 +3,8 @@ import { onMounted, ref } from 'vue'
 import { apiFetch, ApiError } from '../../lib/http'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import StatusBadge from '../../components/ui/StatusBadge.vue'
+import { statusMeta } from '../../../shared/status'
 
 interface Offer {
   id: string
@@ -12,6 +14,9 @@ interface Offer {
   committedQuantity: number
   availabilityDate: string | null
   poolId: string
+  poolStatus: string
+  intakeOpen: boolean
+  requestStatus: string
   title: string
   unit: string
 }
@@ -52,7 +57,15 @@ onMounted(load)
     <EmptyState v-else-if="rows.length === 0" title="Belum ada penawaran" description="Kirim offer dari daftar permintaan terbuka." />
     <div v-else class="grid gap-3">
       <article v-for="row in rows" :key="row.id" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4">
-        <div><h2 class="font-display font-bold">{{ row.title }}</h2><p class="mt-1 text-sm text-muted-strong">{{ row.offeredQuantity }} {{ row.unit }} · {{ row.status }}</p></div>
+        <div>
+          <h2 class="font-display font-bold">{{ row.title }}</h2>
+          <p class="mt-1 text-sm text-muted-strong">{{ row.offeredQuantity }} {{ row.unit }} · committed {{ row.committedQuantity }} {{ row.unit }}</p>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <StatusBadge v-bind="statusMeta('offer', row.status)" />
+            <StatusBadge v-if="row.requestStatus" v-bind="statusMeta('rfq', row.requestStatus)" />
+            <StatusBadge v-if="row.poolStatus" v-bind="statusMeta('pool', row.poolStatus)" />
+          </div>
+        </div>
         <button v-if="row.status === 'accepted'" type="button" class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary" @click="confirm(row.id)">Konfirmasi komitmen</button>
       </article>
     </div>

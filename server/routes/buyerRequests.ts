@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
+import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/mysql-core'
 import { z } from 'zod'
 import { requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
@@ -16,11 +18,37 @@ import {
   requestServiceAssignments,
   serviceOfferings,
   serviceProviderProfiles,
+  serviceQuotations,
+  serviceRequests,
   supplierOffers,
   supplierProfiles,
+  users,
 } from '../db/schema'
 import { getPoolSummary } from '../repositories/poolSummary'
+import type { QuotationSummaryDto } from '../../shared/dto'
+import { CHAT_ELIGIBLE_OFFER_STATUSES } from '../../shared/status'
 import { notImplemented } from './helpers'
+
+const provinceRegion = alias(regions, 'province_region')
+const regencyRegion = alias(regions, 'regency_region')
+const districtRegion = alias(regions, 'district_region')
+
+class BuyerHttpError extends Error {
+  constructor(
+    readonly status: 400 | 403 | 404 | 409,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+function respondBuyerError(c: Context<AppEnv>, error: unknown) {
+  if (error instanceof BuyerHttpError) {
+    return c.json({ error: { code: error.code, message: error.message } }, error.status)
+  }
+  throw error
+}
 
 /**
  * Template Fase 4 — PanenPool sisi Buyer.
@@ -63,12 +91,16 @@ buyerRequestRoutes.get('/providers', async (c) => {
       serviceProviderProfiles,
       eq(serviceOfferings.providerProfileId, serviceProviderProfiles.id),
     )
+    .innerJoin(users, eq(serviceProviderProfiles.userId, users.id))
     .where(
       and(
         eq(serviceOfferings.status, 'active'),
         eq(serviceOfferings.serviceType, category),
+        eq(users.role, 'service_provider'),
+        eq(users.accountStatus, 'active'),
       ),
     )
+    .orderBy(serviceProviderProfiles.companyName)
   return c.json({ data: rows })
 })
 
@@ -90,10 +122,21 @@ buyerRequestRoutes.get('/', async (c) => {
       provinceCode: buyerRequests.regionProvinceCode,
       regencyCode: buyerRequests.regionRegencyCode,
       districtCode: buyerRequests.regionDistrictCode,
+      provinceName: provinceRegion.name,
+      regencyName: regencyRegion.name,
+      districtName: districtRegion.name,
+      poolId: panenPools.id,
+      poolStatus: panenPools.status,
+      intakeOpen: panenPools.intakeOpen,
     })
     .from(buyerRequests)
     .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
+    .innerJoin(panenPools, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
+    .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
+    .leftJoin(districtRegion, eq(buyerRequests.regionDistrictCode, districtRegion.code))
     .where(eq(buyerRequests.buyerProfileId, profile[0].id))
+    .orderBy(desc(buyerRequests.createdAt))
   return c.json({ data: rows })
 })
 
@@ -138,20 +181,48 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
   if (body.useServiceProvider && body.assignments.length === 0) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Pilih minimal satu Service Provider.' } }, 400)
   }
+  const assignmentsToSave = body.useServiceProvider ? body.assignments : []
+  const assignedServiceTypes = new Set<string>()
+  for (const assignment of assignmentsToSave) {
+    if (assignedServiceTypes.has(assignment.serviceType)) {
+      return c.json(
+        { error: { code: 'VALIDATION_ERROR', message: 'Satu kategori layanan hanya boleh memilih satu perusahaan.' } },
+        400,
+      )
+    }
+    assignedServiceTypes.add(assignment.serviceType)
+  }
 
   const user = c.get('user')!
   const profile = await db.select().from(buyerProfiles).where(eq(buyerProfiles.userId, user.id)).limit(1)
   if (!profile[0]) return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil buyer tidak ditemukan.' } }, 404)
 
-  const activeProviders = body.assignments.length
-    ? await db.selectDistinct({ id: serviceProviderProfiles.id, type: serviceOfferings.serviceType })
+  const activeProviders = assignmentsToSave.length
+    ? await db
+        .selectDistinct({
+          id: serviceProviderProfiles.id,
+          type: serviceOfferings.serviceType,
+          role: users.role,
+          accountStatus: users.accountStatus,
+        })
         .from(serviceProviderProfiles)
         .innerJoin(serviceOfferings, eq(serviceOfferings.providerProfileId, serviceProviderProfiles.id))
-        .where(and(inArray(serviceProviderProfiles.id, body.assignments.map((item) => item.providerProfileId)), eq(serviceOfferings.status, 'active')))
+        .innerJoin(users, eq(serviceProviderProfiles.userId, users.id))
+        .where(
+          and(
+            inArray(serviceProviderProfiles.id, assignmentsToSave.map((item) => item.providerProfileId)),
+            eq(serviceOfferings.status, 'active'),
+            eq(users.role, 'service_provider'),
+            eq(users.accountStatus, 'active'),
+          ),
+        )
     : []
-  for (const assignment of body.assignments) {
+  for (const assignment of assignmentsToSave) {
     if (!activeProviders.some((provider) => provider.id === assignment.providerProfileId && provider.type === assignment.serviceType)) {
-      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Perusahaan atau kategori layanan tidak aktif.' } }, 400)
+      return c.json(
+        { error: { code: 'VALIDATION_ERROR', message: 'Perusahaan atau kategori layanan tidak aktif atau bukan Service Provider.' } },
+        400,
+      )
     }
   }
 
@@ -178,7 +249,7 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
     }).$returningId()
     const requestId = requestRows[0].id
     await tx.insert(panenPools).values({ buyerRequestId: requestId, status: 'open', intakeOpen: true })
-    for (const assignment of body.assignments) {
+    for (const assignment of assignmentsToSave) {
       await tx.insert(requestServiceAssignments).values({
         buyerRequestId: requestId,
         serviceType: assignment.serviceType,
@@ -210,9 +281,22 @@ buyerRequestRoutes.post('/:id/group-chats', async (c) => {
   const offerRows = await db
     .select({ supplierProfileId: supplierOffers.supplierProfileId })
     .from(supplierOffers)
-    .where(eq(supplierOffers.panenPoolId, poolRows[0].id))
+    .where(
+      and(
+        eq(supplierOffers.panenPoolId, poolRows[0].id),
+        inArray(supplierOffers.status, [...CHAT_ELIGIBLE_OFFER_STATUSES]),
+      ),
+    )
   if (offerRows.length === 0) {
-    return c.json({ error: { code: 'NO_SUPPLIER_OFFERS', message: 'Chat membutuhkan minimal satu supplier yang mengajukan penawaran.' } }, 409)
+    return c.json(
+      {
+        error: {
+          code: 'NO_ELIGIBLE_SUPPLIER_OFFERS',
+          message: 'Chat membutuhkan minimal satu pengajuan Supplier yang masih aktif (pending atau accepted).',
+        },
+      },
+      409,
+    )
   }
   const supplierProfileIds = [...new Set(offerRows.map((row) => row.supplierProfileId))]
   const supplierUsers = await db
@@ -220,29 +304,43 @@ buyerRequestRoutes.post('/:id/group-chats', async (c) => {
     .from(supplierProfiles)
     .where(inArray(supplierProfiles.id, supplierProfileIds))
 
-  const existing = await db.select({ id: groupChats.id }).from(groupChats).where(eq(groupChats.buyerRequestId, requestId)).limit(1)
-  if (existing[0]) return c.json({ data: { id: existing[0].id } })
+  const existingChats = await db
+    .select({ id: groupChats.id })
+    .from(groupChats)
+    .where(eq(groupChats.buyerRequestId, requestId))
+  const sequence = existingChats.length + 1
+  const title =
+    sequence === 1
+      ? `${requestRows[0].title} - Group Chat`
+      : `${requestRows[0].title} - Group Chat ${sequence}`
 
-  const chatRows = await db.insert(groupChats).values({
-    buyerRequestId: requestId,
-    panenPoolId: poolRows[0].id,
-    title: `${requestRows[0].title} - Group Chat`,
-    createdByUserId: user.id,
-  }).$returningId()
-  const chatId = chatRows[0].id
-  await db.insert(groupChatMembers).values({
-    chatId,
-    userId: user.id,
-    memberRole: 'buyer',
-  })
-  for (const supplier of supplierUsers) {
-    await db.insert(groupChatMembers).values({
-      chatId,
-      userId: supplier.userId,
-      memberRole: 'supplier',
+  const chatId = await db.transaction(async (tx) => {
+    const chatRows = await tx
+      .insert(groupChats)
+      .values({
+        buyerRequestId: requestId,
+        panenPoolId: poolRows[0].id,
+        title,
+        createdByUserId: user.id,
+      })
+      .$returningId()
+    const createdChatId = chatRows[0].id
+    await tx.insert(groupChatMembers).values({
+      chatId: createdChatId,
+      userId: user.id,
+      memberRole: 'buyer',
     })
-  }
-  return c.json({ data: { id: chatId } }, 201)
+    for (const supplier of supplierUsers) {
+      await tx.insert(groupChatMembers).values({
+        chatId: createdChatId,
+        userId: supplier.userId,
+        memberRole: 'supplier',
+      })
+    }
+    return createdChatId
+  })
+
+  return c.json({ data: { id: chatId, title } }, 201)
 })
 
 buyerRequestRoutes.get('/:id', async (c) => {
@@ -267,13 +365,109 @@ buyerRequestRoutes.get('/:id', async (c) => {
     .from(requestServiceAssignments)
     .innerJoin(serviceProviderProfiles, eq(requestServiceAssignments.providerProfileId, serviceProviderProfiles.id))
     .where(eq(requestServiceAssignments.buyerRequestId, id))
-  return c.json({ data: { request: requestRows[0], summary, assignments } })
+    .orderBy(requestServiceAssignments.serviceType)
+  const quotationRows = pool[0]
+    ? await db
+        .select({
+          id: serviceQuotations.id,
+          serviceType: serviceRequests.serviceType,
+          providerName: serviceProviderProfiles.companyName,
+          price: serviceQuotations.price,
+          currency: serviceQuotations.currency,
+          costBreakdown: serviceQuotations.costBreakdown,
+          scopeOfWork: serviceQuotations.scopeOfWork,
+          proposedSchedule: serviceQuotations.proposedSchedule,
+          validUntil: serviceQuotations.validUntil,
+          notes: serviceQuotations.notes,
+          status: serviceQuotations.status,
+        })
+        .from(serviceQuotations)
+        .innerJoin(serviceRequests, eq(serviceQuotations.serviceRequestId, serviceRequests.id))
+        .innerJoin(serviceProviderProfiles, eq(serviceQuotations.providerProfileId, serviceProviderProfiles.id))
+        .where(eq(serviceRequests.panenPoolId, pool[0].id))
+        .orderBy(desc(serviceQuotations.createdAt))
+    : []
+  const quotations: QuotationSummaryDto[] = quotationRows.map((quotation) => ({
+    id: quotation.id,
+    serviceType: quotation.serviceType,
+    providerName: quotation.providerName,
+    price: quotation.price,
+    currency: quotation.currency,
+    costBreakdown: quotation.costBreakdown ?? null,
+    scopeOfWork: quotation.scopeOfWork ?? null,
+    proposedSchedule: quotation.proposedSchedule ?? null,
+    validUntil: quotation.validUntil ?? null,
+    notes: quotation.notes ?? null,
+    status: quotation.status,
+    costPayer: 'buyer',
+    separateFromHarvestPrice: true,
+  }))
+  const chats = await db
+    .select({
+      id: groupChats.id,
+      title: groupChats.title,
+      status: groupChats.status,
+      createdAt: groupChats.createdAt,
+    })
+    .from(groupChats)
+    .where(eq(groupChats.buyerRequestId, id))
+    .orderBy(desc(groupChats.createdAt))
+  return c.json({
+    data: {
+      request: requestRows[0],
+      summary,
+      assignments,
+      quotations,
+      serviceCostPolicy: { payer: 'buyer', separateFromHarvestPrice: true },
+      chats,
+    },
+  })
 })
 
 buyerRequestRoutes.patch('/:id', (c) =>
   notImplemented(c, 'Fase 4', 'Ubah RFQ sesuai status belum diaktifkan (P4.4).'),
 )
 
-buyerRequestRoutes.post('/:id/close', (c) =>
-  notImplemented(c, 'Fase 4', 'Tutup RFQ belum diaktifkan (PRD §11.2).'),
-)
+buyerRequestRoutes.post('/:id/close', async (c) => {
+  const id = c.req.param('id')
+  const user = c.get('user')!
+  const profile = await db.select().from(buyerProfiles).where(eq(buyerProfiles.userId, user.id)).limit(1)
+  if (!profile[0]) return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil buyer tidak ditemukan.' } }, 404)
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const requestRows = await tx
+        .select()
+        .from(buyerRequests)
+        .where(and(eq(buyerRequests.id, id), eq(buyerRequests.buyerProfileId, profile[0].id)))
+        .limit(1)
+        .for('update')
+      const request = requestRows[0]
+      if (!request) throw new BuyerHttpError(404, 'NOT_FOUND', 'Permintaan tidak ditemukan.')
+      if (request.status !== 'open' && request.status !== 'partially_fulfilled') {
+        throw new BuyerHttpError(409, 'INVALID_STATUS', 'Permintaan sudah ditutup atau selesai.')
+      }
+
+      const poolRows = await tx
+        .select()
+        .from(panenPools)
+        .where(eq(panenPools.buyerRequestId, id))
+        .limit(1)
+        .for('update')
+      const pool = poolRows[0]
+
+      await tx.update(buyerRequests).set({ status: 'closed' }).where(eq(buyerRequests.id, id))
+      if (pool) {
+        const poolStatus = ['completed', 'cancelled'].includes(pool.status) ? pool.status : 'intake_closed'
+        await tx
+          .update(panenPools)
+          .set({ status: poolStatus, intakeOpen: false })
+          .where(eq(panenPools.id, pool.id))
+      }
+      return { ok: true, status: 'closed' as const }
+    })
+    return c.json({ data: result })
+  } catch (error) {
+    return respondBuyerError(c, error)
+  }
+})

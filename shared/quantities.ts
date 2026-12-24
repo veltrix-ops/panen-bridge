@@ -3,9 +3,17 @@
  * Dipakai oleh API, tes, dan (bila perlu) UI — jangan diduplikasi di halaman.
  */
 
+import { COMMITTED_OFFER_STATUSES } from './status'
+
+const committedStatuses = new Set<string>(COMMITTED_OFFER_STATUSES)
+
 export function ratioPercent(part: number, whole: number): number {
   if (whole <= 0) return 0
   return Math.round((part / whole) * 1000) / 10
+}
+
+export function isPositiveQuantity(value: number | null | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
 export interface OfferQuantityRow {
@@ -27,7 +35,7 @@ const sum = (values: number[]): number => values.reduce((total, value) => total 
 export function sumCommitted(offers: OfferQuantityRow[]): number {
   return sum(
     offers
-      .filter((offer) => offer.status !== 'submitted' && offer.status !== 'pending_approval')
+      .filter((offer) => committedStatuses.has(offer.status))
       .map((offer) => offer.committedQuantity),
   )
 }
@@ -87,6 +95,29 @@ export function computePoolTotals(input: {
     receivedProgress: ratioPercent(receivedQuantity, input.targetQuantity),
     passedProgress: ratioPercent(passedQuantity, input.targetQuantity),
   }
+}
+
+export interface CommitmentOutcome {
+  requestStatus: 'open' | 'partially_fulfilled' | 'fulfilled'
+  poolStatus: 'target_reached' | null
+  intakeOpen: boolean
+}
+
+/**
+ * Status RFQ/Pool setelah komitmen supplier dikonfirmasi.
+ * Pool tidak otomatis selesai saat target tercapai; hanya intake ditutup.
+ */
+export function computeCommitmentOutcome(
+  targetQuantity: number,
+  committedQuantity: number,
+): CommitmentOutcome {
+  if (targetQuantity > 0 && committedQuantity >= targetQuantity) {
+    return { requestStatus: 'fulfilled', poolStatus: 'target_reached', intakeOpen: false }
+  }
+  if (committedQuantity > 0) {
+    return { requestStatus: 'partially_fulfilled', poolStatus: null, intakeOpen: true }
+  }
+  return { requestStatus: 'open', poolStatus: null, intakeOpen: true }
 }
 
 export interface InspectionCheck {

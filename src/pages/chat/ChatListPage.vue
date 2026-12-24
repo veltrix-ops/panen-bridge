@@ -9,6 +9,7 @@ interface ChatItem {
   id: string
   title: string
   requestId: string
+  requestTitle: string
   poolId: string | null
   counterpart: string
   lastMessage: string | null
@@ -62,7 +63,7 @@ onMounted(async () => {
           <time class="shrink-0 text-xs text-muted-strong">{{ new Date(chat.lastMessageAt).toLocaleString('id-ID') }}</time>
         </div>
         <p class="mt-3 line-clamp-2 text-sm">{{ chat.lastMessage || 'Belum ada pesan.' }}</p>
-        <p class="mt-2 text-xs text-primary">Request: {{ chat.requestId }}</p>
+        <p class="mt-2 text-xs text-primary">Request: {{ chat.requestTitle }}</p>
       </RouterLink>
     </div>
   </section>

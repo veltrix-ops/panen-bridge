@@ -14,7 +14,57 @@ export interface PoolRequestDto {
   provinceCode: string | null
   regencyCode: string | null
   districtCode: string | null
+  provinceName: string | null
+  regencyName: string | null
+  districtName: string | null
+  serviceCostPayer: 'buyer'
   status: string
+}
+
+export interface ServiceAssignmentDto {
+  serviceType: string
+  providerProfileId: string
+  companyName: string
+  status: string
+}
+
+export interface QuotationSummaryDto {
+  id: string
+  serviceType: string
+  providerName: string
+  price: number
+  currency: string
+  costBreakdown: Record<string, number> | null
+  scopeOfWork: string | null
+  proposedSchedule: string | null
+  validUntil: string | null
+  notes: string | null
+  status: string
+  costPayer: 'buyer'
+  separateFromHarvestPrice: boolean
+}
+
+export interface ProviderAssignmentDto {
+  id: string
+  serviceType: string
+  status: string
+  requestId: string
+  title: string
+  commodity: string
+  targetQuantity: number
+  unit: string
+  destination: string
+  deadline: string
+  requestStatus: string
+  poolId: string | null
+  poolStatus: string | null
+  provinceCode: string | null
+  regencyCode: string | null
+  districtCode: string | null
+  provinceName: string | null
+  regencyName: string | null
+  districtName: string | null
+  createdAt: string
 }
 
 export interface PoolInfoDto {
@@ -52,6 +102,7 @@ export interface PoolSummaryDto {
   totals: PoolTotals
   offers: OfferBreakdownDto[]
   batches: BatchBreakdownDto[]
+  serviceAssignments: ServiceAssignmentDto[]
 }
 
 export interface DemoCountsDto {

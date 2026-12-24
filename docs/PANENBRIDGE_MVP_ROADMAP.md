@@ -2,8 +2,8 @@
 
 > **Dokumen kerja untuk implementa  si MVP dan kolaborasi tim**
 >
-> Versi: 1.1  
-> Tanggal: 23 Desember 2026  
+> Versi: 1.2
+> Tanggal: 24 Desember 2026
 > Status: Implementation roadmap  
 > Produk: PanenBridge  
 > Acuan produk: `PANENBRIDGE_PRODUCT_SPEC.md`
@@ -16,6 +16,15 @@
 > - Menambahkan informasi wilayah bertingkat (Provinsi/Kabupaten-Kota/Kecamatan) pada request Buyer.
 > - Menambahkan filter dan pencarian request untuk Supplier.
 > - Menambahkan catatan integrasi & konflik pada bagian 16. Seluruh fitur dan progres v1.0 tetap dipertahankan.
+>
+> **Changelog v1.2 (24 Des 2026):**
+>
+> - Menambahkan riwayat transaksi tertutup untuk Buyer, Supplier, dan Provider. Transaksi `completed` dan `cancelled` tetap tampil; yang dibatalkan diberi badge **Dibatalkan** dan tidak dapat dirating.
+> - Menambahkan rating opsional bintang 1-5 + pesan opsional. Rating hanya untuk transaksi `completed`, satu rating per counterparty per aktivitas, dan dapat dilihat semua pengguna yang login.
+> - Menambahkan profil pengguna non-admin. Rating selalu ditampilkan di depan (rating-first) sebelum detail profil pada preview, dialog keputusan, dan halaman profil.
+> - Menambahkan aturan privasi: kontak dan alamat detail hanya tampil jika ada hubungan transaksi atau untuk profil sendiri; email tidak pernah tampil publik; admin tidak memiliki profil publik.
+> - Multi-kriteria rating, auto-prefill dari PanenProof, pembobotan pool, dan moderasi admin **tidak** termasuk v1.2.
+> - Seluruh fitur dan progres v1.1 tetap dipertahankan. Chat real-time tetap P2.
 
 ---
 
@@ -34,6 +43,9 @@ Fokusnya bukan membangun seluruh platform produksi, melainkan menghasilkan demo 
 7. Menyediakan komunikasi opsional Buyer-Supplier melalui Group Chat yang terhubung ke transaksi.
 8. Memperluas request Buyer dengan minimum quantity, wilayah target, dan pilihan Service Provider opsional.
 9. Memudahkan Supplier menemukan request yang relevan melalui filter wilayah dan kuantitas.
+10. Menyediakan riwayat transaksi tertutup yang dapat dilihat setiap pelaku transaksi sesuai perannya.
+11. Menyediakan rating opsional bintang 1-5 + pesan yang dapat dilihat semua pengguna login.
+12. Menyediakan profil pengguna non-admin dengan rating yang ditampilkan sebelum detail profil.
 
 Dokumen ini adalah **scope implementasi MVP**, bukan pengganti spesifikasi produk lengkap. Jika ada detail yang tidak disebutkan di sini, gunakan spesifikasi lengkap sebagai referensi, tetapi jangan otomatis memasukkan seluruh fiturnya ke MVP.
 
@@ -90,10 +102,17 @@ Tambahkan area aplikasi di dalam proyek yang sama. Contoh pola route (sesuaikan 
 /app/supplier/requests  Daftar RFQ yang tersedia + filter wilayah/kuantitas (v1.1)
 /app/supplier/chats     Daftar Group Chat Supplier (v1.1)
 /app/supplier/chats/:id Percakapan Group Chat Supplier (v1.1)
+/app/buyer/history      Riwayat transaksi Buyer (v1.2)
+/app/supplier/history   Riwayat transaksi Supplier (v1.2)
+/app/provider/history   Riwayat transaksi Provider (v1.2)
+/app/profile            Profil pengguna sendiri (v1.2)
+/app/profile/:userId    Profil pengguna lain non-admin (v1.2)
 /app/provider           Dashboard Service Provider
 ```
 
 Route chat dibuat role-scoped agar tetap memakai guard dan `AppLayout` yang sudah ada. Jangan membuat layout atau prefix route baru untuk chat.
+
+Route riwayat dibuat role-scoped. Route profil bersifat lintas role (semua pengguna login non-admin dapat membuka profil pengguna lain), tetap memakai `AppLayout`, dan tidak membuka profil admin. Profil orang lain hanya dapat dibuka jika pengguna login; jangan membuat route profil publik tanpa autentikasi.
 
 Route di atas merupakan rancangan. Jangan membuat route baru jika route sejenis sudah tersedia. Pertahankan URL landing page yang sekarang.
 
@@ -187,6 +206,22 @@ Angka di atas adalah **sample/demo data**, bukan transaksi aktual.
 | Anggota Group Chat | `buyer@demo.panenbridge.id` dan `tani.makmur@demo.panenbridge.id` |
 | Isi chat | 3-4 pesan contoh (kualitas, jadwal panen, pengiriman batch) |
 
+**Ekstensi skenario demo v1.2 (skenario utama 2.000 kg tidak diubah):**
+
+| Elemen | Nilai demo |
+|---|---|
+| Transaksi tertutup selesai | Satu request/pool tambahan berstatus `completed` dengan 2 supplier, batch/QC, dan 1 booking provider `completed` |
+| Transaksi tertutup batal | Satu request/pool tambahan berstatus `cancelled` dengan 1 offer `cancelled`, tanpa rating |
+| Riwayat Buyer | Tab PanenPool dan tab Layanan menampilkan transaksi `completed` dan `cancelled` |
+| Riwayat Supplier | Kontribusi pada transaksi tertutup beserta hasil batch/QC miliknya |
+| Riwayat Provider | Booking `completed` beserta laporan layanan |
+| Rating demo | Buyer menilai 2 supplier dan 1 provider; supplier menilai buyer. Minimal satu counterparty dibiarkan belum dinilai untuk membuktikan rating opsional |
+| Tampilan rating | Rata-rata bintang + jumlah rating, contoh `4.5 (2 rating)` |
+| Profil demo | Profil Buyer, 3 Supplier, dan 4 Provider; admin tidak memiliki profil publik |
+| Rating-first preview | Preview buyer di detail request Supplier; preview supplier di daftar offer dan dialog accept/reject Buyer; preview provider di picker dan direktori PanenPartner |
+
+Transaksi tertutup tambahan dibuat terpisah dari skenario utama agar alur live 2.000 kg tetap dapat didemokan. Jangan mengubah status skenario utama menjadi `completed` hanya untuk mendemokan riwayat.
+
 AgroHub Collection Center tetap menjadi provider demo untuk layanan Collection Hub/Packing yang sudah ada. Perusahaan baru hanya ditambahkan untuk kategori yang belum tercakup (Transportasi & Logistik, Pengeringan).
 
 Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan akun provider untuk kategori yang belum tersedia dilakukan pada Phase 3 extension, bukan daftar hardcoded.
@@ -205,6 +240,14 @@ Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan a
 - Service Provider bersifat opsional dan bukan perantara wajib; biaya layanan dicatat terpisah dari harga hasil panen.
 - Group Chat bersifat opsional, tidak wajib untuk setiap transaksi, dan pada MVP bersifat asynchronous (polling), bukan real-time.
 - Satu request dapat memiliki beberapa Group Chat, tetapi setiap chat hanya dapat diakses anggota yang terhubung dengan request/transaksi tersebut.
+- (v1.2) Transaksi tertutup adalah pool/booking berstatus `completed` atau `cancelled` dan memiliki `closed_at`. Riwayat dihitung dari data operasional (proyeksi), bukan tabel snapshot duplikat.
+- (v1.2) Transaksi `cancelled` tetap tampil di riwayat dengan badge **Dibatalkan**, bersifat read-only, dan tidak dapat dirating.
+- (v1.2) Rating hanya untuk transaksi `completed`, bersifat opsional (boleh skip), berbentuk bintang 1-5 + pesan opsional, satu rating per counterparty per aktivitas, dan immutable setelah dikirim.
+- (v1.2) Reputasi hanya berupa rata-rata bintang + jumlah rating + daftar rating. Tidak ada multi-kriteria, skor performa PanenProof, pembobotan pool, atau badge/level.
+- (v1.2) Rating dan profil dapat dilihat semua pengguna yang login; landing page publik tidak menampilkan rating.
+- (v1.2) Setiap pengguna non-admin memiliki profil. Admin tidak memiliki profil publik.
+- (v1.2) Kontak (`contact_person`, `phone`) dan alamat detail hanya tampil jika ada hubungan transaksi atau untuk profil sendiri; email tidak pernah tampil publik.
+- (v1.2) Rating tidak pernah menjadi syarat wajib transaksi atau menggantikan status verifikasi.
 - Payment gateway tidak termasuk MVP.
 
 ---
@@ -288,12 +331,27 @@ Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan a
 - [ ] (v1.1) Satu Group Chat demo beserta pesan contoh tersedia sebagai seed.
 - [ ] (v1.1) Akun demo Service Provider mencakup kategori layanan yang didemokan.
 
+### Riwayat, rating, dan profil (v1.2)
+
+- [ ] Transaksi tertutup (`completed`/`cancelled`) tampil di riwayat Buyer, Supplier, dan Provider sesuai perannya.
+- [ ] Transaksi `cancelled` tetap tampil dengan badge **Dibatalkan**, read-only, tanpa rating.
+- [ ] Buyer memiliki halaman riwayat dengan tab PanenPool dan Layanan.
+- [ ] Supplier dan Provider memiliki halaman riwayat dengan hasil akhir transaksi sesuai perannya.
+- [ ] Rating opsional bintang 1-5 + pesan opsional tersedia untuk transaksi `completed`.
+- [ ] Rating dapat dilihat semua pengguna yang login, menampilkan rata-rata bintang + jumlah rating + daftar rating.
+- [ ] Setiap pengguna non-admin memiliki halaman profil.
+- [ ] Preview counterparty menampilkan rating di depan sebelum tombol/detail profil.
+- [ ] Profil Buyer dapat dibuka dari request oleh Supplier; profil Supplier dapat dibuka dari offer/dialog accept-reject oleh Buyer; profil Provider dapat dibuka dari picker/direktori oleh Buyer.
+- [ ] Kontak dan alamat detail digate berdasarkan hubungan transaksi; email tidak pernah tampil publik; admin tidak memiliki profil publik.
+- [ ] (v1.2) Seed transaksi tertutup `completed` dan `cancelled` beserta rating demo tersedia.
+- [ ] (v1.2) Minimal satu counterparty demo belum memiliki rating untuk menunjukkan sifat opsional.
+
 ## 4.2 P1 â€” Dikerjakan hanya jika P0 stabil
 
 - [ ] Admin dashboard sederhana.
 - [ ] Verifikasi akun.
 - [ ] Search dan filter lanjutan untuk area lain (filter request Supplier sudah masuk P0 v1.1).
-- [ ] Rating dan review.
+- [ ] Rating dan review lanjutan: moderasi admin dan multi-kriteria (rating dasar bintang 1-5 + pesan sudah masuk v1.2).
 - [ ] Notifikasi dalam aplikasi.
 - [ ] Export laporan.
 - [ ] Supplier directory yang lebih lengkap.
@@ -346,6 +404,7 @@ Jumlah halaman dibuat sengaja terbatas. Gunakan komponen dan layout yang dapat d
 | Provider Detail | `/app/buyer/partners/:id` | Detail layanan dan request/select provider |
 | Chat List | `/app/buyer/chats` | Daftar Group Chat yang melibatkan Buyer (v1.1) |
 | Chat Detail | `/app/buyer/chats/:id` | Riwayat pesan dan kirim pesan; hanya anggota chat (v1.1) |
+| History | `/app/buyer/history` | Tab PanenPool dan Layanan; transaksi `completed`/`cancelled`, hasil akhir, rating, CTA menilai mitra (v1.2) |
 
 ## 5.3 Supplier
 
@@ -358,6 +417,7 @@ Jumlah halaman dibuat sengaja terbatas. Gunakan komponen dan layout yang dapat d
 | Contribution Detail | `/app/supplier/contributions/:id` | Detail offer, komitmen, batch, QC |
 | Chat List | `/app/supplier/chats` | Daftar Group Chat yang melibatkan Supplier (v1.1) |
 | Chat Detail | `/app/supplier/chats/:id` | Riwayat pesan dan kirim pesan; hanya anggota chat (v1.1) |
+| History | `/app/supplier/history` | Kontribusi pada transaksi tertutup, hasil batch/QC miliknya, rating diterima, CTA menilai Buyer (v1.2) |
 
 ## 5.4 Service Provider
 
@@ -368,6 +428,7 @@ Jumlah halaman dibuat sengaja terbatas. Gunakan komponen dan layout yang dapat d
 | Request Detail | `/app/provider/requests/:id` | Detail kebutuhan/penugasan dan submit quotation |
 | My Bookings | `/app/provider/bookings` | Daftar booking dan status |
 | Booking Detail | `/app/provider/bookings/:id` | Update status dan catatan laporan |
+| History | `/app/provider/history` | Booking `completed`/`cancelled`, laporan, rating diterima dari Buyer (v1.2) |
 
 Halaman provider wajib menyaring data berdasarkan perusahaan yang login. Penugasan milik provider lain tidak boleh tampil, dan akses langsung ke ID penugasan lain harus ditolak.
 
@@ -378,6 +439,16 @@ Admin bukan fokus demo P0. Jika waktu cukup, buat satu halaman ringkasan sederha
 | Halaman | Route contoh | Fitur minimum |
 |---|---|---|
 | Admin Overview | `/app/admin` | Ringkasan user, RFQ, pool, dan aktivitas |
+
+## 5.6 Shared (v1.2)
+
+| Halaman | Route | Fitur minimum |
+|---|---|---|
+| Profil sendiri | `/app/profile` | Profil role-aware, rating di bagian paling atas, kontak lengkap milik sendiri |
+| Profil pengguna lain | `/app/profile/:userId` | Profil non-admin, rating (rata-rata + jumlah + daftar) sebelum detail profil, kontak digate hubungan transaksi |
+| Preview counterparty (komponen) | dipakai di halaman existing | `ProfilePreviewCard`: nama, role, verifikasi, rating di depan, ringkasan, tombol Lihat profil |
+
+Profil admin (`/app/profile/:idAdmin`) harus mengembalikan 404. Pengunjung tanpa login tidak dapat membuka profil atau daftar rating.
 
 ---
 
@@ -533,8 +604,8 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role, termasuk data w
 - [x] P4.5 Saat RFQ dibuat, buat satu PanenPool terkait.
 - [x] P4.6 Buat Request Detail.
 - [x] P4.7 Tampilkan daftar offer dari Supplier.
-- [x] P4.8 Buat action Accept Offer. (Happy-path end-to-end belum diuji.)
-- [x] P4.9 Buat action Reject Offer. (Happy-path end-to-end belum diuji.)
+- [x] P4.8 Buat action Accept Offer. (Happy-path API diuji pada DB uji 24 Des 2026; verifikasi UI browser belum.)
+- [x] P4.9 Buat action Reject Offer. (Happy-path API diuji pada DB uji 24 Des 2026; verifikasi UI browser belum.)
 - [x] P4.10 Tampilkan status offer setelah action.
 
 ### B. Supplier side
@@ -546,15 +617,15 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role, termasuk data w
 - [x] P4.15 Validasi quantity (`>= minimum request quantity` dan `<= sisa kebutuhan request`) dan availability date.
 - [x] P4.16 Buat My Contributions.
 - [x] P4.17 Buat Contribution Detail.
-- [x] P4.18 Supplier dapat mengonfirmasi komitmen setelah offer diterima Buyer. (Happy-path end-to-end belum diuji.)
+- [x] P4.18 Supplier dapat mengonfirmasi komitmen setelah offer diterima Buyer. (Happy-path API diuji pada DB uji 24 Des 2026; verifikasi UI browser belum.)
 
 ### C. Perhitungan dan status
 
 - [x] P4.19 Pending offer tidak masuk committed quantity.
 - [x] P4.20 Hanya offer yang diterima dan dikonfirmasi yang masuk committed quantity.
 - [x] P4.21 Hitung sisa kebutuhan dari target dikurangi committed quantity.
-- [ ] P4.22 Tampilkan status RFQ/Pool secara konsisten, termasuk berhenti menerima pengajuan ketika kebutuhan sudah terpenuhi atau request ditutup.
-- [ ] P4.23 Hindari komitmen ganda atau jumlah negatif.
+- [x] P4.22 Tampilkan status RFQ/Pool secara konsisten, termasuk berhenti menerima pengajuan ketika kebutuhan sudah terpenuhi atau request ditutup. (Status transition + close endpoint + badge status di UI.)
+- [x] P4.23 Hindari komitmen ganda atau jumlah negatif. (Transaksi + row lock `FOR UPDATE`; validasi kuantitas positif; konfirmasi ganda ditolak.)
 - [x] P4.24 Tampilkan progress committed, received, dan QC-passed sebagai metrik terpisah.
 
 ### D. Minimum request quantity (v1.1)
@@ -570,33 +641,33 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role, termasuk data w
 - [x] (v1.1) P4.30 Sediakan endpoint data wilayah bertingkat (provinsi -> kabupaten/kota -> kecamatan) dari tabel `regions`.
 - [x] (v1.1) P4.31 Buat komponen cascade select wilayah dan gunakan pada form create request.
 - [x] (v1.1) P4.32 Validasi relasi wilayah: kabupaten harus milik provinsi, kecamatan harus milik kabupaten.
-- [ ] (v1.1) P4.33 Simpan kode wilayah pada `buyer_requests` dan tampilkan pada daftar/detail request Buyer dan Supplier. (Data tersimpan, tetapi belum ditampilkan di daftar/detail UI.)
+- [x] (v1.1) P4.33 Simpan kode wilayah pada `buyer_requests` dan tampilkan pada daftar/detail request Buyer dan Supplier. (Nama wilayah tampil di daftar/detail Buyer, Supplier, pool, dan dashboard Provider.)
 - [x] (v1.1) P4.34 Pastikan field `destination` (tujuan pengiriman) tetap terpisah dari wilayah target Supplier.
 
 ### F. Service Provider opsional pada request (v1.1)
 
 - [x] (v1.1) P4.35 Tambah pilihan "Menggunakan Service Provider" / "Tidak menggunakan Service Provider" pada form create request.
 - [x] (v1.1) P4.36 Sediakan endpoint kategori layanan dari `service_offerings` aktif (bukan daftar hardcoded).
-- [ ] (v1.1) P4.37 Sediakan endpoint daftar perusahaan Service Provider per kategori, hanya role `service_provider` dan hanya yang memiliki offering aktif pada kategori tersebut. (Filter offering aktif berjalan; role/status akun belum divalidasi query.)
+- [x] (v1.1) P4.37 Sediakan endpoint daftar perusahaan Service Provider per kategori, hanya role `service_provider` dan hanya yang memiliki offering aktif pada kategori tersebut. (Query memvalidasi role, status akun aktif, dan offering aktif.)
 - [x] (v1.1) P4.38 Buat UI pemilihan satu perusahaan per kategori layanan yang dipilih Buyer; kategori tanpa pilihan tidak boleh disimpan.
 - [x] (v1.1) P4.39 Simpan penugasan ke `request_service_assignments` bersamaan dengan create request dalam satu transaksi database.
-- [ ] (v1.1) P4.40 Validasi: akun Buyer/Supplier tidak dapat dipilih sebagai Service Provider; perusahaan harus terdaftar dan aktif. (Belum ada pemeriksaan eksplisit role/status akun di endpoint.)
+- [x] (v1.1) P4.40 Validasi: akun Buyer/Supplier tidak dapat dipilih sebagai Service Provider; perusahaan harus terdaftar dan aktif. (Validasi role `service_provider` + `account_status = active` di endpoint pilihan dan create request.)
 - [x] (v1.1) P4.41 Jika Buyer tidak menggunakan Service Provider, request tetap dapat dipublikasikan dan alur transaksi berjalan normal.
-- [ ] (v1.1) P4.42 Tampilkan kategori layanan dan perusahaan terpilih pada detail request Buyer, detail request Supplier, dan dashboard Provider terkait.
+- [x] (v1.1) P4.42 Tampilkan kategori layanan dan perusahaan terpilih pada detail request Buyer, detail request Supplier, dan dashboard Provider terkait.
 - [x] (v1.1) P4.43 Pastikan harga hasil panen yang ditetapkan Buyer tidak berubah karena pemilihan Service Provider; biaya layanan dicatat terpisah.
 - [x] (v1.1) P4.44 Tampilkan penanda bahwa Service Provider bersifat opsional pada UI request.
 
 ### G. Filter dan pencarian request Supplier (v1.1)
 
 - [x] (v1.1) P4.45 Tambah filter provinsi, kabupaten/kota, dan kecamatan (cascade) pada daftar request Supplier.
-- [ ] (v1.1) P4.46 Tambah filter minimum quantity dan total quantity (rentang min/max). (Filter UI berlabel Min total, tetapi API menerapkannya pada minimum offer.)
+- [x] (v1.1) P4.46 Tambah filter minimum quantity dan total quantity (rentang min/max). (Min/Max total memfilter `target_quantity`; Min/Max offer memfilter `min_request_quantity`.)
 - [x] (v1.1) P4.47 Tambah pencarian teks (judul/komoditas) dan dukungan kombinasi seluruh filter.
 - [x] (v1.1) P4.48 Tambah tombol reset filter; hasil memuat ulang tabel secara dinamis tanpa menghapus state role.
 - [x] (v1.1) P4.49 Pastikan filter dan tabel nyaman digunakan pada desktop dan mobile (360-1440 px).
 
 ### H. Kejelasan biaya layanan (v1.1)
 
-- [ ] (v1.1) P4.50 Tampilkan penanggung biaya Service Provider/logistik (Buyer) pada detail request dan quotation, terpisah dari harga hasil panen.
+- [x] (v1.1) P4.50 Tampilkan penanggung biaya Service Provider/logistik (Buyer) pada detail request dan quotation, terpisah dari harga hasil panen. (Catatan payer di detail Buyer/Supplier/form create + quotation layanan di detail Buyer.)
 
 ### Deliverable
 
@@ -611,11 +682,14 @@ Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Se
 - [x] Buyer dan Supplier melihat status yang sama.
 - [x] Satu RFQ tidak membuat PanenPool duplikat.
 - [x] (v1.1) Minimum quantity tervalidasi dan terlihat oleh Supplier.
-- [ ] (v1.1) Wilayah bertingkat tersimpan konsisten dan tampil pada daftar/detail request.
+- [x] (v1.1) Wilayah bertingkat tersimpan konsisten dan tampil pada daftar/detail request.
 - [x] (v1.1) Request tanpa Service Provider dapat dipublikasikan.
 - [x] (v1.1) Request dengan Service Provider menyimpan satu perusahaan per kategori layanan.
-- [ ] (v1.1) Filter Supplier (wilayah, minimum, total, pencarian) dapat dikombinasikan dan di-reset.
-- [ ] (v1.1) Penanggung biaya Service Provider/logistik jelas dan biaya layanan terpisah dari harga hasil panen.
+- [x] (v1.1) Filter Supplier (wilayah, minimum, total, pencarian) dapat dikombinasikan dan di-reset.
+- [x] (v1.1) Penanggung biaya Service Provider/logistik jelas dan biaya layanan terpisah dari harga hasil panen.
+- [ ] (v1.2) Detail request Supplier menampilkan preview profil Buyer dengan rating di depan sebelum detail profil.
+- [ ] (v1.2) Daftar offer Buyer dan dialog accept/reject menampilkan rating Supplier + link profil sebelum aksi.
+- [ ] (v1.2) Picker Service Provider menampilkan rating + link profil Provider sebelum dipilih.
 
 ---
 
@@ -633,7 +707,7 @@ Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Se
 - [x] (v1.1) P4C.2 Buat tabel `group_chat_members` (chat_id, user_id, member_role, joined_at) dengan unique (chat_id, user_id).
 - [x] (v1.1) P4C.3 Buat tabel `group_chat_messages` (id, chat_id, sender_user_id, body, created_at) dan index (chat_id, created_at).
 - [x] (v1.1) P4C.4 Pastikan FK chat ke `buyer_requests`/`panen_pools`, serta member/message ke `users` dan chat.
-- [ ] (v1.1) P4C.5 Dukung banyak Group Chat; tidak ada constraint unik yang membatasi satu chat per request.
+- [x] (v1.1) P4C.5 Dukung banyak Group Chat; tidak ada constraint unik yang membatasi satu chat per request. (Endpoint selalu membuat chat baru dengan judul berurutan; daftar chat Buyer memuat semua chat request.)
 
 ### B. Backend API dan otorisasi
 
@@ -641,8 +715,8 @@ Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Se
 - [x] (v1.1) P4C.7 `GET /api/group-chats` hanya mengembalikan chat yang melibatkan user login.
 - [x] (v1.1) P4C.8 `GET /api/group-chats/:id` dan `GET /api/group-chats/:id/messages` menolak non-anggota (403) dan chat tidak dikenal (404).
 - [x] (v1.1) P4C.9 `POST /api/group-chats/:id/messages` menyimpan pesan dengan validasi body (1-2000 karakter) dan sender = user login.
-- [ ] (v1.1) P4C.10 Sertakan relasi request/transaksi (requestId, poolId, title, lawan bicara) pada DTO daftar/detail chat. (Daftar memuat konteks, tetapi halaman percakapan hanya bertajuk "Group Chat".)
-- [ ] (v1.1) P4C.11 Pembuatan chat hanya diizinkan jika request terkait milik Buyer dan sudah memiliki pengajuan Supplier (pending maupun accepted). (Endpoint belum membatasi status offer.)
+- [x] (v1.1) P4C.10 Sertakan relasi request/transaksi (requestId, poolId, title, lawan bicara) pada DTO daftar/detail chat. (API mengembalikan `requestTitle`, `members`, dan `counterpart`; halaman percakapan menampilkan konteks request, link request, lawan bicara, dan peserta.)
+- [x] (v1.1) P4C.11 Pembuatan chat hanya diizinkan jika request terkait milik Buyer dan sudah memiliki pengajuan Supplier (pending maupun accepted). (Hanya offer dengan status aktif yang dihitung; offer rejected/cancelled/failed tidak memenuhi syarat.)
 - [x] (v1.1) P4C.12 Chat tetap dapat dibuat meskipun request tidak menggunakan Service Provider.
 
 ### C. Frontend Buyer
@@ -677,8 +751,8 @@ Group Chat opsional yang terhubung dengan request/transaksi, dapat diakses Buyer
 - [x] (v1.1) Pembuatan chat tidak wajib; alur transaksi tetap berjalan tanpa chat.
 - [x] (v1.1) Hanya anggota chat yang dapat melihat daftar, detail, dan pesan.
 - [x] (v1.1) Role lain mendapat 403 dan chat tidak dikenal mendapat 404.
-- [ ] (v1.1) Percakapan terhubung jelas ke request/transaksi terkait.
-- [ ] (v1.1) Sistem mendukung banyak Group Chat sesuai jumlah transaksi.
+- [x] (v1.1) Percakapan terhubung jelas ke request/transaksi terkait.
+- [x] (v1.1) Sistem mendukung banyak Group Chat sesuai jumlah transaksi.
 - [x] (v1.1) Group Chat demo dapat dibuka oleh kedua akun demo dan menampilkan pesan yang sama.
 
 ---
@@ -713,6 +787,7 @@ Buyer dapat melihat hasil QC total dan detail per batch; Supplier dapat melihat 
 - [ ] Total rejected = 180 kg.
 - [ ] Pass rate = 91%.
 - [ ] Angka ringkasan sama dengan jumlah detail batch.
+- [ ] (v1.2) Baris batch menampilkan rating badge + link profil inspector/provider jika tersedia.
 
 ---
 
@@ -766,10 +841,97 @@ Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan mel
 - [ ] (v1.1) Provider hanya melihat request yang memilih layanannya.
 - [ ] (v1.1) Relasi request - kategori layanan - perusahaan tersimpan dan tampil konsisten.
 - [ ] (v1.1) Request tanpa Service Provider tidak memunculkan penugasan.
+- [ ] (v1.2) Direktori/detail Provider menampilkan rating di kartu + link profil; Buyer dapat melihat profil Provider sebelum memilih.
+- [ ] (v1.2) Booking/riwayat layanan menampilkan rating Provider dan status laporan yang konsisten di Buyer dan Provider.
 
 ---
 
-## Phase 7 â€” Integrasi akhir, visual polish, dan rehearsal
+## Phase 6.5 - Riwayat transaksi, rating, dan profil pengguna (v1.2)
+
+**Tujuan:** setiap pelaku transaksi dapat melihat hasil akhir transaksi yang sudah ditutup, memberikan/melihat rating opsional, dan melihat profil counterparty dengan rating sebagai informasi pertama.
+
+**Dependency:**
+
+- Phase 4 stabil, termasuk penutupan pool/RFQ dan pencegahan over-commit (P4.22, P4.23).
+- Phase 5 selesai untuk batch/QC; Phase 6 selesai untuk booking dan laporan.
+- Phase 3 seed demo tersedia; data seed lama tidak dihapus.
+
+> **Catatan scope v1.2:** rating MVP = bintang 1-5 + pesan opsional, tanpa multi-kriteria, tanpa auto-prefill PanenProof, tanpa pembobotan pool, tanpa moderasi admin, dan tanpa rating publik tanpa login. Riwayat adalah proyeksi dari tabel transaksi + `closed_at`, bukan tabel snapshot duplikat. Chat real-time tetap P2.
+
+### A. Database dan seed
+
+- [ ] P6R.1 Tambah kolom `closed_at` (nullable) pada `panen_pools` dan `service_bookings` beserta index untuk query riwayat.
+- [ ] P6R.2 Buat tabel `ratings` (`score` 1-5, `message` opsional maks 500 karakter, `review_type` supplier/buyer/service_provider, `related_offer_id`/`related_booking_id`, unique per reviewer per aktivitas, check target/score/self-rating).
+- [ ] P6R.3 Seed transaksi tertutup `completed`: request/pool tambahan, 2 supplier, batch + inspeksi, 1 booking provider `completed` + laporan diterima.
+- [ ] P6R.4 Seed transaksi tertutup `cancelled`: request/pool tambahan dengan 1 offer `cancelled`, tanpa rating.
+- [ ] P6R.5 Seed rating demo: Buyer menilai 2 supplier dan 1 provider, Supplier menilai Buyer, dan minimal satu counterparty dibiarkan belum dinilai.
+- [ ] P6R.6 Perbarui `scripts/db-init.ts`, `scripts/verify-demo-data.ts`, dan expected count untuk transaksi tertutup + rating tanpa menghapus pemeriksaan lama.
+- [ ] P6R.7 Pastikan skema mirror di `database/schema.sql` dan `server/db/schema.ts`; seed lama dan akun demo lama tidak berubah namanya.
+
+### B. Penutupan transaksi dan riwayat
+
+- [ ] P6R.8 Set `closed_at` sekali saat status transaksi menjadi `completed` atau `cancelled`; tolak mutasi setelah tutup dengan `409 CLOSED_TRANSACTION`.
+- [ ] P6R.9 Buat repository `history.ts` role-scoped: Buyer (pool + layanan), Supplier (kontribusi miliknya), Provider (booking miliknya).
+- [ ] P6R.10 Sediakan `GET /api/history`; angka memakai `shared/quantities.ts` dan `getPoolSummary` agar konsisten dengan PanenPool/PanenProof.
+- [ ] P6R.11 Buat halaman Riwayat Buyer dengan tab **PanenPool** dan **Layanan**.
+- [ ] P6R.12 Buat halaman Riwayat Supplier: metrik miliknya, batch/QC, rating diterima, CTA menilai Buyer.
+- [ ] P6R.13 Buat halaman Riwayat Provider: layanan, booking, laporan, rating diterima; tanpa CTA menilai Buyer.
+- [ ] P6R.14 Tampilkan transaksi `cancelled` dengan badge **Dibatalkan**, read-only, tanpa rating, namun tetap menampilkan hasil akhir yang tersedia.
+- [ ] P6R.15 Tambahkan filter status Selesai/Dibatalkan, urut `closed_at DESC`, pencarian judul/komoditas, empty/loading/error state, dan `DemoTag`.
+
+### C. Rating
+
+- [ ] P6R.16 Buat repository `ratings.ts`: cek eligibility, simpan rating, daftar rating, rata-rata + jumlah rating, dan batch summary untuk counterparty.
+- [ ] P6R.17 Sediakan `GET /api/reviews/pending` untuk tugas rating pengguna login.
+- [ ] P6R.18 Sediakan `POST /api/reviews` dengan validasi: hanya transaksi `completed`, participant, bukan diri sendiri, `score` 1-5, pesan maks 500 karakter, satu rating per counterparty per aktivitas, `reviewed_user_id` diturunkan server.
+- [ ] P6R.19 Kembalikan `409` untuk rating ganda/transaksi belum selesai dan `403`/`404` untuk participant/target yang tidak sah.
+- [ ] P6R.20 Sediakan daftar rating yang dapat dilihat semua pengguna login (melalui profil target atau endpoint rating), tanpa email/kontak.
+- [ ] P6R.21 Buat komponen `RatingStars`, `RatingSummary`, dan `ReviewQueue`; rating boleh di-skip dan tetap opsional.
+- [ ] P6R.22 Tampilkan rating pada riwayat (diberikan/diterima) dengan format `4.5 (2 rating)`, serta empty state "Belum ada rating".
+
+### D. Profil pengguna dan privasi
+
+- [ ] P6P.1 Buat repository `profiles.ts` role-aware (buyer/supplier/provider) beserta statistik dan rating summary.
+- [ ] P6P.2 Sediakan `GET /api/profiles/me` dan `GET /api/profiles/:userId`; semua role login dapat membuka profil non-admin; admin/ID tidak dikenal menghasilkan `404`.
+- [ ] P6P.3 Terapkan gating kontak server-side: `contact_person`, `phone`, dan alamat detail hanya untuk diri sendiri atau counterparty dengan hubungan transaksi (offer `accepted/committed/received` untuk supplier-buyer, booking/request untuk buyer-provider). Email tidak pernah dikirim.
+- [ ] P6P.4 Buat `UserProfilePage.vue` untuk `/app/profile` dan `/app/profile/:userId`; rating menjadi blok pertama sebelum detail profil; profil read-only pada MVP.
+- [ ] P6P.5 Tambahkan item navigasi **Profil** untuk Buyer, Supplier, dan Provider.
+- [ ] P6P.6 Buat `ProfilePreviewCard` dengan urutan rating-first: nama/role/verifikasi, rating, ringkasan, tombol Lihat profil, baru detail lain.
+- [ ] P6P.7 Integrasikan preview Buyer + rating + link profil pada daftar/detail request Supplier.
+- [ ] P6P.8 Integrasikan preview Supplier + rating + link profil pada daftar offer Buyer dan dialog accept/reject.
+- [ ] P6P.9 Integrasikan preview Provider + rating + link profil pada picker Service Provider, direktori PanenPartner, dan detail provider.
+- [ ] P6P.10 Tambahkan rating badge + link profil counterparty pada riwayat dan PanenProof.
+- [ ] P6P.11 Pastikan tidak ada profil admin publik, tidak ada akses tanpa login, dan tidak ada email/telepon bocor di DTO manapun.
+
+### E. QA, dokumentasi, dan rehearsal
+
+- [ ] P6R.23 Tambah unit test: eligibility rating, duplikat, transaksi batal, rata-rata + jumlah, kasus 1 buyer x 20 supplier (rating opsional/skip), dan isolasi riwayat per role.
+- [ ] P6R.24 Tambah API test: `401/403/404/409`, privasi kontak, rating hanya setelah `completed`, dan rating terlihat oleh pengguna login.
+- [ ] P6P.12 Tambah `ui:check` untuk urutan rating-first, badge Dibatalkan, empty rating, dan responsif halaman riwayat/profil (360-1440 px).
+- [ ] P6P.13 Perbarui `docs/checkpoint.md`, progress log roadmap, dan rehearsal demo v1.2.
+
+### Deliverable
+
+Riwayat transaksi tertutup untuk tiga role, rating opsional bintang 1-5 + pesan yang terlihat pengguna login, serta profil non-admin dengan rating di depan dan privasi kontak yang dijaga.
+
+### Acceptance criteria
+
+- [ ] Setiap pengguna demo non-admin memiliki profil; admin tidak dapat dibuka sebagai profil publik.
+- [ ] Rating selalu tampil sebelum detail profil pada preview, dialog keputusan, dan halaman profil.
+- [ ] Riwayat Buyer, Supplier, dan Provider menampilkan transaksi `completed` dan `cancelled`.
+- [ ] Transaksi `cancelled` berbadge **Dibatalkan**, read-only, dan tidak menampilkan aksi rating.
+- [ ] Rating hanya dapat dibuat untuk transaksi `completed`; satu rating per counterparty per aktivitas; duplikat ditolak.
+- [ ] Rating dapat di-skip tanpa memblokir penutupan transaksi atau alur demo.
+- [ ] Rating menampilkan bintang 1-5, pesan opsional, rata-rata, dan jumlah rating kepada semua pengguna login.
+- [ ] Supplier melihat preview/profil Buyer dari request; Buyer melihat preview/profil Supplier dari offer dan dialog accept/reject; Buyer melihat preview/profil Provider dari picker/direktori.
+- [ ] Kontak dan alamat detail hanya tampil untuk diri sendiri atau counterparty dengan hubungan transaksi; email tidak pernah tampil.
+- [ ] Angka riwayat konsisten dengan PanenPool/PanenProof dan memakai `shared/quantities.ts`.
+- [ ] Landing page, route `/`, dan alur v1.1 tidak berubah perilakunya.
+- [ ] `npm run typecheck`, `npm run test`, `npm run build`, `npm run db:init`, `npm run db:verify`, dan `npm run ui:check` lolos.
+
+---
+
+## Phase 7 - Integrasi akhir, visual polish, dan rehearsal
 
 **Tujuan:** memastikan seluruh alur dapat didemokan tanpa error dan landing page tetap utuh.
 
@@ -797,6 +959,14 @@ Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan mel
 - [ ] (v1.1) P7.20 Periksa responsive halaman Chat dan filter request pada mobile/tablet/desktop.
 - [ ] (v1.1) P7.21 Periksa kembali landing page dan route `/` setelah seluruh integrasi v1.1.
 - [ ] (v1.1) P7.22 Perbarui rehearsal demo agar mencakup fitur v1.1 tanpa menghapus langkah lama.
+- [ ] (v1.2) P7.23 Uji riwayat Buyer, Supplier, dan Provider untuk transaksi `completed` dan `cancelled`.
+- [ ] (v1.2) P7.24 Uji rating opsional bintang 1-5 + pesan, skip, dan penolakan rating ganda.
+- [ ] (v1.2) P7.25 Uji rating terlihat semua pengguna login dan profil admin menghasilkan 404.
+- [ ] (v1.2) P7.26 Uji urutan rating-first pada preview Buyer, Supplier, dan Provider.
+- [ ] (v1.2) P7.27 Uji privasi kontak: tersembunyi tanpa relasi, tampil setelah relasi, email tidak pernah tampil.
+- [ ] (v1.2) P7.28 Periksa responsive halaman riwayat, profil, dan preview pada 360-1440 px.
+- [ ] (v1.2) P7.29 Periksa regresi landing page dan seluruh alur v1.1.
+- [ ] (v1.2) P7.30 Perbarui rehearsal agar mencakup riwayat, rating, dan profil tanpa menghapus langkah lama.
 
 ### Deliverable
 
@@ -813,6 +983,8 @@ MVP stabil, responsive, siap dipresentasikan, dan mencakup fitur v1.1.
 - [ ] Tidak ada blocker pada alur demo utama.
 - [ ] (v1.1) Fitur minimum quantity, wilayah, provider opsional, filter Supplier, dan Group Chat dapat didemokan.
 - [ ] (v1.1) Tidak ada regresi pada alur lama dan landing page.
+- [ ] (v1.2) Fitur riwayat transaksi tertutup, rating opsional, dan profil rating-first dapat didemokan.
+- [ ] (v1.2) Tidak ada data rating/kontak yang bocor ke pengguna tanpa login atau ke role yang tidak berhak.
 
 ---
 
@@ -847,8 +1019,15 @@ Ini adalah acceptance test end-to-end utama. Gunakan urutan ini saat pengujian d
 25. [ ] Kirim quotation dan perbarui status booking.
 26. [ ] Login kembali sebagai Buyer dan pastikan status booking ikut berubah.
 27. [ ] (Opsional) Demonstrasikan satu request tanpa Service Provider untuk membuktikan alur tetap berjalan.
+28. [ ] (v1.2) Buka Riwayat Buyer; pastikan transaksi tertutup `completed` tampil dengan committed/received/QC-passed/rejected/pass rate, dan transaksi `cancelled` tampil dengan badge **Dibatalkan** tanpa aksi rating.
+29. [ ] (v1.2) Dari riwayat/request detail, buka profil Supplier; pastikan rating (rata-rata + jumlah) tampil sebelum detail profil.
+30. [ ] (v1.2) Beri rating bintang 1-5 + pesan opsional ke satu counterparty; biarkan counterparty lain belum dinilai untuk menunjukkan rating opsional.
+31. [ ] (v1.2) Login sebagai Supplier; buka Riwayat Supplier, pastikan rating diterima tampil, lalu beri rating kepada Buyer.
+32. [ ] (v1.2) Login sebagai Provider; buka Riwayat Provider; pastikan booking `completed`, laporan, dan rating diterima tampil; pastikan tidak ada tombol menilai Buyer.
+33. [ ] (v1.2) Sebagai Supplier, buka detail request dan lihat preview/profil Buyer; rating tampil di depan, kontak tersembunyi sebelum ada relasi transaksi.
+34. [ ] (v1.2) Sebagai Buyer, buka picker/direktori Provider dan daftar offer; rating tampil sebelum memilih, dan link profil membuka profil Provider dengan rating di bagian atas.
 
-Jika waktu demo terbatas, gunakan dataset seed untuk menyediakan tiga supplier. Namun, tetap demonstrasikan setidaknya satu interaksi offer yang benar-benar mengubah state. Fitur v1.1 yang wajib ditunjukkan minimal satu: filter request Supplier dan Group Chat demo.
+Jika waktu demo terbatas, gunakan dataset seed untuk menyediakan tiga supplier. Namun, tetap demonstrasikan setidaknya satu interaksi offer yang benar-benar mengubah state. Fitur v1.1 yang wajib ditunjukkan minimal satu: filter request Supplier dan Group Chat demo. Fitur v1.2 yang wajib ditunjukkan minimal satu: riwayat transaksi tertutup dan rating dengan profil rating-first.
 
 ---
 
@@ -876,6 +1055,7 @@ Pembagian berikut fleksibel. Sesuaikan dengan jumlah anggota dan kemampuan tim.
 | Supplier flow | Halaman dan interaksi Supplier | Find Requests, submit offer, contributions |
 | Proof & Partner flow | PanenProof dan PanenPartner | Batch/QC, provider directory, quotation, booking |
 | Chat & extension flow | Group Chat, minimum quantity, wilayah, filter request | Chat Buyer/Supplier, cascade wilayah, filter Supplier (v1.1) |
+| History, rating & profile flow | Riwayat transaksi, rating, profil, privasi kontak | Riwayat 3 role, Review Queue, `ProfilePreviewCard`, rating-first (v1.2) |
 | QA / UI support | Uji tampilan, responsive, konsistensi | Test checklist, visual review, demo rehearsal |
 
 Jika anggota terbatas, satu anggota boleh menangani lebih dari satu area. Jangan membagi pekerjaan terlalu kecil sampai koordinasi lebih berat daripada implementasinya.
@@ -981,6 +1161,9 @@ Sebelum pekerjaan paralel dimulai, sepakati hal-hal berikut.
 - Nama route dan parameter ID harus disepakati sebelum halaman dibuat.
 - Route chat role-scoped: `/app/buyer/chats`, `/app/buyer/chats/:id`, `/app/supplier/chats`, `/app/supplier/chats/:id` (v1.1).
 - Endpoint baru v1.1 memakai prefix `/api` yang sudah ada (mis. `/api/regions`, `/api/group-chats`, `/api/requests/:id/group-chats`).
+- Route riwayat role-scoped (v1.2): `/app/buyer/history`, `/app/supplier/history`, `/app/provider/history`.
+- Route profil lintas role (v1.2): `/app/profile` dan `/app/profile/:userId`; wajib login, semua pengguna login boleh membuka profil non-admin, admin tidak memiliki profil (404). Jangan membuat profil publik tanpa login.
+- Endpoint v1.2: `/api/history`, `/api/profiles/me`, `/api/profiles/:userId`, `/api/profiles/:userId/ratings`, `/api/reviews/pending`, `/api/reviews`.
 
 ## 9.2 Kontrak data
 
@@ -1035,6 +1218,67 @@ Bentuk data Group Chat v1.1 (konseptual):
 }
 ```
 
+Bentuk data Rating v1.2 (konseptual):
+
+```js
+{
+  id: "rating-001",
+  reviewerUserId: "buyer-user-001",
+  reviewedUserId: "supplier-user-001",
+  reviewType: "supplier", // supplier | buyer | service_provider
+  relatedOfferId: "offer-001", // nullable jika terkait booking
+  relatedBookingId: null,
+  score: 5,
+  message: "Kualitas sesuai standar, pengiriman tepat waktu.",
+  createdAt: "2026-12-24T10:00:00Z"
+}
+```
+
+Aturan bentuk data rating:
+- `score` hanya bilangan bulat 1-5; `message` opsional maksimal 500 karakter.
+- `reviewedUserId` diturunkan server dari `relatedOfferId`/`relatedBookingId`; klien tidak mengirim target bebas.
+- Rating hanya ada untuk transaksi `completed`; satu pasangan reviewer-target hanya satu rating per aktivitas.
+
+Bentuk data Riwayat v1.2 (konseptual):
+
+```js
+{
+  // GET /api/history - Buyer
+  pools: [{
+    poolId: "pool-001",
+    requestId: "req-001",
+    title: "Cabai merah 2.000 kg",
+    commodity: "Cabai Merah",
+    status: "completed", // atau cancelled
+    closedAt: "2026-12-24T09:00:00Z",
+    totals: { committedQuantity: 2000, receivedQuantity: 2000, passedQuantity: 1820, rejectedQuantity: 180, passRate: 91 },
+    ratingProgress: { counterpartyCount: 3, ratedCount: 2, pendingCount: 1 }
+  }],
+  bookings: [{
+    bookingId: "booking-001",
+    serviceType: "Quality Inspection",
+    providerName: "FreshCheck QC Services",
+    status: "completed",
+    closedAt: "2026-12-24T09:30:00Z"
+  }]
+}
+```
+
+Supplier hanya menerima agregat offer/batch miliknya; Provider hanya menerima booking miliknya. Transaksi `cancelled` tetap muncul di array yang sama dengan `status: "cancelled"` dan tanpa data rating.
+
+Bentuk data Profil v1.2 (konseptual):
+
+```js
+{
+  user: { id: "user-001", name: "Tani Makmur", role: "supplier", memberSince: "2026-12-20T00:00:00Z" },
+  verificationStatus: "pending",
+  rating: { average: 4.5, count: 2 }, // average null jika belum ada rating
+  profile: { supplierName: "Tani Makmur", supplierType: "Kelompok Tani", location: "Sleman, DI Yogyakarta", estimatedCapacity: 800, capacityUnit: "kg" },
+  stats: { contributions: 3, receivedQuantity: 1200, passRate: 94 },
+  contact: { contactPerson: "Budi Santoso", phone: "+62 812 5550 0102" } // null jika bukan diri sendiri/tanpa relasi
+}
+```
+
 ## 9.3 Kontrak status
 
 Gunakan status yang sama lintas komponen:
@@ -1046,8 +1290,10 @@ Gunakan status yang sama lintas komponen:
 - Booking: `scheduled`, `in_progress`, `report_submitted`, `accepted_by_client`, `completed`, `disputed`, `cancelled`.
 - Group Chat (v1.1): `open`, `archived` (MVP minimal).
 - Service assignment (v1.1): `assigned`, `cancelled` (MVP minimal).
+- Transaksi tertutup (v1.2): status terminal `completed`/`cancelled` dengan `closed_at` terisi. Status `disputed` pada booking belum dianggap tertutup.
+- Rating (v1.2) tidak memakai status transaksi; keberadaan rating ditentukan oleh baris `ratings` yang unique per reviewer per aktivitas. Rating hanya untuk transaksi `completed`.
 
-Untuk tampilan, buat satu mapping status â†’ label dan warna. Jangan menulis label status berbeda-beda pada setiap halaman.
+Untuk tampilan, buat satu mapping status -> label dan warna. Jangan menulis label status berbeda-beda pada setiap halaman.
 
 ## 9.4 Kontrak komponen
 
@@ -1073,6 +1319,11 @@ Komponen reusable awal:
 - `BookingTimeline`
 - `ChatThread` (v1.1)
 - `ChatComposer` (v1.1)
+- `RatingStars` (v1.2)
+- `RatingSummary` (v1.2)
+- `ProfilePreviewCard` (v1.2) - urutan rating di depan sebelum detail profil
+- `ReviewQueue` (v1.2)
+- `HistoryCard` (v1.2)
 - `ConfirmDialog`
 - `EmptyState`
 
@@ -1095,6 +1346,10 @@ Karena target saat ini adalah MVP kompetisi dan data dummy diperbolehkan:
 9. (v1.1) Daftar kategori layanan dan perusahaan Service Provider diambil dari database, bukan hardcoded.
 10. (v1.1) Group Chat demo disediakan sebagai seed dan tetap dapat ditambah chat baru saat demo.
 11. (v1.1) Biaya Service Provider disimpan terpisah dari harga hasil panen.
+12. (v1.2) Riwayat transaksi adalah proyeksi live dari tabel operasional + `closed_at`; jangan menyalin data ke tabel history terpisah pada MVP.
+13. (v1.2) Rating disimpan di tabel `ratings`; agregat rata-rata + jumlah dihitung saat query, tanpa tabel cache.
+14. (v1.2) Profil memakai tabel profil yang sudah ada (`buyer_profiles`, `supplier_profiles`, `service_provider_profiles`); tidak ada tabel profil baru.
+15. (v1.2) Seed transaksi tertutup tambahan dibuat terpisah dari skenario utama 2.000 kg; expected count `db:verify` diperbarui bersama seed.
 
 **Jangan membuat backend kompleks hanya demi terlihat lengkap.** Jika backend belum tersedia, jangan mengklaim bahwa data tersimpan di server atau transaksi benar-benar terjadi.
 
@@ -1119,6 +1374,11 @@ Sebuah task hanya boleh dipindahkan ke `Done` jika:
 - [ ] (v1.1) Otorisasi data diperiksa: chat hanya untuk anggota, penugasan hanya untuk provider terkait, request hanya untuk pemiliknya.
 - [ ] (v1.1) Fitur opsional (Service Provider, Group Chat) tidak memblokir alur utama ketika tidak digunakan.
 - [ ] (v1.1) Data referensi (wilayah, kategori layanan, provider) berasal dari database, bukan hardcoded.
+- [ ] (v1.2) Riwayat hanya memuat transaksi tertutup; transaksi `cancelled` read-only dan tidak dapat dirating.
+- [ ] (v1.2) Rating opsional, 1-5 + pesan opsional, satu per counterparty per aktivitas, hanya untuk transaksi `completed`.
+- [ ] (v1.2) Profil non-admin dapat diakses pengguna login; rating tampil di depan detail profil; admin 404.
+- [ ] (v1.2) Kontak/alamat detail digate berdasarkan relasi transaksi; email tidak pernah tampil publik.
+- [ ] (v1.2) Rating dan riwayat memakai sumber angka yang sama dengan PanenPool/PanenProof.
 
 ---
 
@@ -1163,6 +1423,12 @@ ATURAN SCOPE:
 - Jangan mengganti `destination` dengan wilayah target; keduanya field berbeda.
 - Jangan membuat chat real-time (WebSocket) pada MVP; gunakan polling sederhana.
 - Jangan menampilkan akun Buyer atau Supplier sebagai pilihan Service Provider.
+- (v1.2) Rating MVP hanya bintang 1-5 + pesan opsional; jangan menambah multi-kriteria, auto-prefill PanenProof, pembobotan pool, atau moderasi admin tanpa persetujuan.
+- (v1.2) Jangan membuat tabel history/snapshot duplikat; riwayat adalah proyeksi transaksi tertutup + `closed_at`.
+- (v1.2) Jangan menampilkan rating/kontak pada landing page publik; rating dan profil hanya untuk pengguna login.
+- (v1.2) Jangan menampilkan profil admin; profil pengguna lain wajib menyembunyikan email dan menggating kontak sesuai relasi transaksi.
+- (v1.2) Selalu tampilkan rating di depan detail profil pada preview, dialog keputusan, dan halaman profil.
+- (v1.2) Transaksi `cancelled` tetap tampil di riwayat dengan badge Dibatalkan dan tidak boleh memiliki aksi rating.
 
 TASK YANG DIKERJAKAN SEKARANG:
 [TULIS PHASE DAN TASK ID DI SINI]
@@ -1198,10 +1464,11 @@ Setelah coding, laporkan:
 | 4.5 | Group Chat | Chat opsional Buyer-Supplier, menu Chat, dan demo seed (v1.1) | P0 |
 | 5 | PanenProof | Batch dan QC dapat ditelusuri | P0 |
 | 6 | PanenPartner | Provider, quotation, booking, dan penugasan dari request (v1.1) | P0 |
-| 7 | Polish & QA | MVP stabil untuk presentasi termasuk fitur v1.1 | P0 |
-| 8 | Admin/reputation tambahan | Fitur pelengkap | P1 |
+| 6.5 | Riwayat, rating, profil | Riwayat transaksi tertutup, rating 1-5 + pesan, profil rating-first (v1.2) | P0 |
+| 7 | Polish & QA | MVP stabil untuk presentasi termasuk fitur v1.1 dan v1.2 | P0 |
+| 8 | Admin/reputation tambahan | Fitur pelengkap (moderasi rating, multi-kriteria) | P1 |
 
-Phase 4.5 adalah fase sisipan v1.1. Penomoran fase 0-8 yang sudah ada tidak diubah agar referensi pekerjaan lama tetap valid.
+Phase 4.5 adalah fase sisipan v1.1 dan Phase 6.5 adalah fase sisipan v1.2. Penomoran fase 0-8 yang sudah ada tidak diubah agar referensi pekerjaan lama tetap valid.
 
 **Saran eksekusi:** selesaikan satu alur vertikal yang bisa didemokan sebelum memperluas halaman. Contohnya: Buyer membuat RFQ â†’ Supplier mengirim offer â†’ Buyer menerima offer â†’ PanenPool memperbarui progress. Setelah alur ini stabil, lanjutkan ke PanenProof dan PanenPartner.
 
@@ -1235,13 +1502,31 @@ Hal-hal berikut harus dipastikan melalui audit atau keputusan tim, bukan ditebak
 
 Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase saat ini dan tuliskan asumsi tersebut di catatan implementasi.
 
+**Keputusan v1.2 (24 Des 2026):**
+
+- Rating berbentuk bintang 1-5 + pesan opsional; bersifat opsional dan boleh di-skip.
+- Rating hanya untuk transaksi `completed`; satu rating per counterparty per aktivitas; immutable setelah dikirim.
+- Reputasi hanya menampilkan rata-rata bintang + jumlah rating + daftar rating; tanpa multi-kriteria, tanpa skor performa PanenProof, tanpa pembobotan pool.
+- Rating dapat dilihat semua pengguna yang login (buyer, supplier, service provider, admin); tidak ditampilkan di landing page publik.
+- Arah rating: Buyer -> Supplier, Buyer -> Provider, Supplier -> Buyer. Provider tidak menilai Buyer.
+- Riwayat transaksi tertutup menampilkan `completed` dan `cancelled`; transaksi `cancelled` berbadge **Dibatalkan**, read-only, dan tidak dapat dirating.
+- Riwayat memakai proyeksi live + `closed_at`; tidak memakai tabel snapshot duplikat.
+- Setiap pengguna non-admin memiliki profil; admin tidak memiliki profil publik (404).
+- Profil menampilkan rating di depan sebelum detail profil; preview counterparty di semua titik keputusan juga rating-first.
+- Kontak (`contact_person`, `phone`) dan alamat detail digate berdasarkan hubungan transaksi; email tidak pernah tampil publik.
+- Satu buyer dapat memiliki banyak supplier dalam satu pool; rating tetap satu per supplier per offer dan dapat di-skip, sehingga kasus 20 supplier tidak memaksa 20 rating.
+- Profil bersifat read-only pada MVP; edit profil masuk P1.
+- Pengaturan teknis default: `message` maksimal 500 karakter, rata-rata dibulatkan 1 desimal, urutan riwayat `closed_at DESC`, label kosong "Belum ada rating".
+
+**Pertanyaan terbuka v1.2:** tidak ada; seluruh keputusan di atas sudah dikonfirmasi.
+
 ---
 
 # 15. Progress log implementasi
 
 > **Konvensi ceklis:** task dicentang setelah implementasi lolos pemeriksaan relevan. Jika QA
 > menemukan gap atau perilaku belum diuji, kembalikan ke `[ ]` sampai diperbaiki/diverifikasi.
-> Ringkasan terakhir per 24 Des 2026: **Fase 4 dan 4.5 sebagian; Fase 5–7 belum.**
+> Ringkasan terakhir per 24 Des 2026: **Fase 4 selesai untuk task P4 dan gap 4.5 ditutup; Fase 4.5 selesai untuk P4C.5/P4C.10/P4C.11; Fase 5-6 belum; Phase 6.5 (v1.2) sudah direncanakan dan belum dikerjakan.**
 
 > **Snapshot historis (23 Des 2026):** P3.14-P3.19 selesai; fase 4 dan 4.5 belum dimulai saat itu.
 > Hasil cross-check terbaru dan gap yang ditemukan dicatat pada baris 24 Des 2026 di bawah.
@@ -1258,6 +1543,9 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 21 Des 2026 | 3 | P3.11–P3.12 repository & konsistensi data | `server/repositories/poolSummary.ts`, `demoOverview.ts`, `server/routes/demo.ts` (`/api/demo/summary`), `src/services/demo.ts`; `scripts/verify-demo-data.ts` — 28/28 pemeriksaan lolos |
 | 23 Des 2026 | 3 (v1.1) | P3.14-P3.19 wilayah, minimum quantity, penugasan provider, provider baru, Group Chat demo, verifikasi | `database/schema.sql`, `database/seed.sql`, `server/db/schema.ts`, `server/repositories/demoOverview.ts`, `shared/dto.ts`, `shared/roles.ts`, `scripts/db-init.ts`, `scripts/verify-demo-data.ts`; `db:init` 9 user/9 wilayah/2 penugasan/1 group chat, `db:verify` 66/66 |
 | 24 Des 2026 | 4, 4.5 QA | Cross-check otomatis, API read-only, browser/responsif; task yang belum lengkap dikembalikan ke `[ ]` | `docs/PHASE_4_QA_CHECKLIST.md`; typecheck/build lolos, 44 tes, UI 33/33, API 34/34; `db:verify` 61/66 karena data tambahan pada volume Docker |
+| 24 Des 2026 | 6.5 (v1.2) | Rencana dan checklist riwayat, rating, dan profil ditambahkan ke roadmap (belum dikerjakan) | Bagian 4.1, 5.6, Phase 6.5, 9, 14, dan 16.5; task `P6R.1-P6R.24` dan `P6P.1-P6P.13` |
+| 24 Des 2026 | 4 (gap) | P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50 + acceptance criteria terkait | `server/routes/{offers,pools,buyerRequests,providers}.ts`, `server/repositories/poolSummary.ts`, `shared/{dto,quantities,status}.ts`, halaman Buyer/Supplier/Provider; `npm run typecheck`, `npm run test` (57 tes), `npm run build` lolos; API test 33/33 pada DB uji sementara (termasuk uji konkurensi) |
+| 24 Des 2026 | 4.5 (gap) | P4C.5, P4C.10, P4C.11 + acceptance criteria terkait | `server/routes/{groupChats,buyerRequests}.ts`, `shared/status.ts`, `ChatDetailPage.vue`, `ChatListPage.vue`, `BuyerRequestDetailPage.vue`; API test 14/14 dan UI check chat 8/8 pada DB uji sementara; build lolos |
 
 **Verifikasi Phase 3 v1.1 (23 Des 2026):**
 
@@ -1280,23 +1568,31 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 
 **Celah hasil QA (24 Des 2026):**
 
-- P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50 dan P4C.5, P4C.10, P4C.11 belum lengkap/terverifikasi; detail di `docs/PHASE_4_QA_CHECKLIST.md`.
-- Alur happy-path accept/reject/konfirmasi komitmen belum diuji end-to-end karena akan mengubah data transaksi yang tersimpan.
-- Fase 5–7 masih belum dikerjakan; P6.16-P6.22 dan P7.16-P7.22 tetap pending.
+- Gap P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50 sudah ditutup pada 24 Des 2026 (kode + API test 33/33 pada DB uji sementara).
+- Gap P4C.5, P4C.10, P4C.11 sudah ditutup pada 24 Des 2026 (kode + API test 14/14 + UI chat 8/8 pada DB uji sementara); detail lama di `docs/PHASE_4_QA_CHECKLIST.md`.
+- Fase 5-7 masih belum dikerjakan; P6.16-P6.22 dan P7.16-P7.22 tetap pending. Phase 6.5 (v1.2) sudah direncanakan; P6R.1-P6R.24 dan P6P.1-P6P.13 belum dikerjakan.
 
 **Status task v1.1:**
 
 | Fase | Task | Cakupan | Status |
 |---|---|---|---|
 | 3 (ext) | P3.14-P3.19 | Seed wilayah, minimum quantity, penugasan provider, akun provider baru, Group Chat demo | Selesai (23 Des 2026, `db:verify` 66/66) |
-| 4 (ext) | P4.25-P4.50 | Minimum quantity, wilayah bertingkat, Service Provider opsional, filter request Supplier | Sebagian; gap QA tercatat |
-| 4.5 | P4C.1-P4C.25 | Group Chat Buyer-Supplier, menu Chat, otorisasi anggota, demo seed | Sebagian; gap QA tercatat |
+| 4 (ext) | P4.25-P4.50 | Minimum quantity, wilayah bertingkat, Service Provider opsional, filter request Supplier | P4 dan gap QA terkait sudah ditutup (termasuk P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50); API test 33/33 |
+| 4.5 | P4C.1-P4C.25 | Group Chat Buyer-Supplier, menu Chat, otorisasi anggota, demo seed | Selesai untuk P4C.5/P4C.10/P4C.11 (24 Des 2026; API 14/14, UI chat 8/8) |
 | 6 (ext) | P6.16-P6.22 | Penugasan layanan di dashboard Provider | Belum dikerjakan |
 | 7 (ext) | P7.16-P7.22 | QA, responsive, dan rehearsal fitur v1.1 | Belum dikerjakan |
 
+**Status task v1.2 (rencana, belum dikerjakan):**
+
+| Fase | Task | Cakupan | Status |
+|---|---|---|---|
+| 6.5 | P6R.1-P6R.24 | Skema `closed_at` + `ratings`, seed transaksi tertutup, riwayat 3 role, rating opsional, pending review, tes | Belum dikerjakan; menunggu Phase 4-6 stabil |
+| 6.5 | P6P.1-P6P.13 | Profil non-admin, privasi kontak, rating-first preview di titik keputusan, halaman profil, QA | Belum dikerjakan; menunggu Phase 4-6 stabil |
+| 7 | P7.23-P7.30 | QA dan rehearsal fitur v1.2 | Belum dikerjakan |
+
 ---
 
-# 16. Catatan Integrasi v1.1: Extend, Don't Replace
+# 16. Catatan Integrasi v1.1 dan v1.2: Extend, Don't Replace
 
 ## 16.1 Ringkasan konflik dan solusi
 
@@ -1318,7 +1614,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 - `npm run db:reset` harus tetap menghasilkan dataset demo yang konsisten dan dapat dipakai rehearsal.
 - Landing page, auth demo, router guard, dan endpoint yang sudah berjalan tidak boleh diubah perilakunya.
 - Fitur opsional tidak boleh menambah langkah wajib pada alur lama.
-- Setiap task v1.1 harus menambah acceptance criteria sendiri; jangan mengubah acceptance criteria lama kecuali memperluasnya.
+- Setiap task v1.1/v1.2 harus menambah acceptance criteria sendiri; jangan mengubah acceptance criteria lama kecuali memperluasnya.
 - Seed lama dan akun demo lama tidak boleh dihapus atau diganti namanya.
 
 ## 16.3 Urutan dependency v1.1
@@ -1342,4 +1638,49 @@ Jangan mengerjakan `P4C` sebelum accept/reject offer stabil. Jangan mengerjakan 
 - [ ] `npm run ui:check` lolos untuk landing, login, dashboard, chat, dan filter.
 - [ ] Landing page di `/` tetap identik secara fungsi dan tidak overflow.
 - [ ] Alur lama (RFQ -> offer -> accept -> pool -> proof -> quotation -> booking) tetap berjalan tanpa Service Provider dan tanpa Group Chat.
+
+## 16.5 Catatan Integrasi v1.2: Riwayat, Rating, Profil
+
+| Area | Implementasi saat ini | Kebutuhan v1.2 | Keputusan integrasi |
+|---|---|---|---|
+| Riwayat | Belum ada halaman khusus; daftar aktif ada di request/contribution/booking | Riwayat transaksi tertutup per role | Tambah `closed_at` pada `panen_pools`/`service_bookings`; riwayat adalah query proyeksi, bukan tabel duplikat |
+| Rating | Belum ada tabel/endpoint | Rating 1-5 + pesan opsional | Tabel `ratings` baru; agregat dihitung saat query; tanpa multi-kriteria/pembobotan/moderasi admin |
+| Profil | Tabel profil sudah ada; belum ada halaman publik | Profil non-admin dengan rating-first | Tambah repository/endpoint profil + halaman `/app/profile`; jangan menambah tabel profil baru |
+| Privasi | Belum ada aturan kontak lintas role | Kontak/alamat digate; email tidak tampil | Gating di server, bukan hanya UI; `contact = null` jika tanpa relasi/self |
+| Titik keputusan | Offer/accept, picker provider, request Supplier belum menampilkan rating | Preview counterparty rating-first | Pakai `ProfilePreviewCard` + `RatingSummary`; jangan menaruh rating di bawah detail profil |
+| Admin | Role admin ada untuk ringkasan | Admin tidak punya profil publik | `GET /api/profiles/:userId` admin -> 404; jangan membuat halaman profil admin |
+| Seed | Skenario 2.000 kg aktif | Butuh transaksi tertutup + rating demo | Tambah request/pool/booking tertutup terpisah; jangan menutup skenario utama |
+| Landing page | Tanpa rating/akun publik | Rating/profil hanya untuk pengguna login | Jangan menampilkan rating/kontak di landing atau endpoint publik tanpa login |
+
+**Aturan integrasi wajib v1.2:**
+
+- Semua perubahan skema bersifat aditif dan kompatibel mundur; `closed_at` nullable dan tabel `ratings` baru.
+- Riwayat tidak boleh mengubah angka PanenPool/PanenProof; gunakan `shared/quantities.ts` dan `getPoolSummary`.
+- Rating tidak boleh menjadi syarat penutupan transaksi atau mengubah status transaksi.
+- Mutasi pada transaksi yang sudah `closed_at` harus ditolak secara konsisten.
+- Rating/profile API hanya untuk pengguna login; jangan membuat endpoint publik tanpa persetujuan.
+
+**Checklist regresi v1.2 sebelum menutup Phase 6.5:**
+
+- [ ] `npm run typecheck`, `npm run test`, `npm run build` lolos.
+- [ ] `npm run db:init` dan `npm run db:verify` lolos; expected count baru tercatat eksplisit.
+- [ ] `npm run ui:check` lolos untuk riwayat, profil, preview rating-first, dan badge Dibatalkan.
+- [ ] Riwayat `completed` dan `cancelled` tampil di Buyer, Supplier, dan Provider.
+- [ ] Rating hanya bisa dibuat untuk transaksi `completed`; duplikat dan transaksi batal ditolak.
+- [ ] Rating dapat di-skip tanpa memblokir alur.
+- [ ] Rating tampil di depan detail profil pada semua titik akses.
+- [ ] Kontak/alamat detail tidak bocor tanpa relasi; email tidak pernah tampil; admin 404.
+- [ ] Landing page dan seluruh alur v1.1 tetap berjalan tanpa regresi.
+
+## 16.6 Urutan dependency v1.2
+
+1. Tutup gap Phase 4 (P4.22, P4.23) dan selesaikan Phase 5-6 agar transaksi dapat mencapai `completed`/`cancelled`.
+2. `P6R.1-P6R.7` skema `closed_at` + `ratings`, seed transaksi tertutup, dan pembaruan verifikasi.
+3. `P6R.8-P6R.15` penutupan transaksi, repository/API riwayat, dan halaman riwayat tiga role.
+4. `P6R.16-P6R.22` rating, review queue, dan komponen rating; `P6P.1-P6P.6` profil, privasi, dan `ProfilePreviewCard`.
+5. `P6P.7-P6P.11` integrasi rating-first di request Supplier, offer/accept-reject Buyer, picker/direktori Provider, riwayat, dan PanenProof.
+6. `P6R.23-P6R.24`, `P6P.12-P6P.13` QA, test, dokumentasi, dan rehearsal.
+7. `P7.23-P7.30` QA akhir dan rehearsal v1.2 setelah seluruh task di atas selesai.
+
+Jangan memulai rating sebelum transaksi tertutup (`closed_at`) dan status `completed` dapat dihasilkan. Jangan memulai halaman riwayat sebelum Phase 5-6 dapat menutup batch/booking. Jangan menandai Phase 6.5 selesai jika checklist regresi v1.2 belum lolos.
 

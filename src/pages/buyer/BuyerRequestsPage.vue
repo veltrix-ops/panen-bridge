@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import StatusBadge from '../../components/ui/StatusBadge.vue'
+import { statusMeta } from '../../../shared/status'
 
 interface RequestItem {
   id: string
@@ -15,6 +17,19 @@ interface RequestItem {
   destination: string
   deadline: string
   status: string
+  provinceCode: string | null
+  regencyCode: string | null
+  districtCode: string | null
+  provinceName: string | null
+  regencyName: string | null
+  districtName: string | null
+  poolId: string
+  poolStatus: string
+  intakeOpen: boolean
+}
+
+function regionLabel(row: RequestItem): string {
+  return [row.districtName, row.regencyName, row.provinceName].filter(Boolean).join(', ') || 'Wilayah belum diisi'
 }
 
 const rows = ref<RequestItem[]>([])
@@ -54,8 +69,12 @@ onMounted(async () => {
           <div>
             <h2 class="font-display font-bold">{{ row.title }}</h2>
             <p class="mt-1 text-sm text-muted-strong">{{ row.commodity }} · {{ row.targetQuantity }} {{ row.unit }} · {{ row.destination }}</p>
+            <p class="mt-1 text-xs text-muted-strong">Wilayah target: {{ regionLabel(row) }}</p>
           </div>
-          <span class="rounded-full bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary">{{ row.status }}</span>
+          <div class="flex shrink-0 flex-col items-end gap-1">
+            <StatusBadge v-bind="statusMeta('rfq', row.status)" />
+            <StatusBadge v-bind="statusMeta('pool', row.poolStatus)" />
+          </div>
         </div>
         <p class="mt-3 text-sm">Minimum offer: {{ row.minRequestQuantity ?? '-' }} {{ row.unit }} · Deadline {{ row.deadline }}</p>
       </RouterLink>

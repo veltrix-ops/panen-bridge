@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  computeCommitmentOutcome,
   computePoolTotals,
+  isPositiveQuantity,
   passRate,
   ratioPercent,
   sumCommitted,
@@ -50,10 +52,60 @@ describe('computePoolTotals', () => {
     expect(sumCommitted(withPending)).toBe(2000)
   })
 
+  it('excludes rejected, cancelled, and failed offers from committed quantity', () => {
+    const withInactive: OfferQuantityRow[] = [
+      ...offers,
+      { offeredQuantity: 400, acceptedQuantity: 400, committedQuantity: 400, status: 'rejected' },
+      { offeredQuantity: 300, acceptedQuantity: 300, committedQuantity: 300, status: 'cancelled' },
+      { offeredQuantity: 200, acceptedQuantity: 200, committedQuantity: 200, status: 'failed' },
+    ]
+
+    expect(sumCommitted(withInactive)).toBe(2000)
+  })
+
   it('guards division by zero', () => {
     expect(ratioPercent(10, 0)).toBe(0)
     expect(passRate(0, 0)).toBe(0)
   })
+})
+
+describe('computeCommitmentOutcome', () => {
+  it('marks request partially fulfilled while below target', () => {
+    expect(computeCommitmentOutcome(2000, 500)).toEqual({
+      requestStatus: 'partially_fulfilled',
+      poolStatus: null,
+      intakeOpen: true,
+    })
+  })
+
+  it('closes intake when committed reaches target', () => {
+    expect(computeCommitmentOutcome(2000, 2000)).toEqual({
+      requestStatus: 'fulfilled',
+      poolStatus: 'target_reached',
+      intakeOpen: false,
+    })
+  })
+
+  it('does not close a zero-target request', () => {
+    expect(computeCommitmentOutcome(0, 0)).toEqual({
+      requestStatus: 'open',
+      poolStatus: null,
+      intakeOpen: true,
+    })
+  })
+})
+
+describe('isPositiveQuantity', () => {
+  it.each([1, 0.5, 2000])('accepts positive quantity %s', (value) => {
+    expect(isPositiveQuantity(value)).toBe(true)
+  })
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, null, undefined])(
+    'rejects invalid quantity %s',
+    (value) => {
+      expect(isPositiveQuantity(value)).toBe(false)
+    },
+  )
 })
 
 describe('validateInspectionQuantities', () => {

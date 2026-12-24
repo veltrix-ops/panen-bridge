@@ -95,6 +95,11 @@ export const VERIFICATION_STATUS = {
   rejected: { label: 'Ditolak', tone: 'danger' },
 } as const satisfies Record<string, StatusMeta>
 
+export const SERVICE_ASSIGNMENT_STATUS = {
+  assigned: { label: 'Ditugaskan', tone: 'success' },
+  cancelled: { label: 'Dibatalkan', tone: 'neutral' },
+} as const satisfies Record<string, StatusMeta>
+
 export const STATUS_MAPS = {
   rfq: RFQ_STATUS,
   pool: POOL_STATUS,
@@ -106,6 +111,7 @@ export const STATUS_MAPS = {
   quotation: QUOTATION_STATUS,
   booking: BOOKING_STATUS,
   verification: VERIFICATION_STATUS,
+  serviceAssignment: SERVICE_ASSIGNMENT_STATUS,
 } as const
 
 export type StatusDomain = keyof typeof STATUS_MAPS
@@ -117,6 +123,18 @@ export function statusMeta(domain: StatusDomain, status: string): StatusMeta {
 
 /** Status offer yang dihitung sebagai komitmen aktif (PRD §5.2, §6.3). */
 export const COMMITTED_OFFER_STATUSES = [
+  'committed',
+  'harvesting',
+  'ready_for_pickup',
+  'partially_received',
+  'received',
+] as const
+
+/** Status offer yang membuat supplier berhak menjadi anggota Group Chat request. */
+export const CHAT_ELIGIBLE_OFFER_STATUSES = [
+  'submitted',
+  'pending_approval',
+  'accepted',
   'committed',
   'harvesting',
   'ready_for_pickup',

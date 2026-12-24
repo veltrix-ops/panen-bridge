@@ -25,17 +25,17 @@ Happy path yang mengubah status transaksi (Buyer accept/reject dan Supplier conf
 
 | ID | Status | Temuan dan cara mengulang |
 |---|---|---|
-| P4.22 | Pending | Konfirmasi offer belum memperbarui status RFQ/Pool atau menutup intake saat target tercapai. Buat request uji, konfirmasi offer hingga mencapai target, lalu cek status dan coba submit offer tambahan. |
-| P4.23 | Pending | Pencegahan over-commit antar-offer belum aman untuk konfirmasi bersamaan; perlu penguncian/serialisasi pada PanenPool dan pengecekan hasil update. |
-| P4.33 | Pending | Kode wilayah tersimpan dan tersedia dari API, tetapi nama wilayah target belum terlihat pada daftar/detail Buyer maupun Supplier. Buka kedua daftar dan detail request lalu bandingkan dengan wilayah pada form. |
-| P4.37/P4.40 | Pending | Endpoint pilihan provider memfilter offering aktif, tetapi belum memeriksa secara eksplisit role dan status aktif akun pemilik profil provider. Coba data provider yang tidak aktif/salah role setelah validasi tersebut tersedia. |
-| P4.42 | Pending | Detail Buyer menampilkan kategori dan provider terpilih; detail Supplier dan dashboard Provider belum menampilkan penugasan yang sama. |
-| P4.46 | Pending | Field UI berlabel `Min total`, tetapi parameter tersebut memfilter `min_request_quantity`, bukan batas minimum `target_quantity`. Repro: request target 2.000 kg/minimum offer 500 kg; filter `Min total = 1.000` seharusnya masih menampilkan request tersebut, tetapi hasil sekarang kosong. |
-| P4.50 | Pending | Detail RFQ menyebut biaya provider dibayar Buyer, tetapi alur quotation belum menampilkan payer dan rincian biaya layanan. |
-| P4C.5 | Pending | Tabel mendukung beberapa chat per request, tetapi endpoint pembuatan mengembalikan chat yang sudah ada dan tidak membuat chat kedua untuk request yang sama. |
-| P4C.10 | Pending | Daftar chat memiliki konteks request, tetapi halaman percakapan hanya bertajuk “Group Chat”; request/pool dan lawan bicara tidak ditampilkan di header percakapan. |
-| P4C.11 | Pending | Pembuatan chat menerima request yang memiliki offer apa pun; syarat seharusnya dibatasi pada offer pending/accepted sesuai task. |
-| P4.8/P4.9/P4.18 | Belum diuji end-to-end | Happy path accept, reject, dan confirm commitment perlu diuji pada transaksi uji. API role dan guard status sudah merespons sesuai untuk kasus invalid/non-owner. |
+| P4.22 | Selesai (24 Des 2026) | Status RFQ/Pool diperbarui saat komitmen penuh; intake ditutup; endpoint tutup request + badge status UI ditambahkan. Diuji API 33/33 pada DB uji sementara. |
+| P4.23 | Selesai (24 Des 2026) | Konfirmasi memakai transaksi + `FOR UPDATE`; konfirmasi ganda dan over-commit/negatif ditolak. Uji konkurensi API lolos. |
+| P4.33 | Selesai (24 Des 2026) | Nama wilayah tampil pada daftar/detail Buyer, Supplier, pool, dan dashboard Provider. |
+| P4.37/P4.40 | Selesai (24 Des 2026) | Endpoint pilihan provider dan create request memvalidasi role `service_provider`, status akun aktif, dan offering aktif; akun nonaktif tidak muncul. |
+| P4.42 | Selesai (24 Des 2026) | Detail Buyer, detail Supplier, dan dashboard Provider menampilkan kategori layanan + perusahaan terpilih. |
+| P4.46 | Selesai (24 Des 2026) | Filter `Min/Max total` memfilter `target_quantity`; filter `Min/Max offer` memfilter `min_request_quantity`. |
+| P4.50 | Selesai (24 Des 2026) | Payer Buyer dan pemisahan biaya layanan tampil di detail request Buyer/Supplier/form create serta quotation di detail Buyer. |
+| P4C.5 | Selesai (24 Des 2026) | Endpoint selalu membuat chat baru dengan judul berurutan; detail Buyer menampilkan daftar semua chat request. API test 14/14 pada DB uji sementara. |
+| P4C.10 | Selesai (24 Des 2026) | Daftar/detail chat memuat `requestTitle`, `members`, dan `counterpart`; halaman percakapan menampilkan konteks request, link request, lawan bicara, dan peserta. UI chat 8/8 lolos. |
+| P4C.11 | Selesai (24 Des 2026) | Pembuatan chat hanya menghitung offer berstatus aktif; offer rejected/cancelled/failed menghasilkan 409. |
+| P4.8/P4.9/P4.18 | Diuji via API (24 Des 2026) | Happy path accept, reject, dan confirm commitment lolos pada DB uji sementara; verifikasi UI browser belum dijalankan. |
 
 ## 3. Checklist uji manual Phase 4
 

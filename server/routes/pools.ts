@@ -1,12 +1,41 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
-import { and, eq, like, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, like, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/mysql-core'
 import { requireAuth, requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
 import { db } from '../db/client'
 import { buyerRequests, commodities, panenPools, regions, supplierOffers, supplierProfiles } from '../db/schema'
 import { getPoolSummary } from '../repositories/poolSummary'
+import { isPositiveQuantity, sumCommitted } from '../../shared/quantities'
 import { notImplemented } from './helpers'
+
+const provinceRegion = alias(regions, 'province_region')
+const regencyRegion = alias(regions, 'regency_region')
+const districtRegion = alias(regions, 'district_region')
+
+function parseQuantityQuery(value: string | undefined): number | null {
+  if (value === undefined || value.trim() === '') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+}
+
+class PoolHttpError extends Error {
+  constructor(
+    readonly status: 400 | 404 | 409,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+function respondPoolError(c: Context<AppEnv>, error: unknown) {
+  if (error instanceof PoolHttpError) {
+    return c.json({ error: { code: error.code, message: error.message } }, error.status)
+  }
+  throw error
+}
 
 /**
  * Template Fase 4–5 — PanenPool & PanenProof (baca).
@@ -19,55 +48,116 @@ poolRoutes.use('*', requireAuth)
 async function submitOffer(c: Context<AppEnv>) {
   const poolId = c.req.param('id')
   if (!poolId) return c.json({ error: { code: 'NOT_FOUND', message: 'PanenPool tidak ditemukan.' } }, 404)
-  const body = await c.req.json().catch(() => null) as {
+  const body = (await c.req.json().catch(() => null)) as {
     offeredQuantity?: number
     proposedPrice?: number
     availabilityDate?: string
     notes?: string
   } | null
   const offeredQuantity = Number(body?.offeredQuantity)
-  if (!body || !Number.isFinite(offeredQuantity) || offeredQuantity <= 0) {
+  if (!body || !isPositiveQuantity(offeredQuantity)) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Quantity penawaran tidak valid.' } }, 400)
   }
   const availabilityDate = body.availabilityDate
   if (availabilityDate && !/^\d{4}-\d{2}-\d{2}$/.test(availabilityDate)) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Tanggal ketersediaan tidak valid.' } }, 400)
   }
-
-  const poolRows = await db.select().from(panenPools).where(eq(panenPools.id, poolId)).limit(1)
-  if (!poolRows[0] || !poolRows[0].intakeOpen) {
-    return c.json({ error: { code: 'POOL_CLOSED', message: 'PanenPool sudah tutup untuk penawaran.' } }, 409)
-  }
-  const requestRows = await db.select().from(buyerRequests).where(eq(buyerRequests.id, poolRows[0].buyerRequestId)).limit(1)
-  const request = requestRows[0]
-  if (!request || request.status !== 'open') {
-    return c.json({ error: { code: 'REQUEST_CLOSED', message: 'Permintaan sudah tidak menerima penawaran.' } }, 409)
-  }
-  if (request.minRequestQuantity && offeredQuantity < request.minRequestQuantity) {
-    return c.json({ error: { code: 'VALIDATION_ERROR', message: `Offer minimal ${request.minRequestQuantity} ${request.unit}.` } }, 400)
-  }
-
-  const summary = await getPoolSummary(poolId)
-  const remaining = summary ? summary.totals.targetQuantity - summary.totals.committedQuantity : request.targetQuantity
-  if (offeredQuantity > remaining) {
-    return c.json({ error: { code: 'VALIDATION_ERROR', message: `Offer maksimal ${remaining} ${request.unit}.` } }, 400)
+  if (body.proposedPrice !== undefined && body.proposedPrice !== null) {
+    const price = Number(body.proposedPrice)
+    if (!Number.isFinite(price) || price < 0) {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Harga penawaran tidak valid.' } }, 400)
+    }
   }
 
   const user = c.get('user')!
-  const supplierProfileRows = await db.select().from(supplierProfiles).where(eq(supplierProfiles.userId, user.id)).limit(1)
+  const supplierProfileRows = await db
+    .select()
+    .from(supplierProfiles)
+    .where(eq(supplierProfiles.userId, user.id))
+    .limit(1)
   if (!supplierProfileRows[0]) {
     return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil supplier tidak ditemukan.' } }, 404)
   }
-  await db.insert(supplierOffers).values({
-    panenPoolId: poolId,
-    supplierProfileId: supplierProfileRows[0].id,
-    offeredQuantity,
-    proposedPrice: body.proposedPrice,
-    availabilityDate,
-    notes: body.notes,
-    status: 'submitted',
-  })
-  return c.json({ data: { ok: true } }, 201)
+
+  try {
+    const result = await db.transaction(async (tx) => {
+      const poolRows = await tx
+        .select()
+        .from(panenPools)
+        .where(eq(panenPools.id, poolId))
+        .limit(1)
+        .for('update')
+      const pool = poolRows[0]
+      if (!pool) throw new PoolHttpError(404, 'NOT_FOUND', 'PanenPool tidak ditemukan.')
+      if (!pool.intakeOpen || ['target_reached', 'intake_closed', 'completed', 'cancelled'].includes(pool.status)) {
+        throw new PoolHttpError(409, 'POOL_CLOSED', 'PanenPool sudah tutup untuk penawaran.')
+      }
+
+      const requestRows = await tx
+        .select()
+        .from(buyerRequests)
+        .where(eq(buyerRequests.id, pool.buyerRequestId))
+        .limit(1)
+        .for('update')
+      const request = requestRows[0]
+      if (!request) throw new PoolHttpError(404, 'NOT_FOUND', 'Permintaan tidak ditemukan.')
+      if (request.status !== 'open' && request.status !== 'partially_fulfilled') {
+        throw new PoolHttpError(409, 'REQUEST_CLOSED', 'Permintaan sudah tidak menerima penawaran.')
+      }
+      if (request.minRequestQuantity && offeredQuantity < request.minRequestQuantity) {
+        throw new PoolHttpError(
+          400,
+          'VALIDATION_ERROR',
+          `Offer minimal ${request.minRequestQuantity} ${request.unit}.`,
+        )
+      }
+
+      const poolOffers = await tx
+        .select()
+        .from(supplierOffers)
+        .where(eq(supplierOffers.panenPoolId, poolId))
+        .for('update')
+      const committed = sumCommitted(
+        poolOffers.map((offer) => ({
+          offeredQuantity: offer.offeredQuantity,
+          acceptedQuantity: offer.acceptedQuantity,
+          committedQuantity: offer.committedQuantity,
+          status: offer.status,
+        })),
+      )
+      if (!Number.isFinite(committed) || committed < 0) {
+        throw new PoolHttpError(409, 'INVALID_COMMITTED_STATE', 'Total komitmen pool tidak valid.')
+      }
+      const remaining = request.targetQuantity - committed
+      if (remaining <= 0) {
+        throw new PoolHttpError(409, 'REQUEST_FULFILLED', 'Kebutuhan request sudah terpenuhi.')
+      }
+      if (offeredQuantity > remaining) {
+        throw new PoolHttpError(
+          400,
+          'VALIDATION_ERROR',
+          `Offer maksimal ${remaining} ${request.unit}.`,
+        )
+      }
+
+      const inserted = await tx
+        .insert(supplierOffers)
+        .values({
+          panenPoolId: poolId,
+          supplierProfileId: supplierProfileRows[0].id,
+          offeredQuantity,
+          proposedPrice: body.proposedPrice,
+          availabilityDate,
+          notes: body.notes,
+          status: 'submitted',
+        })
+        .$returningId()
+      return { id: inserted[0]?.id ?? null, remainingAfterOffer: remaining - offeredQuantity }
+    })
+    return c.json({ data: { ok: true, ...result } }, 201)
+  } catch (error) {
+    return respondPoolError(c, error)
+  }
 }
 
 poolRoutes.get('/requests', requireRole('supplier'), async (c) => {
@@ -75,16 +165,23 @@ poolRoutes.get('/requests', requireRole('supplier'), async (c) => {
   const province = c.req.query('province')
   const regency = c.req.query('regency')
   const district = c.req.query('district')
-  const minQuantity = Number(c.req.query('minQuantity') || 0)
-  const maxQuantity = Number(c.req.query('maxQuantity') || 0)
+  const minTarget = parseQuantityQuery(c.req.query('minQuantity'))
+  const maxTarget = parseQuantityQuery(c.req.query('maxQuantity'))
+  const minOffer = parseQuantityQuery(c.req.query('minOfferQuantity'))
+  const maxOffer = parseQuantityQuery(c.req.query('maxOfferQuantity'))
 
-  const conditions = [eq(buyerRequests.status, 'open')]
+  const conditions = [
+    inArray(buyerRequests.status, ['open', 'partially_fulfilled']),
+    eq(panenPools.intakeOpen, true),
+  ]
   if (province) conditions.push(eq(buyerRequests.regionProvinceCode, province))
   if (regency) conditions.push(eq(buyerRequests.regionRegencyCode, regency))
   if (district) conditions.push(eq(buyerRequests.regionDistrictCode, district))
   if (search) conditions.push(or(like(buyerRequests.title, `%${search}%`), like(commodities.name, `%${search}%`))!)
-  if (minQuantity > 0) conditions.push(sql`${buyerRequests.minRequestQuantity} >= ${minQuantity}`)
-  if (maxQuantity > 0) conditions.push(sql`${buyerRequests.targetQuantity} <= ${maxQuantity}`)
+  if (minTarget !== null) conditions.push(sql`${buyerRequests.targetQuantity} >= ${minTarget}`)
+  if (maxTarget !== null) conditions.push(sql`${buyerRequests.targetQuantity} <= ${maxTarget}`)
+  if (minOffer !== null) conditions.push(sql`${buyerRequests.minRequestQuantity} >= ${minOffer}`)
+  if (maxOffer !== null) conditions.push(sql`${buyerRequests.minRequestQuantity} <= ${maxOffer}`)
 
   const rows = await db
     .select({
@@ -100,11 +197,22 @@ poolRoutes.get('/requests', requireRole('supplier'), async (c) => {
       provinceCode: buyerRequests.regionProvinceCode,
       regencyCode: buyerRequests.regionRegencyCode,
       districtCode: buyerRequests.regionDistrictCode,
+      provinceName: provinceRegion.name,
+      regencyName: regencyRegion.name,
+      districtName: districtRegion.name,
       useServiceProvider: buyerRequests.useServiceProvider,
+      poolId: panenPools.id,
+      poolStatus: panenPools.status,
+      intakeOpen: panenPools.intakeOpen,
     })
     .from(buyerRequests)
     .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
+    .innerJoin(panenPools, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
+    .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
+    .leftJoin(districtRegion, eq(buyerRequests.regionDistrictCode, districtRegion.code))
     .where(and(...conditions))
+    .orderBy(buyerRequests.createdAt)
   return c.json({ data: rows })
 })
 

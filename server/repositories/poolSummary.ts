@@ -1,4 +1,5 @@
 import { desc, eq, inArray } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/mysql-core'
 import {
   computePoolTotals,
   type BatchQuantityRow,
@@ -8,6 +9,7 @@ import type {
   BatchBreakdownDto,
   OfferBreakdownDto,
   PoolSummaryDto,
+  ServiceAssignmentDto,
 } from '../../shared/dto'
 import { db } from '../db/client'
 import {
@@ -15,10 +17,17 @@ import {
   commodities,
   panenPools,
   qualityInspections,
+  regions,
+  requestServiceAssignments,
+  serviceProviderProfiles,
   supplierOffers,
   supplierProfiles,
   supplyBatches,
 } from '../db/schema'
+
+const provinceRegion = alias(regions, 'province_region')
+const regencyRegion = alias(regions, 'regency_region')
+const districtRegion = alias(regions, 'district_region')
 
 /**
  * Repository baca untuk satu PanenPool.
@@ -45,15 +54,38 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       provinceCode: buyerRequests.regionProvinceCode,
       regencyCode: buyerRequests.regionRegencyCode,
       districtCode: buyerRequests.regionDistrictCode,
+      provinceName: provinceRegion.name,
+      regencyName: regencyRegion.name,
+      districtName: districtRegion.name,
     })
     .from(panenPools)
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
     .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
+    .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
+    .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
+    .leftJoin(districtRegion, eq(buyerRequests.regionDistrictCode, districtRegion.code))
     .where(eq(panenPools.id, poolId))
     .limit(1)
 
   const row = poolRows[0]
   if (!row) return null
+
+  const assignmentRows = await db
+    .select({
+      serviceType: requestServiceAssignments.serviceType,
+      providerProfileId: requestServiceAssignments.providerProfileId,
+      companyName: serviceProviderProfiles.companyName,
+      status: requestServiceAssignments.status,
+    })
+    .from(requestServiceAssignments)
+    .innerJoin(
+      serviceProviderProfiles,
+      eq(requestServiceAssignments.providerProfileId, serviceProviderProfiles.id),
+    )
+    .where(eq(requestServiceAssignments.buyerRequestId, row.requestId))
+    .orderBy(requestServiceAssignments.serviceType)
+
+  const serviceAssignments: ServiceAssignmentDto[] = assignmentRows
 
   const offerRows = await db
     .select({
@@ -173,6 +205,10 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       provinceCode: row.provinceCode,
       regencyCode: row.regencyCode,
       districtCode: row.districtCode,
+      provinceName: row.provinceName,
+      regencyName: row.regencyName,
+      districtName: row.districtName,
+      serviceCostPayer: 'buyer',
     },
     pool: {
       id: row.poolId,
@@ -182,5 +218,6 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
     totals,
     offers,
     batches,
+    serviceAssignments,
   }
 }

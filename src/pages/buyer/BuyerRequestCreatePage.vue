@@ -114,6 +114,9 @@ async function submit() {
         <select v-model="providerId" class="h-11 rounded-md border border-border px-3"><option value="">Pilih perusahaan</option><option v-for="item in providers" :key="item.id" :value="item.id">{{ item.companyName }}</option></select>
         <button type="button" class="h-11 rounded-md border border-primary px-4 text-sm font-semibold text-primary" @click="addAssignment">Tambahkan</button>
         <p v-if="assignments.length" class="text-sm text-muted-strong md:col-span-3">Dipilih: {{ assignments.map((item) => item.serviceType).join(', ') }}</p>
+        <p class="rounded-md bg-primary-soft/40 p-3 text-xs text-primary md:col-span-3">
+          Biaya Service Provider/logistik ditanggung Buyer dan dicatat terpisah dari harga hasil panen.
+        </p>
       </div>
       <label class="space-y-1 md:col-span-2"><span class="text-sm font-semibold">Catatan</span><textarea v-model="form.notes" rows="3" class="w-full rounded-md border border-border px-3 py-2" /></label>
       <div class="md:col-span-2"><button type="submit" :disabled="submitting" class="h-11 rounded-md bg-primary px-5 text-sm font-semibold text-on-primary disabled:opacity-50">{{ submitting ? 'Menyimpan...' : 'Buat RFQ dan PanenPool' }}</button></div>
