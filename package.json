@@ -21,6 +21,7 @@
     "db:init": "tsx scripts/db-init.ts",
     "db:reset": "tsx scripts/db-init.ts --reset",
     "db:verify": "tsx scripts/verify-demo-data.ts",
+    "api:verify": "tsx scripts/verify-v12-api.ts",
     "ui:check": "tsx scripts/ui-check.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"

@@ -7,10 +7,15 @@ import {
   groupChatMembers,
   groupChatMessages,
   groupChats,
+  panenPools,
+  ratings,
   regions,
   requestServiceAssignments,
+  serviceBookings,
   serviceOfferings,
   serviceProviderProfiles,
+  serviceReports,
+  supplierOffers,
   users,
 } from '../server/db/schema'
 
@@ -47,20 +52,23 @@ equals('jumlah user per role', overview.counts.usersByRole, {
 })
 equals('jumlah wilayah referensi', overview.counts.regions, 9)
 equals('jumlah komoditas', overview.counts.commodities, 1)
-equals('jumlah request', overview.counts.requests, 1)
-equals('jumlah pool', overview.counts.pools, 1)
-equals('jumlah offer', overview.counts.offers, 3)
-equals('jumlah batch', overview.counts.batches, 3)
-equals('jumlah inspeksi', overview.counts.inspections, 3)
+equals('jumlah request', overview.counts.requests, 3)
+equals('jumlah pool', overview.counts.pools, 3)
+equals('jumlah offer', overview.counts.offers, 6)
+equals('jumlah batch', overview.counts.batches, 5)
+equals('jumlah inspeksi', overview.counts.inspections, 5)
 equals('jumlah provider', overview.counts.providers, 4)
 equals('jumlah offering', overview.counts.offerings, 5)
 equals('jumlah penugasan layanan', overview.counts.requestServiceAssignments, 2)
-equals('jumlah service request', overview.counts.serviceRequests, 1)
-equals('jumlah quotation', overview.counts.quotations, 1)
-equals('jumlah booking', overview.counts.bookings, 1)
+equals('jumlah service request', overview.counts.serviceRequests, 3)
+equals('jumlah quotation', overview.counts.quotations, 3)
+equals('jumlah booking', overview.counts.bookings, 3)
 equals('jumlah group chat', overview.counts.groupChats, 1)
 equals('jumlah anggota group chat', overview.counts.groupChatMembers, 2)
 equals('jumlah pesan group chat', overview.counts.groupChatMessages, 4)
+equals('jumlah rating', overview.counts.ratings, 4)
+equals('jumlah transaksi pool tertutup', overview.counts.closedPools, 2)
+equals('jumlah booking tertutup', overview.counts.closedBookings, 2)
 
 check('ringkasan pool demo tersedia', summary !== null)
 
@@ -317,6 +325,104 @@ check(
   'pesan chat melibatkan kedua anggota',
   new Set(messageRows.map((message) => message.senderUserId)).size === 2,
 )
+
+const poolRows = await db
+  .select({
+    id: panenPools.id,
+    status: panenPools.status,
+    closedAt: panenPools.closedAt,
+  })
+  .from(panenPools)
+  .orderBy(asc(panenPools.id))
+
+const mainPool = poolRows.find((pool) => pool.id === DEMO_POOL_ID)
+check('skenario utama tidak ditutup', mainPool?.closedAt === null)
+equals('status pool tertutup selesai', poolRows.find((pool) => pool.id.endsWith('5502'))?.status, 'completed')
+check('pool tertutup selesai punya closed_at', Boolean(poolRows.find((pool) => pool.id.endsWith('5502'))?.closedAt))
+equals('status pool tertutup batal', poolRows.find((pool) => pool.id.endsWith('5503'))?.status, 'cancelled')
+check('pool tertutup batal punya closed_at', Boolean(poolRows.find((pool) => pool.id.endsWith('5503'))?.closedAt))
+
+const bookingRows = await db
+  .select({ id: serviceBookings.id, status: serviceBookings.status, closedAt: serviceBookings.closedAt })
+  .from(serviceBookings)
+  .orderBy(asc(serviceBookings.id))
+
+check('booking utama belum ditutup', bookingRows.find((booking) => booking.id.endsWith('cc01'))?.closedAt === null)
+equals(
+  'booking tertutup selesai',
+  bookingRows.filter((booking) => booking.status === 'completed').length,
+  2,
+)
+check(
+  'semua booking completed punya closed_at',
+  bookingRows
+    .filter((booking) => booking.status === 'completed')
+    .every((booking) => booking.closedAt !== null),
+)
+
+const ratingRows = await db
+  .select({
+    id: ratings.id,
+    reviewerUserId: ratings.reviewerUserId,
+    reviewedUserId: ratings.reviewedUserId,
+    reviewType: ratings.reviewType,
+    relatedOfferId: ratings.relatedOfferId,
+    relatedBookingId: ratings.relatedBookingId,
+    score: ratings.score,
+  })
+  .from(ratings)
+  .orderBy(asc(ratings.id))
+
+equals('jumlah rating demo', ratingRows.length, 4)
+check(
+  'rating hanya untuk transaksi completed dan bukan diri sendiri',
+  ratingRows.every((rating) => rating.reviewerUserId !== rating.reviewedUserId),
+)
+check(
+  'rating memakai tepat satu aktivitas',
+  ratingRows.every((rating) => (rating.relatedOfferId === null) !== (rating.relatedBookingId === null)),
+)
+check(
+  'skor rating 1-5',
+  ratingRows.every((rating) => rating.score >= 1 && rating.score <= 5),
+)
+equals(
+  'arah rating demo',
+  ratingRows.map((rating) => rating.reviewType).sort(),
+  ['buyer', 'service_provider', 'supplier', 'supplier'],
+)
+check(
+  'minimal satu counterparty belum dinilai',
+  bookingRows.some(
+    (booking) =>
+      booking.status === 'completed' &&
+      !ratingRows.some((rating) => rating.relatedBookingId === booking.id),
+  ) &&
+    ratingRows.some(
+      (rating) => rating.reviewType === 'buyer' && rating.relatedOfferId?.endsWith('6604'),
+    ) &&
+    !ratingRows.some(
+      (rating) =>
+        rating.reviewType === 'buyer' && rating.relatedOfferId?.endsWith('6605'),
+    ),
+)
+
+const cancelledOfferRows = await db
+  .select({ id: supplierOffers.id, status: supplierOffers.status })
+  .from(supplierOffers)
+  .where(eq(supplierOffers.id, '66666666-6666-4666-8666-666666666606'))
+  .limit(1)
+equals('offer transaksi batal', cancelledOfferRows[0]?.status, 'cancelled')
+check(
+  'transaksi batal tidak memiliki rating',
+  !ratingRows.some((rating) => rating.relatedOfferId === cancelledOfferRows[0]?.id),
+)
+
+const acceptedReportRows = await db
+  .select({ id: serviceReports.id, status: serviceReports.status })
+  .from(serviceReports)
+  .where(eq(serviceReports.status, 'accepted'))
+equals('laporan layanan diterima', acceptedReportRows.length, 2)
 
 const failed = results.filter((result) => !result.ok)
 

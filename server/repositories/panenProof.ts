@@ -22,6 +22,7 @@ import {
   users,
 } from '../db/schema'
 import { getPoolSummary } from './poolSummary'
+import { getProfilePreviews } from './profiles'
 
 type BatchRow = Awaited<ReturnType<typeof selectBatchRows>>[number]
 
@@ -38,6 +39,7 @@ function batchBaseQuery() {
       packagingCondition: supplyBatches.packagingCondition,
       photos: supplyBatches.photos,
       supplierProfileId: supplyBatches.supplierProfileId,
+      supplierUserId: supplierProfiles.userId,
       supplierName: supplierProfiles.supplierName,
       supplierLocation: supplierProfiles.location,
       supplierOfferId: supplyBatches.supplierOfferId,
@@ -88,6 +90,10 @@ async function loadInspections(batchIds: string[]): Promise<Map<string, Inspecti
     .where(inArray(qualityInspections.supplyBatchId, batchIds))
     .orderBy(desc(qualityInspections.inspectionDate), desc(qualityInspections.createdAt))
 
+  const inspectorPreviews = await getProfilePreviews(
+    rows.map((row) => row.inspectorUserId),
+  )
+
   for (const row of rows) {
     const list = result.get(row.supplyBatchId) ?? []
     list.push({
@@ -96,6 +102,7 @@ async function loadInspections(batchIds: string[]): Promise<Map<string, Inspecti
       inspectorUserId: row.inspectorUserId,
       inspectorName: row.inspectorName,
       inspectorCompany: row.inspectorCompany ?? null,
+      inspectorProfile: inspectorPreviews.get(row.inspectorUserId) ?? null,
       passedQuantity: row.passedQuantity,
       rejectedQuantity: row.rejectedQuantity,
       result: row.result ?? null,
@@ -114,6 +121,7 @@ async function loadInspections(batchIds: string[]): Promise<Map<string, Inspecti
 
 async function buildBatchDetails(rows: BatchRow[]): Promise<SupplyBatchDetailDto[]> {
   const inspectionsByBatch = await loadInspections(rows.map((row) => row.id))
+  const previews = await getProfilePreviews(rows.map((row) => row.supplierUserId))
 
   return rows.map((row) => {
     const inspections = inspectionsByBatch.get(row.id) ?? []
@@ -131,7 +139,9 @@ async function buildBatchDetails(rows: BatchRow[]): Promise<SupplyBatchDetailDto
       packagingCondition: row.packagingCondition ?? null,
       photos: row.photos ?? [],
       supplierProfileId: row.supplierProfileId,
+      supplierUserId: row.supplierUserId,
       supplierName: row.supplierName,
+      supplierProfile: previews.get(row.supplierUserId) ?? null,
       supplierLocation: row.supplierLocation ?? null,
       supplierOfferId: row.supplierOfferId,
       offerStatus: row.offerStatus,
@@ -147,8 +157,10 @@ async function buildBatchDetails(rows: BatchRow[]): Promise<SupplyBatchDetailDto
       grade: latest?.grade ?? null,
       notes: latest?.notes ?? null,
       inspectionDate: latest?.inspectionDate ?? null,
+      inspectorUserId: latest?.inspectorUserId ?? null,
       inspectorName: latest?.inspectorName ?? null,
       inspectorCompany: latest?.inspectorCompany ?? null,
+      inspectorProfile: latest?.inspectorProfile ?? null,
       inspectionPhotos: latest?.photos ?? [],
       inspectionStatus: latest?.status ?? null,
       standardSnapshot: latest?.standardSnapshot ?? null,

@@ -333,18 +333,18 @@ Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan a
 
 ### Riwayat, rating, dan profil (v1.2)
 
-- [ ] Transaksi tertutup (`completed`/`cancelled`) tampil di riwayat Buyer, Supplier, dan Provider sesuai perannya.
-- [ ] Transaksi `cancelled` tetap tampil dengan badge **Dibatalkan**, read-only, tanpa rating.
-- [ ] Buyer memiliki halaman riwayat dengan tab PanenPool dan Layanan.
-- [ ] Supplier dan Provider memiliki halaman riwayat dengan hasil akhir transaksi sesuai perannya.
-- [ ] Rating opsional bintang 1-5 + pesan opsional tersedia untuk transaksi `completed`.
-- [ ] Rating dapat dilihat semua pengguna yang login, menampilkan rata-rata bintang + jumlah rating + daftar rating.
-- [ ] Setiap pengguna non-admin memiliki halaman profil.
-- [ ] Preview counterparty menampilkan rating di depan sebelum tombol/detail profil.
-- [ ] Profil Buyer dapat dibuka dari request oleh Supplier; profil Supplier dapat dibuka dari offer/dialog accept-reject oleh Buyer; profil Provider dapat dibuka dari picker/direktori oleh Buyer.
-- [ ] Kontak dan alamat detail digate berdasarkan hubungan transaksi; email tidak pernah tampil publik; admin tidak memiliki profil publik.
-- [ ] (v1.2) Seed transaksi tertutup `completed` dan `cancelled` beserta rating demo tersedia.
-- [ ] (v1.2) Minimal satu counterparty demo belum memiliki rating untuk menunjukkan sifat opsional.
+- [x] Transaksi tertutup (`completed`/`cancelled`) tampil di riwayat Buyer, Supplier, dan Provider sesuai perannya.
+- [x] Transaksi `cancelled` tetap tampil dengan badge **Dibatalkan**, read-only, tanpa rating.
+- [x] Buyer memiliki halaman riwayat dengan tab PanenPool dan Layanan.
+- [x] Supplier dan Provider memiliki halaman riwayat dengan hasil akhir transaksi sesuai perannya.
+- [x] Rating opsional bintang 1-5 + pesan opsional tersedia untuk transaksi `completed`.
+- [x] Rating dapat dilihat semua pengguna yang login, menampilkan rata-rata bintang + jumlah rating + daftar rating.
+- [x] Setiap pengguna non-admin memiliki halaman profil.
+- [x] Preview counterparty menampilkan rating di depan sebelum tombol/detail profil.
+- [x] Profil Buyer dapat dibuka dari request oleh Supplier; profil Supplier dapat dibuka dari offer/dialog accept-reject oleh Buyer; profil Provider dapat dibuka dari picker/direktori oleh Buyer.
+- [x] Kontak dan alamat detail digate berdasarkan hubungan transaksi; email tidak pernah tampil publik; admin tidak memiliki profil publik.
+- [x] (v1.2) Seed transaksi tertutup `completed` dan `cancelled` beserta rating demo tersedia.
+- [x] (v1.2) Minimal satu counterparty demo belum memiliki rating untuk menunjukkan sifat opsional.
 
 ## 4.2 P1 â€” Dikerjakan hanya jika P0 stabil
 
@@ -687,9 +687,9 @@ Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Se
 - [x] (v1.1) Request dengan Service Provider menyimpan satu perusahaan per kategori layanan.
 - [x] (v1.1) Filter Supplier (wilayah, minimum, total, pencarian) dapat dikombinasikan dan di-reset.
 - [x] (v1.1) Penanggung biaya Service Provider/logistik jelas dan biaya layanan terpisah dari harga hasil panen.
-- [ ] (v1.2) Detail request Supplier menampilkan preview profil Buyer dengan rating di depan sebelum detail profil.
-- [ ] (v1.2) Daftar offer Buyer dan dialog accept/reject menampilkan rating Supplier + link profil sebelum aksi.
-- [ ] (v1.2) Picker Service Provider menampilkan rating + link profil Provider sebelum dipilih.
+- [x] (v1.2) Detail request Supplier menampilkan preview profil Buyer dengan rating di depan sebelum detail profil.
+- [x] (v1.2) Daftar offer Buyer dan dialog accept/reject menampilkan rating Supplier + link profil sebelum aksi.
+- [x] (v1.2) Picker Service Provider menampilkan rating + link profil Provider sebelum dipilih.
 
 ---
 
@@ -787,7 +787,7 @@ Buyer dapat melihat hasil QC total dan detail per batch; Supplier dapat melihat 
 - [x] Total rejected = 180 kg.
 - [x] Pass rate = 91%.
 - [x] Angka ringkasan sama dengan jumlah detail batch.
-- [ ] (v1.2) Baris batch menampilkan rating badge + link profil inspector/provider jika tersedia.
+- [x] (v1.2) Baris batch menampilkan rating badge + link profil inspector/provider jika tersedia.
 
 ---
 
@@ -841,8 +841,8 @@ Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan mel
 - [x] (v1.1) Provider hanya melihat request yang memilih layanannya.
 - [x] (v1.1) Relasi request - kategori layanan - perusahaan tersimpan dan tampil konsisten.
 - [x] (v1.1) Request tanpa Service Provider tidak memunculkan penugasan.
-- [ ] (v1.2) Direktori/detail Provider menampilkan rating di kartu + link profil; Buyer dapat melihat profil Provider sebelum memilih.
-- [ ] (v1.2) Booking/riwayat layanan menampilkan rating Provider dan status laporan yang konsisten di Buyer dan Provider.
+- [x] (v1.2) Direktori/detail Provider menampilkan rating di kartu + link profil; Buyer dapat melihat profil Provider sebelum memilih.
+- [x] (v1.2) Booking/riwayat layanan menampilkan rating Provider dan status laporan yang konsisten di Buyer dan Provider.
 
 ---
 
@@ -860,55 +860,55 @@ Buyer dapat menemukan provider, meminta quotation, menyetujui quotation, dan mel
 
 ### A. Database dan seed
 
-- [ ] P6R.1 Tambah kolom `closed_at` (nullable) pada `panen_pools` dan `service_bookings` beserta index untuk query riwayat.
-- [ ] P6R.2 Buat tabel `ratings` (`score` 1-5, `message` opsional maks 500 karakter, `review_type` supplier/buyer/service_provider, `related_offer_id`/`related_booking_id`, unique per reviewer per aktivitas, check target/score/self-rating).
-- [ ] P6R.3 Seed transaksi tertutup `completed`: request/pool tambahan, 2 supplier, batch + inspeksi, 1 booking provider `completed` + laporan diterima.
-- [ ] P6R.4 Seed transaksi tertutup `cancelled`: request/pool tambahan dengan 1 offer `cancelled`, tanpa rating.
-- [ ] P6R.5 Seed rating demo: Buyer menilai 2 supplier dan 1 provider, Supplier menilai Buyer, dan minimal satu counterparty dibiarkan belum dinilai.
-- [ ] P6R.6 Perbarui `scripts/db-init.ts`, `scripts/verify-demo-data.ts`, dan expected count untuk transaksi tertutup + rating tanpa menghapus pemeriksaan lama.
-- [ ] P6R.7 Pastikan skema mirror di `database/schema.sql` dan `server/db/schema.ts`; seed lama dan akun demo lama tidak berubah namanya.
+- [x] P6R.1 Tambah kolom `closed_at` (nullable) pada `panen_pools` dan `service_bookings` beserta index untuk query riwayat.
+- [x] P6R.2 Buat tabel `ratings` (`score` 1-5, `message` opsional maks 500 karakter, `review_type` supplier/buyer/service_provider, `related_offer_id`/`related_booking_id`, unique per reviewer per aktivitas, check target/score/self-rating).
+- [x] P6R.3 Seed transaksi tertutup `completed`: request/pool tambahan, 2 supplier, batch + inspeksi, 1 booking provider `completed` + laporan diterima.
+- [x] P6R.4 Seed transaksi tertutup `cancelled`: request/pool tambahan dengan 1 offer `cancelled`, tanpa rating.
+- [x] P6R.5 Seed rating demo: Buyer menilai 2 supplier dan 1 provider, Supplier menilai Buyer, dan minimal satu counterparty dibiarkan belum dinilai.
+- [x] P6R.6 Perbarui `scripts/db-init.ts`, `scripts/verify-demo-data.ts`, dan expected count untuk transaksi tertutup + rating tanpa menghapus pemeriksaan lama.
+- [x] P6R.7 Pastikan skema mirror di `database/schema.sql` dan `server/db/schema.ts`; seed lama dan akun demo lama tidak berubah namanya.
 
 ### B. Penutupan transaksi dan riwayat
 
-- [ ] P6R.8 Set `closed_at` sekali saat status transaksi menjadi `completed` atau `cancelled`; tolak mutasi setelah tutup dengan `409 CLOSED_TRANSACTION`.
-- [ ] P6R.9 Buat repository `history.ts` role-scoped: Buyer (pool + layanan), Supplier (kontribusi miliknya), Provider (booking miliknya).
-- [ ] P6R.10 Sediakan `GET /api/history`; angka memakai `shared/quantities.ts` dan `getPoolSummary` agar konsisten dengan PanenPool/PanenProof.
-- [ ] P6R.11 Buat halaman Riwayat Buyer dengan tab **PanenPool** dan **Layanan**.
-- [ ] P6R.12 Buat halaman Riwayat Supplier: metrik miliknya, batch/QC, rating diterima, CTA menilai Buyer.
-- [ ] P6R.13 Buat halaman Riwayat Provider: layanan, booking, laporan, rating diterima; tanpa CTA menilai Buyer.
-- [ ] P6R.14 Tampilkan transaksi `cancelled` dengan badge **Dibatalkan**, read-only, tanpa rating, namun tetap menampilkan hasil akhir yang tersedia.
-- [ ] P6R.15 Tambahkan filter status Selesai/Dibatalkan, urut `closed_at DESC`, pencarian judul/komoditas, empty/loading/error state, dan `DemoTag`.
+- [x] P6R.8 Set `closed_at` sekali saat status transaksi menjadi `completed` atau `cancelled`; tolak mutasi setelah tutup dengan `409 CLOSED_TRANSACTION`.
+- [x] P6R.9 Buat repository `history.ts` role-scoped: Buyer (pool + layanan), Supplier (kontribusi miliknya), Provider (booking miliknya).
+- [x] P6R.10 Sediakan `GET /api/history`; angka memakai `shared/quantities.ts` dan `getPoolSummary` agar konsisten dengan PanenPool/PanenProof.
+- [x] P6R.11 Buat halaman Riwayat Buyer dengan tab **PanenPool** dan **Layanan**.
+- [x] P6R.12 Buat halaman Riwayat Supplier: metrik miliknya, batch/QC, rating diterima, CTA menilai Buyer.
+- [x] P6R.13 Buat halaman Riwayat Provider: layanan, booking, laporan, rating diterima; tanpa CTA menilai Buyer.
+- [x] P6R.14 Tampilkan transaksi `cancelled` dengan badge **Dibatalkan**, read-only, tanpa rating, namun tetap menampilkan hasil akhir yang tersedia.
+- [x] P6R.15 Tambahkan filter status Selesai/Dibatalkan, urut `closed_at DESC`, pencarian judul/komoditas, empty/loading/error state, dan `DemoTag`.
 
 ### C. Rating
 
-- [ ] P6R.16 Buat repository `ratings.ts`: cek eligibility, simpan rating, daftar rating, rata-rata + jumlah rating, dan batch summary untuk counterparty.
-- [ ] P6R.17 Sediakan `GET /api/reviews/pending` untuk tugas rating pengguna login.
-- [ ] P6R.18 Sediakan `POST /api/reviews` dengan validasi: hanya transaksi `completed`, participant, bukan diri sendiri, `score` 1-5, pesan maks 500 karakter, satu rating per counterparty per aktivitas, `reviewed_user_id` diturunkan server.
-- [ ] P6R.19 Kembalikan `409` untuk rating ganda/transaksi belum selesai dan `403`/`404` untuk participant/target yang tidak sah.
-- [ ] P6R.20 Sediakan daftar rating yang dapat dilihat semua pengguna login (melalui profil target atau endpoint rating), tanpa email/kontak.
-- [ ] P6R.21 Buat komponen `RatingStars`, `RatingSummary`, dan `ReviewQueue`; rating boleh di-skip dan tetap opsional.
-- [ ] P6R.22 Tampilkan rating pada riwayat (diberikan/diterima) dengan format `4.5 (2 rating)`, serta empty state "Belum ada rating".
+- [x] P6R.16 Buat repository `ratings.ts`: cek eligibility, simpan rating, daftar rating, rata-rata + jumlah rating, dan batch summary untuk counterparty.
+- [x] P6R.17 Sediakan `GET /api/reviews/pending` untuk tugas rating pengguna login.
+- [x] P6R.18 Sediakan `POST /api/reviews` dengan validasi: hanya transaksi `completed`, participant, bukan diri sendiri, `score` 1-5, pesan maks 500 karakter, satu rating per counterparty per aktivitas, `reviewed_user_id` diturunkan server.
+- [x] P6R.19 Kembalikan `409` untuk rating ganda/transaksi belum selesai dan `403`/`404` untuk participant/target yang tidak sah.
+- [x] P6R.20 Sediakan daftar rating yang dapat dilihat semua pengguna login (melalui profil target atau endpoint rating), tanpa email/kontak.
+- [x] P6R.21 Buat komponen `RatingStars`, `RatingSummary`, dan `ReviewQueue`; rating boleh di-skip dan tetap opsional.
+- [x] P6R.22 Tampilkan rating pada riwayat (diberikan/diterima) dengan format `4.5 (2 rating)`, serta empty state "Belum ada rating".
 
 ### D. Profil pengguna dan privasi
 
-- [ ] P6P.1 Buat repository `profiles.ts` role-aware (buyer/supplier/provider) beserta statistik dan rating summary.
-- [ ] P6P.2 Sediakan `GET /api/profiles/me` dan `GET /api/profiles/:userId`; semua role login dapat membuka profil non-admin; admin/ID tidak dikenal menghasilkan `404`.
-- [ ] P6P.3 Terapkan gating kontak server-side: `contact_person`, `phone`, dan alamat detail hanya untuk diri sendiri atau counterparty dengan hubungan transaksi (offer `accepted/committed/received` untuk supplier-buyer, booking/request untuk buyer-provider). Email tidak pernah dikirim.
-- [ ] P6P.4 Buat `UserProfilePage.vue` untuk `/app/profile` dan `/app/profile/:userId`; rating menjadi blok pertama sebelum detail profil; profil read-only pada MVP.
-- [ ] P6P.5 Tambahkan item navigasi **Profil** untuk Buyer, Supplier, dan Provider.
-- [ ] P6P.6 Buat `ProfilePreviewCard` dengan urutan rating-first: nama/role/verifikasi, rating, ringkasan, tombol Lihat profil, baru detail lain.
-- [ ] P6P.7 Integrasikan preview Buyer + rating + link profil pada daftar/detail request Supplier.
-- [ ] P6P.8 Integrasikan preview Supplier + rating + link profil pada daftar offer Buyer dan dialog accept/reject.
-- [ ] P6P.9 Integrasikan preview Provider + rating + link profil pada picker Service Provider, direktori PanenPartner, dan detail provider.
-- [ ] P6P.10 Tambahkan rating badge + link profil counterparty pada riwayat dan PanenProof.
-- [ ] P6P.11 Pastikan tidak ada profil admin publik, tidak ada akses tanpa login, dan tidak ada email/telepon bocor di DTO manapun.
+- [x] P6P.1 Buat repository `profiles.ts` role-aware (buyer/supplier/provider) beserta statistik dan rating summary.
+- [x] P6P.2 Sediakan `GET /api/profiles/me` dan `GET /api/profiles/:userId`; semua role login dapat membuka profil non-admin; admin/ID tidak dikenal menghasilkan `404`.
+- [x] P6P.3 Terapkan gating kontak server-side: `contact_person`, `phone`, dan alamat detail hanya untuk diri sendiri atau counterparty dengan hubungan transaksi (offer `accepted/committed/received` untuk supplier-buyer, booking/request untuk buyer-provider). Email tidak pernah dikirim.
+- [x] P6P.4 Buat `UserProfilePage.vue` untuk `/app/profile` dan `/app/profile/:userId`; rating menjadi blok pertama sebelum detail profil; profil read-only pada MVP.
+- [x] P6P.5 Tambahkan item navigasi **Profil** untuk Buyer, Supplier, dan Provider.
+- [x] P6P.6 Buat `ProfilePreviewCard` dengan urutan rating-first: nama/role/verifikasi, rating, ringkasan, tombol Lihat profil, baru detail lain.
+- [x] P6P.7 Integrasikan preview Buyer + rating + link profil pada daftar/detail request Supplier.
+- [x] P6P.8 Integrasikan preview Supplier + rating + link profil pada daftar offer Buyer dan dialog accept/reject.
+- [x] P6P.9 Integrasikan preview Provider + rating + link profil pada picker Service Provider, direktori PanenPartner, dan detail provider.
+- [x] P6P.10 Tambahkan rating badge + link profil counterparty pada riwayat dan PanenProof.
+- [x] P6P.11 Pastikan tidak ada profil admin publik, tidak ada akses tanpa login, dan tidak ada email/telepon bocor di DTO manapun.
 
 ### E. QA, dokumentasi, dan rehearsal
 
-- [ ] P6R.23 Tambah unit test: eligibility rating, duplikat, transaksi batal, rata-rata + jumlah, kasus 1 buyer x 20 supplier (rating opsional/skip), dan isolasi riwayat per role.
-- [ ] P6R.24 Tambah API test: `401/403/404/409`, privasi kontak, rating hanya setelah `completed`, dan rating terlihat oleh pengguna login.
-- [ ] P6P.12 Tambah `ui:check` untuk urutan rating-first, badge Dibatalkan, empty rating, dan responsif halaman riwayat/profil (360-1440 px).
-- [ ] P6P.13 Perbarui `docs/checkpoint.md`, progress log roadmap, dan rehearsal demo v1.2.
+- [x] P6R.23 Tambah unit test: eligibility rating, duplikat, transaksi batal, rata-rata + jumlah, kasus 1 buyer x 20 supplier (rating opsional/skip), dan isolasi riwayat per role.
+- [x] P6R.24 Tambah API test: `401/403/404/409`, privasi kontak, rating hanya setelah `completed`, dan rating terlihat oleh pengguna login.
+- [x] P6P.12 Tambah `ui:check` untuk urutan rating-first, badge Dibatalkan, empty rating, dan responsif halaman riwayat/profil (360-1440 px).
+- [x] P6P.13 Perbarui `docs/checkpoint.md`, progress log roadmap, dan rehearsal demo v1.2.
 
 ### Deliverable
 
@@ -916,18 +916,18 @@ Riwayat transaksi tertutup untuk tiga role, rating opsional bintang 1-5 + pesan 
 
 ### Acceptance criteria
 
-- [ ] Setiap pengguna demo non-admin memiliki profil; admin tidak dapat dibuka sebagai profil publik.
-- [ ] Rating selalu tampil sebelum detail profil pada preview, dialog keputusan, dan halaman profil.
-- [ ] Riwayat Buyer, Supplier, dan Provider menampilkan transaksi `completed` dan `cancelled`.
-- [ ] Transaksi `cancelled` berbadge **Dibatalkan**, read-only, dan tidak menampilkan aksi rating.
-- [ ] Rating hanya dapat dibuat untuk transaksi `completed`; satu rating per counterparty per aktivitas; duplikat ditolak.
-- [ ] Rating dapat di-skip tanpa memblokir penutupan transaksi atau alur demo.
-- [ ] Rating menampilkan bintang 1-5, pesan opsional, rata-rata, dan jumlah rating kepada semua pengguna login.
-- [ ] Supplier melihat preview/profil Buyer dari request; Buyer melihat preview/profil Supplier dari offer dan dialog accept/reject; Buyer melihat preview/profil Provider dari picker/direktori.
-- [ ] Kontak dan alamat detail hanya tampil untuk diri sendiri atau counterparty dengan hubungan transaksi; email tidak pernah tampil.
-- [ ] Angka riwayat konsisten dengan PanenPool/PanenProof dan memakai `shared/quantities.ts`.
-- [ ] Landing page, route `/`, dan alur v1.1 tidak berubah perilakunya.
-- [ ] `npm run typecheck`, `npm run test`, `npm run build`, `npm run db:init`, `npm run db:verify`, dan `npm run ui:check` lolos.
+- [x] Setiap pengguna demo non-admin memiliki profil; admin tidak dapat dibuka sebagai profil publik.
+- [x] Rating selalu tampil sebelum detail profil pada preview, dialog keputusan, dan halaman profil.
+- [x] Riwayat Buyer, Supplier, dan Provider menampilkan transaksi `completed` dan `cancelled`.
+- [x] Transaksi `cancelled` berbadge **Dibatalkan**, read-only, dan tidak menampilkan aksi rating.
+- [x] Rating hanya dapat dibuat untuk transaksi `completed`; satu rating per counterparty per aktivitas; duplikat ditolak.
+- [x] Rating dapat di-skip tanpa memblokir penutupan transaksi atau alur demo.
+- [x] Rating menampilkan bintang 1-5, pesan opsional, rata-rata, dan jumlah rating kepada semua pengguna login.
+- [x] Supplier melihat preview/profil Buyer dari request; Buyer melihat preview/profil Supplier dari offer dan dialog accept/reject; Buyer melihat preview/profil Provider dari picker/direktori.
+- [x] Kontak dan alamat detail hanya tampil untuk diri sendiri atau counterparty dengan hubungan transaksi; email tidak pernah tampil.
+- [x] Angka riwayat konsisten dengan PanenPool/PanenProof dan memakai `shared/quantities.ts`.
+- [x] Landing page, route `/`, dan alur v1.1 tidak berubah perilakunya.
+- [x] `npm run typecheck`, `npm run test`, `npm run build`, `npm run db:init`, `npm run db:verify`, dan `npm run ui:check` lolos.
 
 ---
 
@@ -1526,7 +1526,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 
 > **Konvensi ceklis:** task dicentang setelah implementasi lolos pemeriksaan relevan. Jika QA
 > menemukan gap atau perilaku belum diuji, kembalikan ke `[ ]` sampai diperbaiki/diverifikasi.
-> Ringkasan terakhir per 24 Des 2026: **Fase 4 selesai untuk task P4 dan gap 4.5 ditutup; Fase 4.5 selesai untuk P4C.5/P4C.10/P4C.11; Fase 5 selesai untuk P5.1-P5.11; Fase 6 selesai untuk P6.1-P6.22 (termasuk P6.16-P6.22); Fase 7 dan Phase 6.5 (v1.2) belum dikerjakan.**
+> Ringkasan terakhir per 25 Des 2026: **Fase 4 selesai untuk task P4 dan gap 4.5 ditutup; Fase 4.5 selesai untuk P4C.5/P4C.10/P4C.11; Fase 5 selesai untuk P5.1-P5.11; Fase 6 selesai untuk P6.1-P6.22 (termasuk P6.16-P6.22); Phase 6.5 (v1.2) selesai untuk P6R.1-P6R.24 dan P6P.1-P6P.13; Fase 7 dan P7.23-P7.30 belum dikerjakan.**
 
 > **Snapshot historis (23 Des 2026):** P3.14-P3.19 selesai; fase 4 dan 4.5 belum dimulai saat itu.
 > Hasil cross-check terbaru dan gap yang ditemukan dicatat pada baris 24 Des 2026 di bawah.
@@ -1547,6 +1547,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 24 Des 2026 | 4 (gap) | P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50 + acceptance criteria terkait | `server/routes/{offers,pools,buyerRequests,providers}.ts`, `server/repositories/poolSummary.ts`, `shared/{dto,quantities,status}.ts`, halaman Buyer/Supplier/Provider; `npm run typecheck`, `npm run test` (57 tes), `npm run build` lolos; API test 33/33 pada DB uji sementara (termasuk uji konkurensi) |
 | 24 Des 2026 | 4.5 (gap) | P4C.5, P4C.10, P4C.11 + acceptance criteria terkait | `server/routes/{groupChats,buyerRequests}.ts`, `shared/status.ts`, `ChatDetailPage.vue`, `ChatListPage.vue`, `BuyerRequestDetailPage.vue`; API test 14/14 dan UI check chat 8/8 pada DB uji sementara; build lolos |
 | 24 Des 2026 | 5, 6 | P5.1-P5.11, P6.1-P6.22 + acceptance criteria terkait (tanpa item v1.2) | `server/routes/{batches,pools,buyerRequests,providers,serviceRequests,bookings}.ts`, `server/repositories/{panenProof,providers,serviceRequests,bookings}.ts`, `shared/{dto,schemas,quantities,status,workflow}.ts`, halaman Buyer/Supplier/Provider; `npm run typecheck`, `npm run test` (10 file, 67 tes), `npm run build` lolos; `npm run ui:check` 33/33; `npm run db:verify` 66/66; smoke API read-only 32/32; mutation flow 35/35 pada DB sementara |
+| 25 Des 2026 | 6.5 (v1.2) | P6R.1-P6R.24, P6P.1-P6P.13 + acceptance criteria v1.2 | `database/{schema.sql,seed.sql}`, `server/db/schema.ts`, `server/repositories/{history,ratings,profiles}.ts`, `server/routes/{history,reviews,profiles,pools,bookings,offers,batches,serviceRequests,buyerRequests,providers}.ts`, `shared/{dto,schemas,status,workflow,ratings}.ts`, halaman riwayat/profil + komponen rating/profile; `npm run typecheck`, 11 file/76 tes, `npm run build`, `npm run db:init`, `npm run db:verify` 86/86, API v1.2 43/43 (46/46 dengan mutasi), `npm run ui:check` 115/115 (360-1440) |
 
 **Verifikasi Phase 5 dan Phase 6 (24 Des 2026):**
 
@@ -1557,6 +1558,14 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 - `npm run ui:check` - 33/33 lolos di 390/768/1280 (landing, login, dashboard, guard role, logout, tanpa error konsol/overflow).
 - Smoke API read-only - 32/32 lolos: proof totals 2.000/1.820/180/91, tiga batch terpisah, supplier hanya melihat batch sendiri (403 batch lain), direktori + filter layanan/area, request/quotation/booking terhubung, penugasan dan request hanya untuk provider terpilih (403 untuk provider lain).
 - Mutation flow pada DB sementara - 35/35 lolos: create service request dengan/tanpa provider, assignment conflict 409, quotation provider, duplicate quotation 409, accept/reject quotation, booking dibuat otomatis dan konsisten di Buyer/Provider, transisi status booking, laporan pekerjaan, validasi `passed + rejected <= received` 400 dan permission inspeksi 403.
+
+**Verifikasi Phase 6.5 (25 Des 2026):**
+
+- `npm run typecheck` lolos; `npm run test` 11 file/76 tes; `npm run build` lolos.
+- `npm run db:init` menghasilkan 4 rating dan 2 transaksi tertutup; `npm run db:verify` 86/86 lolos.
+- `npm run api:verify` 43/43 lolos (401/403/404/409, isolasi role, rating completed-only, privasi kontak, email tidak bocor).
+- `npm run api:verify -- --mutate` 46/46 lolos (rating 201, pending hilang; `db:init` dijalankan ulang setelah tes).
+- `npm run ui:check` 115/115 lolos di 360/390/768/1280/1440; mencakup riwayat 3 role, badge **Dibatalkan**, empty rating, rating-first, preview counterparty, dan regresi landing/login/guard/logout.
 
 **Verifikasi Phase 3 v1.1 (23 Des 2026):**
 
@@ -1582,7 +1591,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 - Gap P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50 sudah ditutup pada 24 Des 2026 (kode + API test 33/33 pada DB uji sementara).
 - Gap P4C.5, P4C.10, P4C.11 sudah ditutup pada 24 Des 2026 (kode + API test 14/14 + UI chat 8/8 pada DB uji sementara); detail lama di `docs/PHASE_4_QA_CHECKLIST.md`.
 - Fase 5 (P5.1-P5.11) dan Fase 6 (P6.1-P6.22, termasuk P6.16-P6.22) sudah dikerjakan dan diverifikasi pada 24 Des 2026.
-- Fase 7 dan P7.16-P7.22 masih belum dikerjakan. Phase 6.5 (v1.2) sudah direncanakan; P6R.1-P6R.24 dan P6P.1-P6P.13 belum dikerjakan.
+- Fase 7 dan P7.16-P7.22 masih belum dikerjakan. Phase 6.5 (v1.2) selesai untuk P6R.1-P6R.24 dan P6P.1-P6P.13; P7.23-P7.30 belum dikerjakan.
 
 **Status task v1.1:**
 
@@ -1594,12 +1603,12 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 6 (ext) | P6.16-P6.22 | Penugasan layanan di dashboard Provider | Selesai (24 Des 2026; smoke 32/32, mutation 35/35 pada DB sementara) |
 | 7 (ext) | P7.16-P7.22 | QA, responsive, dan rehearsal fitur v1.1 | Belum dikerjakan |
 
-**Status task v1.2 (rencana, belum dikerjakan):**
+**Status task v1.2:**
 
 | Fase | Task | Cakupan | Status |
 |---|---|---|---|
-| 6.5 | P6R.1-P6R.24 | Skema `closed_at` + `ratings`, seed transaksi tertutup, riwayat 3 role, rating opsional, pending review, tes | Belum dikerjakan; menunggu Phase 4-6 stabil |
-| 6.5 | P6P.1-P6P.13 | Profil non-admin, privasi kontak, rating-first preview di titik keputusan, halaman profil, QA | Belum dikerjakan; menunggu Phase 4-6 stabil |
+| 6.5 | P6R.1-P6R.24 | Skema `closed_at` + `ratings`, seed transaksi tertutup, riwayat 3 role, rating opsional, pending review, tes | Selesai (25 Des 2026; `db:verify` 86/86, API 43/43, UI 115/115) |
+| 6.5 | P6P.1-P6P.13 | Profil non-admin, privasi kontak, rating-first preview di titik keputusan, halaman profil, QA | Selesai (25 Des 2026; rating-first & privasi terverifikasi) |
 | 7 | P7.23-P7.30 | QA dan rehearsal fitur v1.2 | Belum dikerjakan |
 
 ---
@@ -1674,15 +1683,15 @@ Jangan mengerjakan `P4C` sebelum accept/reject offer stabil. Jangan mengerjakan 
 
 **Checklist regresi v1.2 sebelum menutup Phase 6.5:**
 
-- [ ] `npm run typecheck`, `npm run test`, `npm run build` lolos.
-- [ ] `npm run db:init` dan `npm run db:verify` lolos; expected count baru tercatat eksplisit.
-- [ ] `npm run ui:check` lolos untuk riwayat, profil, preview rating-first, dan badge Dibatalkan.
-- [ ] Riwayat `completed` dan `cancelled` tampil di Buyer, Supplier, dan Provider.
-- [ ] Rating hanya bisa dibuat untuk transaksi `completed`; duplikat dan transaksi batal ditolak.
-- [ ] Rating dapat di-skip tanpa memblokir alur.
-- [ ] Rating tampil di depan detail profil pada semua titik akses.
-- [ ] Kontak/alamat detail tidak bocor tanpa relasi; email tidak pernah tampil; admin 404.
-- [ ] Landing page dan seluruh alur v1.1 tetap berjalan tanpa regresi.
+- [x] `npm run typecheck`, `npm run test`, `npm run build` lolos.
+- [x] `npm run db:init` dan `npm run db:verify` lolos; expected count baru tercatat eksplisit.
+- [x] `npm run ui:check` lolos untuk riwayat, profil, preview rating-first, dan badge Dibatalkan.
+- [x] Riwayat `completed` dan `cancelled` tampil di Buyer, Supplier, dan Provider.
+- [x] Rating hanya bisa dibuat untuk transaksi `completed`; duplikat dan transaksi batal ditolak.
+- [x] Rating dapat di-skip tanpa memblokir alur.
+- [x] Rating tampil di depan detail profil pada semua titik akses.
+- [x] Kontak/alamat detail tidak bocor tanpa relasi; email tidak pernah tampil; admin 404.
+- [x] Landing page dan seluruh alur v1.1 tetap berjalan tanpa regresi.
 
 ## 16.6 Urutan dependency v1.2
 

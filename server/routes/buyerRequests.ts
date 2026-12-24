@@ -25,6 +25,8 @@ import {
   users,
 } from '../db/schema'
 import { getPoolSummary } from '../repositories/poolSummary'
+import { getProfilePreviews } from '../repositories/profiles'
+import { getRatingSummaries } from '../repositories/ratings'
 import { listBookingSummaries } from '../repositories/bookings'
 import { listServiceRequests } from '../repositories/serviceRequests'
 import type { QuotationSummaryDto } from '../../shared/dto'
@@ -86,7 +88,9 @@ buyerRequestRoutes.get('/providers', async (c) => {
   const rows = await db
     .selectDistinct({
       id: serviceProviderProfiles.id,
+      userId: serviceProviderProfiles.userId,
       companyName: serviceProviderProfiles.companyName,
+      verificationStatus: serviceProviderProfiles.verificationStatus,
     })
     .from(serviceOfferings)
     .innerJoin(
@@ -103,7 +107,13 @@ buyerRequestRoutes.get('/providers', async (c) => {
       ),
     )
     .orderBy(serviceProviderProfiles.companyName)
-  return c.json({ data: rows })
+  const ratings = await getRatingSummaries(rows.map((row) => row.userId))
+  return c.json({
+    data: rows.map((row) => ({
+      ...row,
+      rating: ratings.get(row.userId) ?? { average: null, count: 0 },
+    })),
+  })
 })
 
 buyerRequestRoutes.get('/', async (c) => {
@@ -375,6 +385,7 @@ buyerRequestRoutes.get('/:id', async (c) => {
           serviceType: serviceRequests.serviceType,
           providerName: serviceProviderProfiles.companyName,
           providerProfileId: serviceQuotations.providerProfileId,
+          providerUserId: serviceProviderProfiles.userId,
           serviceRequestId: serviceQuotations.serviceRequestId,
           price: serviceQuotations.price,
           currency: serviceQuotations.currency,
@@ -392,11 +403,16 @@ buyerRequestRoutes.get('/:id', async (c) => {
         .where(eq(serviceRequests.panenPoolId, pool[0].id))
         .orderBy(desc(serviceQuotations.createdAt))
     : []
+  const quotationPreviews = await getProfilePreviews(
+    quotationRows.map((quotation) => quotation.providerUserId),
+  )
   const quotations: QuotationSummaryDto[] = quotationRows.map((quotation) => ({
     id: quotation.id,
     serviceType: quotation.serviceType,
     providerName: quotation.providerName,
     providerProfileId: quotation.providerProfileId,
+    providerUserId: quotation.providerUserId,
+    providerProfile: quotationPreviews.get(quotation.providerUserId) ?? null,
     serviceRequestId: quotation.serviceRequestId,
     price: quotation.price,
     currency: quotation.currency,
@@ -471,6 +487,13 @@ buyerRequestRoutes.post('/:id/close', async (c) => {
         .limit(1)
         .for('update')
       const pool = poolRows[0]
+      if (pool?.closedAt) {
+        throw new BuyerHttpError(
+          409,
+          'CLOSED_TRANSACTION',
+          'Transaksi sudah ditutup dan tidak dapat diubah.',
+        )
+      }
 
       await tx.update(buyerRequests).set({ status: 'closed' }).where(eq(buyerRequests.id, id))
       if (pool) {

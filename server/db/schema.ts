@@ -3,6 +3,7 @@ import type { AnyMySqlColumn } from 'drizzle-orm/mysql-core'
 import {
   boolean,
   char,
+  check,
   date,
   decimal,
   index,
@@ -12,9 +13,11 @@ import {
   primaryKey,
   text,
   timestamp,
+  tinyint,
   uniqueIndex,
   varchar,
 } from 'drizzle-orm/mysql-core'
+import { sql } from 'drizzle-orm'
 
 const uuidPk = () =>
   char('id', { length: 36 })
@@ -184,9 +187,13 @@ export const panenPools = mysqlTable(
       .notNull()
       .default('open'),
     intakeOpen: boolean('intake_open').notNull().default(true),
+    closedAt: timestamp('closed_at'),
     ...timestamps,
   },
-  (table) => [uniqueIndex('uq_panen_pools_request').on(table.buyerRequestId)],
+  (table) => [
+    uniqueIndex('uq_panen_pools_request').on(table.buyerRequestId),
+    index('idx_panen_pools_closed_at').on(table.closedAt),
+  ],
 )
 
 export const requestServiceAssignments = mysqlTable(
@@ -423,12 +430,14 @@ export const serviceBookings = mysqlTable(
       .notNull()
       .default('scheduled'),
     paymentStatus: varchar('payment_status', { length: 60 }),
+    closedAt: timestamp('closed_at'),
     ...timestamps,
   },
   (table) => [
     index('idx_service_bookings_provider').on(table.providerProfileId),
     index('idx_service_bookings_buyer').on(table.buyerProfileId),
     index('idx_service_bookings_pool').on(table.panenPoolId),
+    index('idx_service_bookings_closed_at').on(table.closedAt),
   ],
 )
 
@@ -488,6 +497,44 @@ export const serviceReports = mysqlTable(
     ...timestamps,
   },
   (table) => [index('idx_service_reports_booking').on(table.serviceBookingId)],
+)
+
+export const ratings = mysqlTable(
+  'ratings',
+  {
+    id: uuidPk(),
+    reviewerUserId: char('reviewer_user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reviewedUserId: char('reviewed_user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reviewType: mysqlEnum('review_type', ['supplier', 'buyer', 'service_provider']).notNull(),
+    relatedOfferId: char('related_offer_id', { length: 36 }).references(() => supplierOffers.id, {
+      onDelete: 'cascade',
+    }),
+    relatedBookingId: char('related_booking_id', { length: 36 }).references(
+      () => serviceBookings.id,
+      { onDelete: 'cascade' },
+    ),
+    score: tinyint('score', { unsigned: true }).notNull(),
+    message: varchar('message', { length: 500 }),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('uq_ratings_reviewer_offer').on(table.reviewerUserId, table.relatedOfferId),
+    uniqueIndex('uq_ratings_reviewer_booking').on(
+      table.reviewerUserId,
+      table.relatedBookingId,
+    ),
+    index('idx_ratings_reviewed').on(table.reviewedUserId, table.createdAt),
+    check('chk_ratings_score', sql`${table.score} between 1 and 5`),
+    check('chk_ratings_self', sql`${table.reviewerUserId} <> ${table.reviewedUserId}`),
+    check(
+      'chk_ratings_activity',
+      sql`(${table.relatedOfferId} is null) <> (${table.relatedBookingId} is null)`,
+    ),
+  ],
 )
 
 export const groupChats = mysqlTable(
@@ -558,3 +605,4 @@ export type SupplierOfferRow = typeof supplierOffers.$inferSelect
 export type SupplyBatchRow = typeof supplyBatches.$inferSelect
 export type QualityInspectionRow = typeof qualityInspections.$inferSelect
 export type ServiceBookingRow = typeof serviceBookings.$inferSelect
+export type RatingRow = typeof ratings.$inferSelect

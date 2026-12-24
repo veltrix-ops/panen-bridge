@@ -118,6 +118,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           component: () => import('../pages/chat/ChatDetailPage.vue'),
           meta: appMeta(['buyer'], 'Percakapan'),
         },
+        {
+          path: 'history',
+          name: 'buyer-history',
+          component: () => import('../pages/buyer/BuyerHistoryPage.vue'),
+          meta: appMeta(['buyer'], 'Riwayat pembeli'),
+        },
       ],
     },
     {
@@ -179,6 +185,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           component: () => import('../pages/chat/ChatDetailPage.vue'),
           meta: appMeta(['supplier'], 'Percakapan'),
         },
+        {
+          path: 'history',
+          name: 'supplier-history',
+          component: () => import('../pages/supplier/SupplierHistoryPage.vue'),
+          meta: appMeta(['supplier'], 'Riwayat pemasok'),
+        },
       ],
     },
     {
@@ -227,6 +239,40 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           name: 'provider-booking-detail',
           component: () => import('../pages/provider/ProviderBookingDetailPage.vue'),
           meta: appMeta(['service_provider'], 'Detail booking'),
+        },
+        {
+          path: 'history',
+          name: 'provider-history',
+          component: () => import('../pages/provider/ProviderHistoryPage.vue'),
+          meta: appMeta(['service_provider'], 'Riwayat mitra layanan'),
+        },
+      ],
+    },
+    {
+      path: '/app/profile',
+      component: AppLayout,
+      meta: appMeta(
+        ['buyer', 'supplier', 'service_provider', 'admin'],
+        'Profil pengguna',
+      ),
+      children: [
+        {
+          path: '',
+          name: 'profile-me',
+          component: () => import('../pages/profile/UserProfilePage.vue'),
+          meta: appMeta(
+            ['buyer', 'supplier', 'service_provider', 'admin'],
+            'Profil saya',
+          ),
+        },
+        {
+          path: ':userId',
+          name: 'profile-detail',
+          component: () => import('../pages/profile/UserProfilePage.vue'),
+          meta: appMeta(
+            ['buyer', 'supplier', 'service_provider', 'admin'],
+            'Profil pengguna',
+          ),
         },
       ],
     },

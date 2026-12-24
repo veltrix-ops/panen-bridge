@@ -13,6 +13,7 @@ import type {
 } from '../../shared/dto'
 import { db } from '../db/client'
 import {
+  buyerProfiles,
   buyerRequests,
   commodities,
   panenPools,
@@ -24,6 +25,7 @@ import {
   supplierProfiles,
   supplyBatches,
 } from '../db/schema'
+import { getProfilePreviews } from './profiles'
 
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')
@@ -40,6 +42,8 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       poolId: panenPools.id,
       poolStatus: panenPools.status,
       intakeOpen: panenPools.intakeOpen,
+      closedAt: panenPools.closedAt,
+      buyerUserId: buyerProfiles.userId,
       requestId: buyerRequests.id,
       title: buyerRequests.title,
       targetQuantity: buyerRequests.targetQuantity,
@@ -60,6 +64,7 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
     })
     .from(panenPools)
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .innerJoin(buyerProfiles, eq(buyerRequests.buyerProfileId, buyerProfiles.id))
     .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
     .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
@@ -90,6 +95,8 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
   const offerRows = await db
     .select({
       id: supplierOffers.id,
+      supplierProfileId: supplierOffers.supplierProfileId,
+      supplierUserId: supplierProfiles.userId,
       supplierName: supplierProfiles.supplierName,
       status: supplierOffers.status,
       offeredQuantity: supplierOffers.offeredQuantity,
@@ -106,6 +113,8 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       id: supplyBatches.id,
       offerId: supplyBatches.supplierOfferId,
       code: supplyBatches.batchCode,
+      supplierProfileId: supplyBatches.supplierProfileId,
+      supplierUserId: supplierProfiles.userId,
       supplierName: supplierProfiles.supplierName,
       status: supplyBatches.status,
       receivedQuantity: supplyBatches.receivedQuantity,
@@ -114,6 +123,11 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
     .innerJoin(supplierProfiles, eq(supplyBatches.supplierProfileId, supplierProfiles.id))
     .where(eq(supplyBatches.panenPoolId, poolId))
     .orderBy(supplyBatches.batchCode)
+
+  const previews = await getProfilePreviews([
+    row.buyerUserId,
+    ...offerRows.map((offer) => offer.supplierUserId),
+  ])
 
   const batchIds = batchRows.map((batch) => batch.id)
   const inspectionRows = batchIds.length
@@ -142,6 +156,8 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
     const dto: BatchBreakdownDto = {
       id: batch.id,
       code: batch.code,
+      supplierProfileId: batch.supplierProfileId,
+      supplierUserId: batch.supplierUserId,
       supplierName: batch.supplierName,
       status: batch.status,
       receivedQuantity: batch.receivedQuantity,
@@ -159,7 +175,10 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       .map((entry) => entry.dto)
     return {
       id: offer.id,
+      supplierProfileId: offer.supplierProfileId,
+      supplierUserId: offer.supplierUserId,
       supplierName: offer.supplierName,
+      supplierProfile: previews.get(offer.supplierUserId) ?? null,
       status: offer.status,
       offeredQuantity: offer.offeredQuantity,
       acceptedQuantity: offer.acceptedQuantity,
@@ -209,11 +228,14 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       regencyName: row.regencyName,
       districtName: row.districtName,
       serviceCostPayer: 'buyer',
+      buyerUserId: row.buyerUserId,
+      buyerProfile: previews.get(row.buyerUserId) ?? null,
     },
     pool: {
       id: row.poolId,
       status: row.poolStatus,
       intakeOpen: row.intakeOpen,
+      closedAt: row.closedAt ? row.closedAt.toISOString() : null,
     },
     totals,
     offers,

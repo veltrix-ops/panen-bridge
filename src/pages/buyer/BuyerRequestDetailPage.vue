@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import type { ServiceBookingSummaryDto, ServiceRequestSummaryDto } from '../../../shared/dto'
+import type {
+  ProfilePreviewDto,
+  ServiceBookingSummaryDto,
+  ServiceRequestSummaryDto,
+} from '../../../shared/dto'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatMoney } from '../../lib/format'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
+import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
 import { statusMeta } from '../../../shared/status'
 
 interface Assignment {
@@ -21,6 +26,8 @@ interface QuotationItem {
   serviceType: string
   providerName: string
   providerProfileId?: string
+  providerUserId?: string
+  providerProfile?: ProfilePreviewDto | null
   serviceRequestId?: string
   price: number
   currency: string
@@ -48,14 +55,23 @@ interface RequestDetail {
     useServiceProvider: boolean
   }
   summary: {
-    pool: { id: string; status: string; intakeOpen: boolean }
+    pool: { id: string; status: string; intakeOpen: boolean; closedAt: string | null }
     request: {
       provinceName: string | null
       regencyName: string | null
       districtName: string | null
     }
     totals: { committedQuantity: number; receivedQuantity: number; passedQuantity: number; shortfallQuantity: number }
-    offers: { id: string; supplierName: string; status: string; offeredQuantity: number; committedQuantity: number }[]
+    offers: {
+      id: string
+      supplierProfileId: string
+      supplierUserId: string
+      supplierName: string
+      supplierProfile: ProfilePreviewDto | null
+      status: string
+      offeredQuantity: number
+      committedQuantity: number
+    }[]
   } | null
   assignments: Assignment[]
   quotations: QuotationItem[]
@@ -219,6 +235,12 @@ onMounted(load)
               </div>
               <StatusBadge v-bind="statusMeta('quotation', quotation.status)" />
             </div>
+            <ProfilePreviewCard
+              v-if="quotation.providerProfile"
+              class="mt-3"
+              :profile="quotation.providerProfile"
+              compact
+            />
             <p v-if="quotation.scopeOfWork" class="mt-2 text-sm">{{ quotation.scopeOfWork }}</p>
             <ul v-if="quotation.costBreakdown" class="mt-2 list-disc pl-5 text-sm text-muted-strong">
               <li v-for="(amount, label) in quotation.costBreakdown" :key="label">{{ label }}: {{ formatMoney(amount, quotation.currency) }}</li>
@@ -251,6 +273,12 @@ onMounted(load)
                 v-if="quotationDecision?.id === quotation.id"
                 class="flex flex-wrap items-center gap-2 rounded-md border border-warning-soft bg-warning-soft/40 p-3 text-sm"
               >
+                <ProfilePreviewCard
+                  v-if="quotation.providerProfile"
+                  class="w-full"
+                  :profile="quotation.providerProfile"
+                  compact
+                />
                 <span>
                   Yakin {{ quotationDecision.action === 'accept' ? 'menerima' : 'menolak' }} quotation
                   {{ quotation.providerName }}?
@@ -453,8 +481,20 @@ onMounted(load)
               </div>
               <StatusBadge v-bind="statusMeta('offer', offer.status)" />
             </div>
+            <ProfilePreviewCard
+              v-if="offer.supplierProfile"
+              class="mt-3"
+              :profile="offer.supplierProfile"
+              compact
+            />
             <div v-if="offer.status === 'submitted' || offer.status === 'pending_approval'" class="mt-3">
               <div v-if="pendingDecision?.id === offer.id" class="flex flex-wrap items-center gap-2 rounded-md border border-warning-soft bg-warning-soft/40 p-3 text-sm">
+                <ProfilePreviewCard
+                  v-if="offer.supplierProfile"
+                  class="w-full"
+                  :profile="offer.supplierProfile"
+                  compact
+                />
                 <span>Yakin {{ pendingDecision.action === 'accept' ? 'menerima' : 'menolak' }} offer {{ offer.supplierName }}?</span>
                 <button type="button" class="rounded-md bg-primary px-3 py-1.5 font-semibold text-on-primary disabled:opacity-50" :disabled="actingId === offer.id" @click="act(offer.id, pendingDecision.action)">{{ actingId === offer.id ? 'Memproses...' : 'Ya, lanjutkan' }}</button>
                 <button type="button" class="rounded-md border border-border px-3 py-1.5" :disabled="actingId === offer.id" @click="pendingDecision = null">Batal</button>

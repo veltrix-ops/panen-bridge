@@ -63,10 +63,17 @@ try {
   const [chatRows] = await connection.query<mysql.RowDataPacket[]>(
     `SELECT COUNT(*) AS total FROM \`${databaseName}\`.group_chats`,
   )
+  const [ratingRows] = await connection.query<mysql.RowDataPacket[]>(
+    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.ratings`,
+  )
+  const [closedRows] = await connection.query<mysql.RowDataPacket[]>(
+    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.panen_pools WHERE closed_at IS NOT NULL`,
+  )
 
   console.log(
     `Selesai: ${userRows[0]?.total ?? 0} user demo, ${offerRows[0]?.total ?? 0} offer, ${batchRows[0]?.total ?? 0} batch, ` +
-      `${regionRows[0]?.total ?? 0} wilayah, ${assignmentRows[0]?.total ?? 0} penugasan, ${chatRows[0]?.total ?? 0} group chat.`,
+      `${regionRows[0]?.total ?? 0} wilayah, ${assignmentRows[0]?.total ?? 0} penugasan, ${chatRows[0]?.total ?? 0} group chat, ` +
+      `${ratingRows[0]?.total ?? 0} rating, ${closedRows[0]?.total ?? 0} transaksi tertutup.`,
   )
 } finally {
   await connection.end()

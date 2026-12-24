@@ -277,6 +277,19 @@ batchRoutes.post(
           .for('update')
         if (!lockedOffer[0]) throw new BatchHttpError(404, 'NOT_FOUND', 'Offer tidak ditemukan.')
 
+        const poolRows = await tx
+          .select({ closedAt: panenPools.closedAt })
+          .from(panenPools)
+          .where(eq(panenPools.id, lockedOffer[0].panenPoolId))
+          .limit(1)
+        if (poolRows[0]?.closedAt) {
+          throw new BatchHttpError(
+            409,
+            'CLOSED_TRANSACTION',
+            'Transaksi sudah ditutup dan tidak dapat diubah.',
+          )
+        }
+
         let batchCode = body.batchCode?.trim()
         if (batchCode) {
           const existing = await tx
@@ -372,6 +385,19 @@ batchRoutes.patch(
           .for('update')
         const batch = batchRows[0]
         if (!batch) throw new BatchHttpError(404, 'NOT_FOUND', 'Batch tidak ditemukan.')
+
+        const poolRows = await tx
+          .select({ closedAt: panenPools.closedAt })
+          .from(panenPools)
+          .where(eq(panenPools.id, batch.panenPoolId))
+          .limit(1)
+        if (poolRows[0]?.closedAt) {
+          throw new BatchHttpError(
+            409,
+            'CLOSED_TRANSACTION',
+            'Transaksi sudah ditutup dan tidak dapat diubah.',
+          )
+        }
 
         const inspectionRows = await tx
           .select({
@@ -510,6 +536,20 @@ batchRoutes.post(
           .for('update')
         const batch = batchRows[0]
         if (!batch) throw new BatchHttpError(404, 'NOT_FOUND', 'Batch tidak ditemukan.')
+
+        const poolRows = await tx
+          .select({ closedAt: panenPools.closedAt })
+          .from(panenPools)
+          .where(eq(panenPools.id, batch.panenPoolId))
+          .limit(1)
+        if (poolRows[0]?.closedAt) {
+          throw new BatchHttpError(
+            409,
+            'CLOSED_TRANSACTION',
+            'Transaksi sudah ditutup dan tidak dapat diubah.',
+          )
+        }
+
         if (batch.receivedQuantity <= 0) {
           throw new BatchHttpError(400, 'VALIDATION_ERROR', 'Catat penerimaan batch sebelum inspeksi mutu.')
         }

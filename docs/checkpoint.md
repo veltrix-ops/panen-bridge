@@ -1,6 +1,6 @@
 # checkpoint.md — Status Proyek
 
-> Diperbarui: 24 Desember 2026
+> Diperbarui: 25 Desember 2026
 > Acuan: `docs/PANENBRIDGE_MVP_ROADMAP.md` (Fase 0–7), `docs/PANENBRIDGE_PRODUCT_SPEC.md`
 
 ## Confirmed decisions
@@ -16,7 +16,7 @@
 | Konfigurasi lokal | `.env.docker` untuk app dan MySQL container; tidak membutuhkan MySQL host. Panduan: `docs/RUN_LOCAL.md` | Disetujui |
 | Dev runner | `dev:api` memakai `tsx server/index.ts` (tanpa watch) karena `tsx watch` macet di bawah `concurrently` pada Windows; proxy Vite memakai `127.0.0.1` | Diperbaiki 21 Des 2026 |
 | CSRF origin | Request same-origin selalu diizinkan (mendukung `serve` di 8787); `APP_ORIGIN` hanya untuk origin tambahan | Diperbaiki 21 Des 2026 |
-| Cakupan | Landing + Fase 1–3 selesai; Fase 4/4.5 gap QA sudah ditutup; Fase 5 dan Fase 6 selesai (tanpa v1.2); Fase 7 belum | Disetujui |
+| Cakupan | Landing + Fase 1–3 selesai; Fase 4/4.5 gap QA sudah ditutup; Fase 5, Fase 6, dan Phase 6.5 (v1.2) selesai; Fase 7 belum | Disetujui |
 
 ## Status fase (roadmap)
 
@@ -29,8 +29,9 @@
 | 4 — PanenPool | **Sebagian** | RFQ dan halaman tersedia; status target/locking, tampilan wilayah, filter quantity, dan validasi provider masih perlu diperbaiki/diverifikasi |
 | 4.5 — Group Chat | **Sebagian** | Daftar/pesan dan otorisasi anggota berjalan; konteks percakapan, syarat offer saat membuat chat, serta banyak chat per request masih gap |
 | 5 — PanenProof | **Selesai** | P5.1–P5.11: batch & inspeksi, halaman Proof Buyer, batch/QC Supplier, validasi kuantitas, total 2.000/1.820/180/91% |
-| 6 — PanenPartner | **Selesai** | P6.1–P6.22 (termasuk v1.1): direktori & detail provider, service request terhubung PanenPool, quotation, accept/reject, booking, status & laporan, penugasan provider; item v1.2 belum |
-| 7 — Polish & QA | **Belum** | Rehearsal demo & paket presentasi belum |
+| 6 — PanenPartner | **Selesai** | P6.1–P6.22 (termasuk v1.1): direktori & detail provider, service request terhubung PanenPool, quotation, accept/reject, booking, status & laporan, penugasan provider |
+| 6.5 — Riwayat, rating, profil (v1.2) | **Selesai** | P6R.1–P6R.24 dan P6P.1–P6P.13: `closed_at`, tabel `ratings`, riwayat 3 role, rating opsional, pending review, profil non-admin rating-first, privasi kontak; `db:verify` 86/86, API 43/43, UI 115/115 |
+| 7 — Polish & QA | **Belum** | P7.23–P7.30 (QA & rehearsal v1.2) dan rehearsal demo & paket presentasi belum |
 
 ## Verifikasi (23 Des 2026)
 
@@ -70,9 +71,22 @@
 | Mutation flow DB sementara | 35/35 lolos (assignment conflict, quotation, accept/reject, booking otomatis, status/report, validasi inspeksi & permission) |
 | Catatan | Data utama sesuai seed (`db:verify` 66/66); mutation test memakai database sementara yang dihapus setelah tes |
 
+## Verifikasi Phase 6.5 (25 Des 2026)
+
+| Perintah/Pemeriksaan | Hasil |
+|---|---|
+| `npm run typecheck` | Lolos |
+| `npm run test` | 11 file, **76 tes lolos** (termasuk `shared/ratings.spec.ts`, workflow transaksi tertutup) |
+| `npm run build` | Lolos |
+| `npm run db:init` | 9 user, 6 offer, 5 batch, 9 wilayah, 2 penugasan, 1 group chat, 4 rating, 2 transaksi tertutup |
+| `npm run db:verify` | **86/86** pemeriksaan lolos (skenario utama tetap aktif, 2 pool/2 booking tertutup, 4 rating) |
+| `npm run api:verify` | **43/43** lolos (read-only: 401/403/404/409, isolasi role, privasi kontak, rating terlihat) |
+| `npm run api:verify -- --mutate` | **46/46** lolos (rating transaksi completed 201, pending hilang; DB di-reset setelah tes) |
+| `npm run ui:check` | **115/115** lolos di 360/390/768/1280/1440 (riwayat, profil, badge Dibatalkan, empty rating, rating-first, preview counterparty, tanpa overflow) |
+| Catatan | `api:verify` memakai DB seed dan login demo; jalankan `npm run db:init` setelah mode `--mutate` |
+
 ## Known gaps / next steps
 
-1. Fase 7: rehearsal browser penuh, aksesibilitas menyeluruh, paket presentasi.
-2. Phase 6.5 (v1.2): riwayat transaksi, rating, profil, dan task P6R/P6P belum dikerjakan.
-3. Upload foto batch tetap placeholder sampai storage ditentukan.
-4. Jangan commit `.env`; kredensial database hanya lokal.
+1. Fase 7: P7.23–P7.30 (QA dan rehearsal v1.2), rehearsal browser penuh, aksesibilitas menyeluruh, paket presentasi.
+2. Upload foto batch tetap placeholder sampai storage ditentukan.
+3. Jangan commit `.env`; kredensial database hanya lokal.

@@ -8,6 +8,7 @@ import type {
   ProviderDirectoryMetaDto,
   ProviderLocationDto,
   ProviderOfferingDto,
+  RatingSummaryDto,
 } from '../../shared/dto'
 import { db } from '../db/client'
 import {
@@ -22,6 +23,8 @@ import {
   users,
 } from '../db/schema'
 import { listBookingSummaries } from './bookings'
+import { canViewContact } from './profiles'
+import { getRatingSummaries } from './ratings'
 import { listServiceRequests } from './serviceRequests'
 
 const provinceRegion = alias(regions, 'province_region')
@@ -136,6 +139,8 @@ function buildDirectoryItem(
   row: ProviderBaseRow,
   offerings: ProviderOfferingDto[],
   locations: ProviderLocationDto[],
+  rating: RatingSummaryDto,
+  revealAddress = false,
 ): ProviderDirectoryItemDto {
   const prices = offerings
     .map((offering) => offering.indicativePrice)
@@ -148,16 +153,21 @@ function buildDirectoryItem(
 
   return {
     id: row.id,
+    userId: row.userId,
     companyName: row.companyName,
     description: row.description ?? null,
     verificationStatus: row.verificationStatus,
+    rating,
     serviceTypes: uniqueStrings(offerings.map((offering) => offering.serviceType)),
     coverageAreas,
     supportedCommodities: uniqueStrings(
       offerings.flatMap((offering) => offering.supportedCommodities),
     ),
     offerings,
-    locations,
+    locations: locations.map((location) => ({
+      ...location,
+      address: revealAddress ? location.address : null,
+    })),
     indicativePriceMin: prices.length ? Math.min(...prices) : null,
     indicativePriceMax: prices.length ? Math.max(...prices) : null,
   }
@@ -244,12 +254,20 @@ export async function listProviderDirectory(
     .where(activeProviderCondition)
     .orderBy(serviceProviderProfiles.companyName)
   const { offeringsByProvider, locationsByProvider } = await loadProviderAggregates(rows)
+  const ratings = await getRatingSummaries(rows.map((row) => row.userId))
 
   const allItems: ProviderDirectoryItemDto[] = []
   for (const row of rows) {
     const offerings = offeringsByProvider.get(row.id) ?? []
     if (offerings.length === 0) continue
-    allItems.push(buildDirectoryItem(row, offerings, locationsByProvider.get(row.id) ?? []))
+    allItems.push(
+      buildDirectoryItem(
+        row,
+        offerings,
+        locationsByProvider.get(row.id) ?? [],
+        ratings.get(row.userId) ?? { average: null, count: 0 },
+      ),
+    )
   }
 
   const meta = buildMeta(allItems)
@@ -257,22 +275,32 @@ export async function listProviderDirectory(
   return { items, meta }
 }
 
-export async function getProviderDetail(id: string): Promise<ProviderDetailDto | null> {
+export async function getProviderDetail(
+  id: string,
+  viewer: { id: string; role: 'buyer' | 'supplier' | 'service_provider' | 'admin' },
+): Promise<ProviderDetailDto | null> {
   const rows = await providerBaseQuery()
     .where(and(activeProviderCondition, eq(serviceProviderProfiles.id, id)))
     .limit(1)
   const row = rows[0]
   if (!row) return null
   const { offeringsByProvider, locationsByProvider } = await loadProviderAggregates(rows)
+  const [ratings, contactVisible] = await Promise.all([
+    getRatingSummaries([row.userId]),
+    canViewContact(viewer.id, row.userId, viewer.role, 'service_provider'),
+  ])
   const item = buildDirectoryItem(
     row,
     offeringsByProvider.get(row.id) ?? [],
     locationsByProvider.get(row.id) ?? [],
+    ratings.get(row.userId) ?? { average: null, count: 0 },
+    contactVisible,
   )
   return {
     ...item,
-    contactPerson: row.contactPerson,
-    phone: row.phone,
+    contactPerson: contactVisible ? row.contactPerson : null,
+    phone: contactVisible ? row.phone : null,
+    contactVisible,
   }
 }
 

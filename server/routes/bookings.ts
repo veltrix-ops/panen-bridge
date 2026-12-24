@@ -19,6 +19,7 @@ import { createServiceReportSchema, updateBookingStatusSchema } from '../../shar
 import {
   canProviderUpdateBookingStatus,
   canSubmitReportForStatus,
+  isTerminalBookingStatus,
 } from '../../shared/workflow'
 
 class BookingHttpError extends Error {
@@ -105,7 +106,7 @@ bookingRoutes.get('/', async (c) => {
 bookingRoutes.get('/:id', async (c) => {
   const id = c.req.param('id')
   const user = c.get('user')!
-  const detail = await getBookingDetail(id)
+  const detail = await getBookingDetail(id, { id: user.id, role: user.role })
   if (!detail) {
     return c.json({ error: { code: 'NOT_FOUND', message: 'Booking tidak ditemukan.' } }, 404)
   }
@@ -159,6 +160,13 @@ bookingRoutes.patch(
         if (booking.providerProfileId !== profile.id) {
           throw new BookingHttpError(403, 'FORBIDDEN', 'Booking ini bukan milik perusahaan Anda.')
         }
+        if (booking.closedAt) {
+          throw new BookingHttpError(
+            409,
+            'CLOSED_TRANSACTION',
+            'Transaksi sudah ditutup dan tidak dapat diubah.',
+          )
+        }
         if (!canProviderUpdateBookingStatus(booking.status, body.status)) {
           throw new BookingHttpError(
             409,
@@ -182,11 +190,14 @@ bookingRoutes.patch(
         }
         await tx
           .update(serviceBookings)
-          .set({ status: body.status })
+          .set({
+            status: body.status,
+            ...(isTerminalBookingStatus(body.status) ? { closedAt: new Date() } : {}),
+          })
           .where(eq(serviceBookings.id, id))
       })
 
-      const detail = await getBookingDetail(id)
+      const detail = await getBookingDetail(id, { id: user.id, role: user.role })
       return c.json({ data: detail })
     } catch (error) {
       return respondBookingError(c, error)
@@ -222,6 +233,13 @@ bookingRoutes.post(
         if (booking.providerProfileId !== profile.id) {
           throw new BookingHttpError(403, 'FORBIDDEN', 'Booking ini bukan milik perusahaan Anda.')
         }
+        if (booking.closedAt) {
+          throw new BookingHttpError(
+            409,
+            'CLOSED_TRANSACTION',
+            'Transaksi sudah ditutup dan tidak dapat diubah.',
+          )
+        }
         if (!canSubmitReportForStatus(booking.status)) {
           throw new BookingHttpError(
             409,
@@ -249,7 +267,7 @@ bookingRoutes.post(
           .where(eq(serviceBookings.id, id))
       })
 
-      const detail = await getBookingDetail(id)
+      const detail = await getBookingDetail(id, { id: user.id, role: user.role })
       return c.json({ data: detail }, 201)
     } catch (error) {
       return respondBookingError(c, error)

@@ -2,7 +2,17 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
+import type { RatingSummaryDto } from '../../../shared/dto'
 import DemoTag from '../../components/ui/DemoTag.vue'
+import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
+
+interface ProviderOption {
+  id: string
+  userId: string
+  companyName: string
+  verificationStatus: string
+  rating: RatingSummaryDto
+}
 
 interface Named { code?: string; id?: string; name: string }
 interface Options {
@@ -20,7 +30,7 @@ const regencyCode = ref('')
 const districtCode = ref('')
 const useServiceProvider = ref(false)
 const category = ref('')
-const providers = ref<{ id: string; companyName: string }[]>([])
+const providers = ref<ProviderOption[]>([])
 const providerId = ref('')
 const assignments = ref<{ serviceType: string; providerProfileId: string }[]>([])
 const form = ref({
@@ -32,6 +42,21 @@ const form = ref({
 const error = ref('')
 const submitting = ref(false)
 
+const selectedProvider = computed(
+  () => providers.value.find((item) => item.id === providerId.value) ?? null,
+)
+const selectedProviderProfile = computed(() =>
+  selectedProvider.value
+    ? {
+        userId: selectedProvider.value.userId,
+        name: selectedProvider.value.companyName,
+        role: 'service_provider' as const,
+        verificationStatus: selectedProvider.value.verificationStatus,
+        rating: selectedProvider.value.rating,
+        subtitle: category.value || null,
+      }
+    : null,
+)
 const regencies = computed(() => options.value.regencies.filter((row) => (row as Named & { parentCode: string }).parentCode === provinceCode.value))
 const districts = computed(() => options.value.districts.filter((row) => (row as Named & { parentCode: string }).parentCode === regencyCode.value))
 
@@ -48,7 +73,7 @@ async function loadProviders() {
   providerId.value = ''
   if (!category.value) return
   try {
-    const result = await apiFetch<{ data: { id: string; companyName: string }[] }>(`/buyer/requests/providers?category=${encodeURIComponent(category.value)}`)
+    const result = await apiFetch<{ data: ProviderOption[] }>(`/buyer/requests/providers?category=${encodeURIComponent(category.value)}`)
     providers.value = result.data
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Provider gagal dimuat.'
@@ -113,6 +138,12 @@ async function submit() {
         <select v-model="category" class="h-11 rounded-md border border-border px-3" @change="loadProviders"><option value="">Pilih kategori</option><option v-for="item in options.categories" :key="item.serviceType" :value="item.serviceType">{{ item.serviceType }}</option></select>
         <select v-model="providerId" class="h-11 rounded-md border border-border px-3"><option value="">Pilih perusahaan</option><option v-for="item in providers" :key="item.id" :value="item.id">{{ item.companyName }}</option></select>
         <button type="button" class="h-11 rounded-md border border-primary px-4 text-sm font-semibold text-primary" @click="addAssignment">Tambahkan</button>
+        <ProfilePreviewCard
+          v-if="selectedProviderProfile"
+          class="md:col-span-3"
+          :profile="selectedProviderProfile"
+          compact
+        />
         <p v-if="assignments.length" class="text-sm text-muted-strong md:col-span-3">Dipilih: {{ assignments.map((item) => item.serviceType).join(', ') }}</p>
         <p class="rounded-md bg-primary-soft/40 p-3 text-xs text-primary md:col-span-3">
           Biaya Service Provider/logistik ditanggung Buyer dan dicatat terpisah dari harga hasil panen.

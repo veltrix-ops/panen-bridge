@@ -8,9 +8,12 @@ import { bookingRoutes } from './routes/bookings'
 import { groupChatRoutes } from './routes/groupChats'
 import { buyerRequestRoutes } from './routes/buyerRequests'
 import { demoRoutes } from './routes/demo'
+import { historyRoutes } from './routes/history'
 import { offerRoutes } from './routes/offers'
 import { poolRoutes } from './routes/pools'
+import { profileRoutes } from './routes/profiles'
 import { providerRoutes } from './routes/providers'
+import { reviewRoutes } from './routes/reviews'
 import { quotationRoutes, serviceRequestRoutes } from './routes/serviceRequests'
 import type { AppEnv } from './types'
 
@@ -58,6 +61,9 @@ app.route('/api/service-requests', serviceRequestRoutes)
 app.route('/api/quotations', quotationRoutes)
 app.route('/api/bookings', bookingRoutes)
 app.route('/api/group-chats', groupChatRoutes)
+app.route('/api/history', historyRoutes)
+app.route('/api', reviewRoutes)
+app.route('/api', profileRoutes)
 
 app.notFound((c) =>
   c.json({ error: { code: 'NOT_FOUND', message: 'Endpoint tidak ditemukan.' } }, 404),

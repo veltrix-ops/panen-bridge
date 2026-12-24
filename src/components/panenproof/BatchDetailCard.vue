@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { SupplyBatchDetailDto } from '../../../shared/dto'
 import { statusMeta } from '../../../shared/status'
 import { formatDate, formatDateTime, formatNumber, formatPercent } from '../../lib/format'
 import DemoTag from '../ui/DemoTag.vue'
 import StatusBadge from '../ui/StatusBadge.vue'
+import RatingSummary from '../rating/RatingSummary.vue'
 
 const props = defineProps<{ batch: SupplyBatchDetailDto }>()
 
@@ -31,6 +33,15 @@ const snapshotEntries = computed(() => Object.entries(props.batch.standardSnapsh
         <p class="mt-1 text-sm text-muted-strong">
           Supplier: <span class="font-semibold text-text">{{ batch.supplierName }}</span>
         </p>
+        <div v-if="batch.supplierProfile" class="mt-1.5 flex flex-wrap items-center gap-2">
+          <RatingSummary :rating="batch.supplierProfile.rating" />
+          <RouterLink
+            :to="`/app/profile/${batch.supplierUserId}`"
+            class="text-sm font-semibold text-primary hover:underline"
+          >
+            Lihat profil
+          </RouterLink>
+        </div>
         <p class="text-xs text-muted-strong">
           ID batch: <span class="font-mono">{{ batch.id }}</span>
         </p>
@@ -87,13 +98,23 @@ const snapshotEntries = computed(() => Object.entries(props.batch.standardSnapsh
             <dd class="font-semibold">{{ formatDateTime(batch.inspectionDate) }}</dd>
           </div>
           <div class="flex justify-between gap-3">
-            <dt class="text-muted-strong">Inspector / provider</dt>
-            <dd class="text-right font-semibold">
-              {{ batch.inspectorName ?? '-' }}
-              <span v-if="batch.inspectorCompany" class="block text-xs font-normal text-muted-strong">
-                {{ batch.inspectorCompany }}
-              </span>
-            </dd>
+        <dt class="text-muted-strong">Inspector / provider</dt>
+        <dd class="mt-1 font-semibold">
+          {{ batch.inspectorName ?? '-' }}
+          <span v-if="batch.inspectorCompany" class="block text-xs font-normal text-muted-strong">
+            {{ batch.inspectorCompany }}
+          </span>
+          <span v-if="batch.inspectorProfile" class="mt-1 flex flex-wrap items-center gap-2">
+            <RatingSummary :rating="batch.inspectorProfile.rating" />
+            <RouterLink
+              v-if="batch.inspectorUserId"
+              :to="`/app/profile/${batch.inspectorUserId}`"
+              class="text-xs font-semibold text-primary hover:underline"
+            >
+              Lihat profil
+            </RouterLink>
+          </span>
+        </dd>
           </div>
         </dl>
       </div>

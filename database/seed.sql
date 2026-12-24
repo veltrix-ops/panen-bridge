@@ -21,6 +21,7 @@ USE panenbridge;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+TRUNCATE TABLE ratings;
 TRUNCATE TABLE group_chat_messages;
 TRUNCATE TABLE group_chat_members;
 TRUNCATE TABLE group_chats;
@@ -274,6 +275,166 @@ VALUES
    'cccccccc-cccc-4ccc-8ccc-cccccccccc01', '11111111-1111-4111-8111-111111111105', '2026-12-20 16:00:00',
    JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo'),
    650.00, 150.00, 'partially_passed', 'B', JSON_ARRAY(), 'Data demo.', 'submitted');
+
+-- ----------------------------------------------------------------------------
+-- Transaksi tertutup selesai (v1.2)
+-- ----------------------------------------------------------------------------
+INSERT INTO buyer_requests
+  (id, buyer_profile_id, title, commodity_id, target_quantity, unit, min_request_quantity,
+   target_price_min, target_price_max, quality_specification, quality_specification_snapshot,
+   destination, region_province_code, region_regency_code, region_district_code,
+   use_service_provider, deadline, required_services, notes, status)
+VALUES
+  ('44444444-4444-4444-8444-444444444402', '22222222-2222-4222-8222-222222222201',
+   'Cabai merah 1.200 kg untuk Batam (selesai)', '33333333-3333-4333-8333-333333333301', 1200.00, 'kg', 300.00,
+   NULL, NULL,
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo v1.2'),
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo v1.2'),
+   'Batam', '34', '3404', '3404070',
+   TRUE, '2026-12-10', JSON_ARRAY('Quality Inspection', 'Transportasi & Logistik'),
+   'Data demo transaksi tertutup selesai (v1.2).', 'closed');
+
+INSERT INTO panen_pools (id, buyer_request_id, status, intake_open, closed_at) VALUES
+  ('55555555-5555-4555-8555-555555555502', '44444444-4444-4444-8444-444444444402',
+   'completed', FALSE, '2026-12-22 10:00:00');
+
+INSERT INTO supplier_offers
+  (id, panen_pool_id, supplier_profile_id, offered_quantity, accepted_quantity, committed_quantity,
+   proposed_price, availability_date, notes, status)
+VALUES
+  ('66666666-6666-4666-8666-666666666604', '55555555-5555-4555-8555-555555555502',
+   '22222222-2222-4222-8222-222222222202', 500.00, 500.00, 500.00, NULL, '2026-12-14',
+   'Data demo transaksi tertutup.', 'received'),
+  ('66666666-6666-4666-8666-666666666605', '55555555-5555-4555-8555-555555555502',
+   '22222222-2222-4222-8222-222222222203', 700.00, 700.00, 700.00, NULL, '2026-12-15',
+   'Data demo transaksi tertutup.', 'received');
+
+INSERT INTO supply_batches
+  (id, supplier_offer_id, panen_pool_id, supplier_profile_id, batch_code, expected_quantity,
+   received_quantity, received_at, location, packaging_condition, photos, status)
+VALUES
+  ('77777777-7777-4777-8777-777777777704', '66666666-6666-4666-8666-666666666604',
+   '55555555-5555-4555-8555-555555555502', '22222222-2222-4222-8222-222222222202', 'PB-004', 500.00,
+   500.00, '2026-12-16 09:00:00', 'AgroHub Collection Center, Sleman', 'Kardus berventilasi (demo)',
+   JSON_ARRAY(), 'passed'),
+  ('77777777-7777-4777-8777-777777777705', '66666666-6666-4666-8666-666666666605',
+   '55555555-5555-4555-8555-555555555502', '22222222-2222-4222-8222-222222222203', 'PB-005', 700.00,
+   700.00, '2026-12-16 10:30:00', 'AgroHub Collection Center, Sleman', 'Kardus berventilasi (demo)',
+   JSON_ARRAY(), 'partially_passed');
+
+INSERT INTO service_requests
+  (id, panen_pool_id, buyer_profile_id, service_type, location, required_schedule, scope, status)
+VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02', '55555555-5555-4555-8555-555555555502',
+   '22222222-2222-4222-8222-222222222201', 'Quality Inspection', 'Sleman, DI Yogyakarta', '2026-12-16',
+   'Pemeriksaan mutu batch PB-004 dan PB-005 (data demo v1.2).', 'accepted'),
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03', '55555555-5555-4555-8555-555555555502',
+   '22222222-2222-4222-8222-222222222201', 'Transportasi & Logistik', 'Sleman, DI Yogyakarta', '2026-12-17',
+   'Pengiriman hasil panen ke Batam (data demo v1.2).', 'accepted');
+
+INSERT INTO service_quotations
+  (id, service_request_id, provider_profile_id, price, currency, cost_breakdown, scope_of_work,
+   proposed_schedule, valid_until, notes, status)
+VALUES
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02',
+   '22222222-2222-4222-8222-222222222205', 900000.00, 'IDR',
+   JSON_OBJECT('inspeksi', 700000, 'dokumentasi', 200000),
+   'Inspeksi mutu 2 batch di hub pengumpulan.', '2026-12-16', '2026-12-18', 'Data demo v1.2.', 'accepted'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb03', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03',
+   '22222222-2222-4222-8222-222222222207', 750000.00, 'IDR',
+   JSON_OBJECT('angkut', 650000, 'penanganan', 100000),
+   'Pengangkutan hasil panen ke pelabuhan.', '2026-12-17', '2026-12-19', 'Data demo v1.2.', 'accepted');
+
+INSERT INTO service_bookings
+  (id, service_request_id, service_quotation_id, provider_profile_id, buyer_profile_id, panen_pool_id,
+   schedule, status, payment_status, closed_at)
+VALUES
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccc02', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02',
+   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02', '22222222-2222-4222-8222-222222222205',
+   '22222222-2222-4222-8222-222222222201', '55555555-5555-4555-8555-555555555502',
+   '2026-12-16', 'completed', 'Informatif — belum ada pembayaran', '2026-12-22 09:30:00'),
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccc03', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03',
+   'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb03', '22222222-2222-4222-8222-222222222207',
+   '22222222-2222-4222-8222-222222222201', '55555555-5555-4555-8555-555555555502',
+   '2026-12-17', 'completed', 'Informatif — belum ada pembayaran', '2026-12-22 09:45:00');
+
+INSERT INTO service_reports
+  (id, service_booking_id, submitted_by, report_data, attachments, status, submitted_at, reviewed_at)
+VALUES
+  ('fafafafa-fafa-4afa-8afa-fafafafa01', 'cccccccc-cccc-4ccc-8ccc-cccccccccc02',
+   '11111111-1111-4111-8111-111111111105',
+   JSON_OBJECT('workPerformed', 'Inspeksi mutu batch PB-004 dan PB-005', 'findings', 'Sesuai spesifikasi grade A'),
+   JSON_ARRAY(), 'accepted', '2026-12-16 15:00:00', '2026-12-17 09:00:00'),
+  ('fafafafa-fafa-4afa-8afa-fafafafa02', 'cccccccc-cccc-4ccc-8ccc-cccccccccc03',
+   '11111111-1111-4111-8111-111111111108',
+   JSON_OBJECT('workPerformed', 'Pengangkutan hasil panen ke pelabuhan', 'findings', 'Terkirim sesuai jadwal'),
+   JSON_ARRAY(), 'accepted', '2026-12-17 18:00:00', '2026-12-18 09:00:00');
+
+INSERT INTO quality_inspections
+  (id, supply_batch_id, service_booking_id, inspector_user_id, inspection_date, standard_snapshot,
+   passed_quantity, rejected_quantity, result, grade, photos, notes, status)
+VALUES
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddd04', '77777777-7777-4777-8777-777777777704',
+   'cccccccc-cccc-4ccc-8ccc-cccccccccc02', '11111111-1111-4111-8111-111111111105', '2026-12-16 14:00:00',
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo v1.2'),
+   500.00, 0.00, 'passed', 'A', JSON_ARRAY(), 'Data demo v1.2.', 'submitted'),
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddd05', '77777777-7777-4777-8777-777777777705',
+   'cccccccc-cccc-4ccc-8ccc-cccccccccc02', '11111111-1111-4111-8111-111111111105', '2026-12-16 14:30:00',
+   JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh — data demo v1.2'),
+   620.00, 80.00, 'partially_passed', 'B', JSON_ARRAY(), 'Data demo v1.2.', 'submitted');
+
+-- ----------------------------------------------------------------------------
+-- Transaksi tertutup dibatalkan (v1.2)
+-- ----------------------------------------------------------------------------
+INSERT INTO buyer_requests
+  (id, buyer_profile_id, title, commodity_id, target_quantity, unit, min_request_quantity,
+   target_price_min, target_price_max, quality_specification, quality_specification_snapshot,
+   destination, region_province_code, region_regency_code, region_district_code,
+   use_service_provider, deadline, required_services, notes, status)
+VALUES
+  ('44444444-4444-4444-8444-444444444403', '22222222-2222-4222-8222-222222222201',
+   'Cabai merah 400 kg untuk Semarang (dibatalkan)', '33333333-3333-4333-8333-333333333301', 400.00, 'kg', 100.00,
+   NULL, NULL,
+   JSON_OBJECT('grade', 'A', 'catatan', 'Spesifikasi contoh — data demo v1.2'),
+   JSON_OBJECT('grade', 'A', 'catatan', 'Spesifikasi contoh — data demo v1.2'),
+   'Semarang', '34', '3404', '3404070',
+   FALSE, '2026-12-15', JSON_ARRAY(),
+   'Data demo transaksi tertutup dibatalkan (v1.2).', 'cancelled');
+
+INSERT INTO panen_pools (id, buyer_request_id, status, intake_open, closed_at) VALUES
+  ('55555555-5555-4555-8555-555555555503', '44444444-4444-4444-8444-444444444403',
+   'cancelled', FALSE, '2026-12-14 11:00:00');
+
+INSERT INTO supplier_offers
+  (id, panen_pool_id, supplier_profile_id, offered_quantity, accepted_quantity, committed_quantity,
+   proposed_price, availability_date, notes, status)
+VALUES
+  ('66666666-6666-4666-8666-666666666606', '55555555-5555-4555-8555-555555555503',
+   '22222222-2222-4222-8222-222222222204', 400.00, NULL, 0.00, NULL, '2026-12-13',
+   'Data demo transaksi dibatalkan.', 'cancelled');
+
+-- ----------------------------------------------------------------------------
+-- Rating demo (v1.2) — rating opsional, sebagian counterparty belum dinilai
+-- ----------------------------------------------------------------------------
+INSERT INTO ratings
+  (id, reviewer_user_id, reviewed_user_id, review_type, related_offer_id, related_booking_id, score, message, created_at)
+VALUES
+  ('efefefef-efef-4efe-8fef-efefefefef01', '11111111-1111-4111-8111-111111111101',
+   '11111111-1111-4111-8111-111111111102', 'supplier',
+   '66666666-6666-4666-8666-666666666604', NULL, 5,
+   'Kualitas sesuai standar, pengiriman tepat waktu.', '2026-12-22 11:00:00'),
+  ('efefefef-efef-4efe-8fef-efefefefef02', '11111111-1111-4111-8111-111111111101',
+   '11111111-1111-4111-8111-111111111103', 'supplier',
+   '66666666-6666-4666-8666-666666666605', NULL, 4,
+   'Sebagian kecil kurang seragam, komunikasi baik.', '2026-12-22 11:05:00'),
+  ('efefefef-efef-4efe-8fef-efefefefef03', '11111111-1111-4111-8111-111111111101',
+   '11111111-1111-4111-8111-111111111105', 'service_provider',
+   NULL, 'cccccccc-cccc-4ccc-8ccc-cccccccccc02', 5,
+   'Inspeksi rapi dan laporan lengkap.', '2026-12-22 11:10:00'),
+  ('efefefef-efef-4efe-8fef-efefefefef04', '11111111-1111-4111-8111-111111111102',
+   '11111111-1111-4111-8111-111111111101', 'buyer',
+   '66666666-6666-4666-8666-666666666604', NULL, 5,
+   'Koordinasi dan pembayaran jelas.', '2026-12-22 11:15:00');
 
 -- ----------------------------------------------------------------------------
 -- Group Chat demo Buyer <-> Supplier (v1.1)

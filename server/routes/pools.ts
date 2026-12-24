@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { zValidator } from '@hono/zod-validator'
 import { and, eq, inArray, like, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
 import { requireAuth, requireRole } from '../middleware/auth'
@@ -14,13 +15,25 @@ import {
   requestServiceAssignments,
   serviceBookings,
   serviceProviderProfiles,
+  serviceRequests,
   supplierOffers,
   supplierProfiles,
 } from '../db/schema'
 import { getPanenProof } from '../repositories/panenProof'
 import { getPoolSummary } from '../repositories/poolSummary'
 import { isPositiveQuantity, sumCommitted } from '../../shared/quantities'
+import { closePoolSchema } from '../../shared/schemas'
+import { canClosePool } from '../../shared/workflow'
 import { notImplemented } from './helpers'
+
+function poolValidationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
+  const fields: Record<string, string> = {}
+  for (const issue of issues) {
+    const key = String(issue.path?.[0] ?? 'form')
+    if (!fields[key]) fields[key] = issue.message
+  }
+  return { error: { code: 'VALIDATION_ERROR', message: 'Isian belum benar.', fields } }
+}
 
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')
@@ -34,7 +47,7 @@ function parseQuantityQuery(value: string | undefined): number | null {
 
 class PoolHttpError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409,
+    readonly status: 400 | 403 | 404 | 409,
     readonly code: string,
     message: string,
   ) {
@@ -101,6 +114,13 @@ async function submitOffer(c: Context<AppEnv>) {
         .for('update')
       const pool = poolRows[0]
       if (!pool) throw new PoolHttpError(404, 'NOT_FOUND', 'PanenPool tidak ditemukan.')
+      if (pool.closedAt) {
+        throw new PoolHttpError(
+          409,
+          'CLOSED_TRANSACTION',
+          'Transaksi sudah ditutup dan tidak dapat diubah.',
+        )
+      }
       if (!pool.intakeOpen || ['target_reached', 'intake_closed', 'completed', 'cancelled'].includes(pool.status)) {
         throw new PoolHttpError(409, 'POOL_CLOSED', 'PanenPool sudah tutup untuk penawaran.')
       }
@@ -356,6 +376,147 @@ poolRoutes.get('/:id/proof', async (c) => {
   }
   return c.json({ data: proof })
 })
+
+poolRoutes.post(
+  '/:id/close',
+  requireRole('buyer', 'admin'),
+  zValidator('json', closePoolSchema, (result, c) => {
+    if (!result.success) return c.json(poolValidationErrorBody(result.error.issues), 400)
+  }),
+  async (c) => {
+    const poolId = c.req.param('id')
+    const body = c.req.valid('json')
+    const user = c.get('user')!
+
+    const buyerProfileRows =
+      user.role === 'buyer'
+        ? await db
+            .select({ id: buyerProfiles.id })
+            .from(buyerProfiles)
+            .where(eq(buyerProfiles.userId, user.id))
+            .limit(1)
+        : []
+    const buyerProfile = buyerProfileRows[0]
+
+    try {
+      const result = await db.transaction(async (tx) => {
+        const poolRows = await tx
+          .select()
+          .from(panenPools)
+          .where(eq(panenPools.id, poolId))
+          .limit(1)
+          .for('update')
+        const pool = poolRows[0]
+        if (!pool) throw new PoolHttpError(404, 'NOT_FOUND', 'PanenPool tidak ditemukan.')
+
+        const requestRows = await tx
+          .select()
+          .from(buyerRequests)
+          .where(eq(buyerRequests.id, pool.buyerRequestId))
+          .limit(1)
+          .for('update')
+        const request = requestRows[0]
+        if (!request) throw new PoolHttpError(404, 'NOT_FOUND', 'Permintaan tidak ditemukan.')
+
+        if (user.role === 'buyer') {
+          if (!buyerProfile || request.buyerProfileId !== buyerProfile.id) {
+            throw new PoolHttpError(403, 'FORBIDDEN', 'PanenPool ini bukan milik permintaan Anda.')
+          }
+        }
+
+        if (pool.closedAt) {
+          throw new PoolHttpError(
+            409,
+            'CLOSED_TRANSACTION',
+            'Transaksi sudah ditutup dan tidak dapat diubah.',
+          )
+        }
+        if (!canClosePool(pool.status)) {
+          throw new PoolHttpError(
+            409,
+            'INVALID_STATUS',
+            `PanenPool berstatus ${pool.status} tidak dapat ditutup.`,
+          )
+        }
+
+        const closedAt = new Date()
+        await tx
+          .update(panenPools)
+          .set({
+            status: body.outcome,
+            intakeOpen: false,
+            closedAt,
+          })
+          .where(eq(panenPools.id, pool.id))
+        await tx
+          .update(buyerRequests)
+          .set({ status: body.outcome === 'completed' ? 'closed' : 'cancelled' })
+          .where(eq(buyerRequests.id, request.id))
+
+        if (body.outcome === 'cancelled') {
+          const openOffers = await tx
+            .select({ id: supplierOffers.id, status: supplierOffers.status })
+            .from(supplierOffers)
+            .where(eq(supplierOffers.panenPoolId, pool.id))
+            .for('update')
+          for (const offer of openOffers) {
+            if (
+              offer.status === 'submitted' ||
+              offer.status === 'pending_approval' ||
+              offer.status === 'accepted'
+            ) {
+              await tx
+                .update(supplierOffers)
+                .set({ status: 'cancelled', acceptedQuantity: null, committedQuantity: 0 })
+                .where(eq(supplierOffers.id, offer.id))
+            }
+          }
+
+          const activeRequests = await tx
+            .select({ id: serviceRequests.id, status: serviceRequests.status })
+            .from(serviceRequests)
+            .where(eq(serviceRequests.panenPoolId, pool.id))
+            .for('update')
+          for (const serviceRequest of activeRequests) {
+            if (['requested', 'quoted', 'accepted'].includes(serviceRequest.status)) {
+              await tx
+                .update(serviceRequests)
+                .set({ status: 'cancelled' })
+                .where(eq(serviceRequests.id, serviceRequest.id))
+            }
+          }
+
+          const activeBookings = await tx
+            .select({ id: serviceBookings.id, status: serviceBookings.status })
+            .from(serviceBookings)
+            .where(eq(serviceBookings.panenPoolId, pool.id))
+            .for('update')
+          for (const booking of activeBookings) {
+            if (
+              ['scheduled', 'in_progress', 'report_submitted', 'accepted_by_client'].includes(
+                booking.status,
+              )
+            ) {
+              await tx
+                .update(serviceBookings)
+                .set({ status: 'cancelled', closedAt })
+                .where(eq(serviceBookings.id, booking.id))
+            }
+          }
+        }
+
+        return {
+          id: pool.id,
+          status: body.outcome,
+          closedAt: closedAt.toISOString(),
+        }
+      })
+      return c.json({ data: result })
+    } catch (error) {
+      return respondPoolError(c, error)
+    }
+  },
+)
 
 poolRoutes.post('/:id/reopen', requireRole('buyer', 'admin'), (c) =>
   notImplemented(c, 'Fase 4', 'Buka kembali intake pool belum diaktifkan (PRD §11.3).'),

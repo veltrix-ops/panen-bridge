@@ -13,6 +13,7 @@ import AppSelect from '../../components/ui/AppSelect.vue'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
+import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
 
 const items = ref<ProviderDirectoryItemDto[]>([])
 const meta = ref<ProviderDirectoryMetaDto>({
@@ -200,6 +201,19 @@ onMounted(load)
             <DemoTag label="Demo data" />
           </div>
         </div>
+
+        <ProfilePreviewCard
+          class="mt-3"
+          :profile="{
+            userId: item.userId,
+            name: item.companyName,
+            role: 'service_provider',
+            verificationStatus: item.verificationStatus,
+            rating: item.rating,
+            subtitle: item.description,
+          }"
+          compact
+        />
 
         <div class="mt-3 flex flex-wrap gap-1.5">
           <span

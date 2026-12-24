@@ -4,6 +4,8 @@ import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
+import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
+import type { ProfilePreviewDto } from '../../../shared/dto'
 import { statusMeta } from '../../../shared/status'
 
 interface Summary {
@@ -22,8 +24,10 @@ interface Summary {
     districtName: string | null
     serviceCostPayer: 'buyer'
     status: string
+    buyerUserId: string
+    buyerProfile: ProfilePreviewDto | null
   }
-  pool: { id: string; status: string; intakeOpen: boolean }
+  pool: { id: string; status: string; intakeOpen: boolean; closedAt: string | null }
   totals: { committedQuantity: number; shortfallQuantity: number }
   serviceAssignments: { serviceType: string; providerProfileId: string; companyName: string; status: string }[]
 }
@@ -97,6 +101,12 @@ onMounted(load)
           <DemoTag label="Demo data" />
         </div>
       </header>
+      <div v-if="summary.request.buyerProfile" class="rounded-lg border border-border bg-surface p-4">
+        <p class="mb-2 text-xs font-semibold tracking-wide text-muted-strong uppercase">
+          Profil Buyer
+        </p>
+        <ProfilePreviewCard :profile="summary.request.buyerProfile" />
+      </div>
       <div class="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div><p class="text-xs text-muted-strong">Komoditas</p><p class="mt-1 font-bold">{{ summary.request.commodity }}</p></div>
         <div><p class="text-xs text-muted-strong">Target</p><p class="mt-1 font-bold">{{ summary.request.targetQuantity }} {{ summary.request.unit }}</p></div>

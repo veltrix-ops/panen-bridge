@@ -1,4 +1,30 @@
 import type { PoolTotals } from './quantities'
+import type { Role } from './roles'
+
+export interface RatingSummaryDto {
+  average: number | null
+  count: number
+}
+
+export interface RatingDto {
+  id: string
+  reviewerUserId: string
+  reviewerName: string
+  reviewerRole: Role
+  reviewType: 'supplier' | 'buyer' | 'service_provider'
+  score: number
+  message: string | null
+  createdAt: string
+}
+
+export interface ProfilePreviewDto {
+  userId: string
+  name: string
+  role: Role
+  verificationStatus: string
+  rating: RatingSummaryDto
+  subtitle: string | null
+}
 
 export interface PoolRequestDto {
   id: string
@@ -19,6 +45,8 @@ export interface PoolRequestDto {
   districtName: string | null
   serviceCostPayer: 'buyer'
   status: string
+  buyerUserId: string
+  buyerProfile: ProfilePreviewDto | null
 }
 
 export interface ServiceAssignmentDto {
@@ -33,6 +61,8 @@ export interface QuotationSummaryDto {
   serviceType: string
   providerName: string
   providerProfileId?: string
+  providerUserId?: string
+  providerProfile?: ProfilePreviewDto | null
   serviceRequestId?: string
   price: number
   currency: string
@@ -74,11 +104,15 @@ export interface PoolInfoDto {
   id: string
   status: string
   intakeOpen: boolean
+  closedAt: string | null
 }
 
 export interface OfferBreakdownDto {
   id: string
+  supplierProfileId: string
+  supplierUserId: string
   supplierName: string
+  supplierProfile: ProfilePreviewDto | null
   status: string
   offeredQuantity: number
   acceptedQuantity: number | null
@@ -91,6 +125,8 @@ export interface OfferBreakdownDto {
 export interface BatchBreakdownDto {
   id: string
   code: string
+  supplierProfileId: string
+  supplierUserId: string
   supplierName: string
   status: string
   receivedQuantity: number
@@ -126,6 +162,9 @@ export interface DemoCountsDto {
   groupChats: number
   groupChatMembers: number
   groupChatMessages: number
+  ratings: number
+  closedPools: number
+  closedBookings: number
 }
 
 export interface DemoSummaryDto {
@@ -140,6 +179,7 @@ export interface InspectionDto {
   inspectorUserId: string
   inspectorName: string
   inspectorCompany: string | null
+  inspectorProfile: ProfilePreviewDto | null
   passedQuantity: number
   rejectedQuantity: number
   result: string | null
@@ -163,7 +203,9 @@ export interface SupplyBatchDetailDto {
   packagingCondition: string | null
   photos: string[]
   supplierProfileId: string
+  supplierUserId: string
   supplierName: string
+  supplierProfile: ProfilePreviewDto | null
   supplierLocation: string | null
   supplierOfferId: string
   offerStatus: string
@@ -179,8 +221,10 @@ export interface SupplyBatchDetailDto {
   grade: string | null
   notes: string | null
   inspectionDate: string | null
+  inspectorUserId: string | null
   inspectorName: string | null
   inspectorCompany: string | null
+  inspectorProfile: ProfilePreviewDto | null
   inspectionPhotos: string[]
   inspectionStatus: string | null
   standardSnapshot: Record<string, string> | null
@@ -218,7 +262,7 @@ export interface ProviderOfferingDto {
 export interface ProviderLocationDto {
   id: string
   name: string
-  address: string
+  address: string | null
   city: string
   province: string
   country: string
@@ -228,9 +272,11 @@ export interface ProviderLocationDto {
 
 export interface ProviderDirectoryItemDto {
   id: string
+  userId: string
   companyName: string
   description: string | null
   verificationStatus: string
+  rating: RatingSummaryDto
   serviceTypes: string[]
   coverageAreas: string[]
   supportedCommodities: string[]
@@ -241,8 +287,9 @@ export interface ProviderDirectoryItemDto {
 }
 
 export interface ProviderDetailDto extends ProviderDirectoryItemDto {
-  contactPerson: string
-  phone: string
+  contactPerson: string | null
+  phone: string | null
+  contactVisible: boolean
 }
 
 export interface ProviderDirectoryMetaDto {
@@ -264,8 +311,10 @@ export interface ServiceBookingSummaryDto {
   serviceRequestId: string
   serviceQuotationId: string
   providerProfileId: string
+  providerUserId: string
   providerName: string
   buyerProfileId: string
+  buyerUserId: string
   buyerCompanyName: string
   panenPoolId: string
   serviceType: string
@@ -273,6 +322,7 @@ export interface ServiceBookingSummaryDto {
   schedule: string | null
   status: string
   paymentStatus: string | null
+  closedAt: string | null
   createdAt: string
   updatedAt: string
   quotationPrice: number
@@ -361,4 +411,147 @@ export interface ProviderAssignmentDetailDto extends ProviderAssignmentDto {
   providerCompanyName: string
   serviceRequests: ServiceRequestSummaryDto[]
   bookings: ServiceBookingSummaryDto[]
+}
+
+export interface HistoryCounterpartyDto {
+  userId: string
+  name: string
+  role: Role
+  rating: RatingSummaryDto
+  myRating: RatingDto | null
+}
+
+export interface HistoryRatingProgressDto {
+  counterpartyCount: number
+  ratedCount: number
+  pendingCount: number
+}
+
+export interface HistoryPoolItemDto {
+  id: string
+  requestId: string
+  title: string
+  commodity: string
+  status: string
+  closedAt: string
+  unit: string
+  targetQuantity: number
+  totals: PoolTotals
+  counterparties: HistoryCounterpartyDto[]
+  ratingProgress: HistoryRatingProgressDto
+}
+
+export interface HistoryBookingItemDto {
+  id: string
+  serviceType: string
+  requestId: string
+  requestTitle: string
+  commodity: string
+  providerUserId: string
+  providerName: string
+  providerRating: RatingSummaryDto
+  buyerUserId: string
+  buyerName: string
+  buyerRating: RatingSummaryDto
+  schedule: string | null
+  quotationPrice: number
+  currency: string
+  status: string
+  closedAt: string
+  myRating: RatingDto | null
+  receivedRating: RatingDto | null
+  reportStatus: string | null
+  reportSubmittedAt: string | null
+}
+
+export interface HistoryContributionBatchDto {
+  id: string
+  code: string
+  status: string
+  receivedQuantity: number
+  passedQuantity: number
+  rejectedQuantity: number
+}
+
+export interface HistoryContributionItemDto {
+  id: string
+  poolId: string
+  requestId: string
+  title: string
+  commodity: string
+  poolStatus: string
+  closedAt: string
+  unit: string
+  buyer: {
+    userId: string
+    name: string
+    rating: RatingSummaryDto
+  }
+  offerStatus: string
+  committedQuantity: number
+  receivedQuantity: number
+  passedQuantity: number
+  rejectedQuantity: number
+  passRate: number
+  batches: HistoryContributionBatchDto[]
+  myRating: RatingDto | null
+  receivedRating: RatingDto | null
+}
+
+export interface HistoryResponseDto {
+  role: Role
+  pools?: HistoryPoolItemDto[]
+  contributions?: HistoryContributionItemDto[]
+  bookings?: HistoryBookingItemDto[]
+}
+
+export interface PendingReviewDto {
+  key: string
+  activityType: 'offer' | 'booking'
+  activityId: string
+  reviewType: 'supplier' | 'buyer' | 'service_provider'
+  title: string
+  counterparty: {
+    userId: string
+    name: string
+    role: Role
+  }
+  closedAt: string
+}
+
+export interface UserProfileDto {
+  user: {
+    id: string
+    name: string
+    role: Role
+    memberSince: string
+  }
+  verificationStatus: string
+  rating: RatingSummaryDto
+  isSelf: boolean
+  summary: string | null
+  profile: {
+    companyName?: string | null
+    supplierName?: string | null
+    supplierType?: string | null
+    location?: string | null
+    country?: string | null
+    businessType?: string | null
+    estimatedCapacity?: number | null
+    capacityUnit?: string | null
+    description?: string | null
+  }
+  stats: {
+    requests?: number
+    closedTransactions?: number
+    contributions?: number
+    receivedQuantity?: number
+    passRate?: number
+    bookingsCompleted?: number
+  }
+  contact: {
+    contactPerson: string | null
+    phone: string | null
+    address: string | null
+  } | null
 }

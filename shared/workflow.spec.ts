@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canClosePool,
   canProviderUpdateBookingStatus,
   canSubmitQuotationForStatus,
   canSubmitReportForStatus,
   isBookingStatus,
+  isTerminalBookingStatus,
+  isTerminalPoolStatus,
   providerBookingTargets,
 } from './workflow'
 
@@ -41,6 +44,28 @@ describe('quotation workflow', () => {
     expect(canSubmitQuotationForStatus('accepted')).toBe(false)
     expect(canSubmitQuotationForStatus('declined')).toBe(false)
     expect(canSubmitQuotationForStatus('cancelled')).toBe(false)
+  })
+})
+
+describe('closed transaction workflow', () => {
+  it('recognizes terminal pool and booking statuses', () => {
+    expect(isTerminalPoolStatus('completed')).toBe(true)
+    expect(isTerminalPoolStatus('cancelled')).toBe(true)
+    expect(isTerminalPoolStatus('quality_check')).toBe(false)
+    expect(isTerminalBookingStatus('completed')).toBe(true)
+    expect(isTerminalBookingStatus('cancelled')).toBe(true)
+    expect(isTerminalBookingStatus('disputed')).toBe(false)
+  })
+
+  it('allows pool closing only from non-terminal statuses', () => {
+    expect(canClosePool('open')).toBe(true)
+    expect(canClosePool('target_reached')).toBe(true)
+    expect(canClosePool('intake_closed')).toBe(true)
+    expect(canClosePool('in_collection')).toBe(true)
+    expect(canClosePool('quality_check')).toBe(true)
+    expect(canClosePool('completed')).toBe(false)
+    expect(canClosePool('cancelled')).toBe(false)
+    expect(canClosePool('reopened')).toBe(false)
   })
 })
 

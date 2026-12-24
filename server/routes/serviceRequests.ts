@@ -147,6 +147,7 @@ serviceRequestRoutes.post(
       .select({
         poolId: panenPools.id,
         poolStatus: panenPools.status,
+        closedAt: panenPools.closedAt,
         buyerRequestId: buyerRequests.id,
         buyerProfileId: buyerRequests.buyerProfileId,
         requiredServices: buyerRequests.requiredServices,
@@ -161,6 +162,12 @@ serviceRequestRoutes.post(
     }
     if (pool.buyerProfileId !== profile.id) {
       return c.json({ error: { code: 'FORBIDDEN', message: 'PanenPool ini bukan milik permintaan Anda.' } }, 403)
+    }
+    if (pool.closedAt) {
+      return c.json(
+        { error: { code: 'CLOSED_TRANSACTION', message: 'Transaksi sudah ditutup dan tidak dapat diubah.' } },
+        409,
+      )
     }
     if (pool.poolStatus === 'cancelled') {
       return c.json({ error: { code: 'INVALID_STATUS', message: 'PanenPool sudah dibatalkan.' } }, 409)
@@ -350,6 +357,18 @@ serviceRequestRoutes.post(
           .for('update')
         const request = requestRows[0]
         if (!request) throw new ServiceHttpError(404, 'NOT_FOUND', 'Service request tidak ditemukan.')
+        const poolRows = await tx
+          .select({ closedAt: panenPools.closedAt })
+          .from(panenPools)
+          .where(eq(panenPools.id, request.panenPoolId))
+          .limit(1)
+        if (poolRows[0]?.closedAt) {
+          throw new ServiceHttpError(
+            409,
+            'CLOSED_TRANSACTION',
+            'Transaksi sudah ditutup dan tidak dapat diubah.',
+          )
+        }
         if (!canSubmitQuotationForStatus(request.status)) {
           throw new ServiceHttpError(409, 'INVALID_STATUS', 'Service request ini sudah tidak menerima quotation.')
         }
@@ -435,6 +454,18 @@ quotationRoutes.post('/:id/accept', requireRole('buyer'), async (c) => {
       if (!request) throw new ServiceHttpError(404, 'NOT_FOUND', 'Service request tidak ditemukan.')
       if (request.buyerProfileId !== profile.id) {
         throw new ServiceHttpError(403, 'FORBIDDEN', 'Quotation ini bukan milik permintaan Anda.')
+      }
+      const poolClosedRows = await tx
+        .select({ closedAt: panenPools.closedAt })
+        .from(panenPools)
+        .where(eq(panenPools.id, request.panenPoolId))
+        .limit(1)
+      if (poolClosedRows[0]?.closedAt) {
+        throw new ServiceHttpError(
+          409,
+          'CLOSED_TRANSACTION',
+          'Transaksi sudah ditutup dan tidak dapat diubah.',
+        )
       }
       if (quotation.status !== 'submitted') {
         throw new ServiceHttpError(409, 'INVALID_STATUS', 'Quotation ini sudah tidak dapat diterima.')
@@ -542,7 +573,9 @@ quotationRoutes.post('/:id/accept', requireRole('buyer'), async (c) => {
       return inserted[0]?.id ?? null
     })
 
-    const detail = result ? await getBookingDetail(result) : null
+    const detail = result
+      ? await getBookingDetail(result, { id: user.id, role: user.role })
+      : null
     return c.json({ data: detail }, 201)
   } catch (error) {
     return respondServiceError(c, error)
@@ -578,6 +611,18 @@ quotationRoutes.post('/:id/reject', requireRole('buyer'), async (c) => {
       if (!request) throw new ServiceHttpError(404, 'NOT_FOUND', 'Service request tidak ditemukan.')
       if (request.buyerProfileId !== profile.id) {
         throw new ServiceHttpError(403, 'FORBIDDEN', 'Quotation ini bukan milik permintaan Anda.')
+      }
+      const poolClosedRows = await tx
+        .select({ closedAt: panenPools.closedAt })
+        .from(panenPools)
+        .where(eq(panenPools.id, request.panenPoolId))
+        .limit(1)
+      if (poolClosedRows[0]?.closedAt) {
+        throw new ServiceHttpError(
+          409,
+          'CLOSED_TRANSACTION',
+          'Transaksi sudah ditutup dan tidak dapat diubah.',
+        )
       }
       if (quotation.status !== 'submitted') {
         throw new ServiceHttpError(409, 'INVALID_STATUS', 'Quotation ini sudah tidak dapat ditolak.')

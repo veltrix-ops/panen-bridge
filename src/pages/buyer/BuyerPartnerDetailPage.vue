@@ -8,6 +8,7 @@ import { formatMoney, formatNumber } from '../../lib/format'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
+import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
 
 interface BuyerRequestOption {
   id: string
@@ -156,6 +157,17 @@ onMounted(load)
       {{ error }}
     </p>
     <template v-else-if="provider">
+      <ProfilePreviewCard
+        :profile="{
+          userId: provider.userId,
+          name: provider.companyName,
+          role: 'service_provider',
+          verificationStatus: provider.verificationStatus,
+          rating: provider.rating,
+          subtitle: provider.description,
+        }"
+      />
+
       <div class="rounded-lg border border-border bg-surface p-4">
         <h2 class="font-display font-bold">Profil perusahaan</h2>
         <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -175,15 +187,24 @@ onMounted(load)
             <span class="text-muted-strong">Status verifikasi (demo):</span>
             <span class="font-semibold">{{ statusMeta('verification', provider.verificationStatus).label }}</span>
           </p>
-          <p>
-            <span class="text-muted-strong">Kontak:</span>
-            <span class="font-semibold">{{ provider.contactPerson }}</span>
-          </p>
-          <p>
-            <span class="text-muted-strong">Telepon:</span>
-            <span class="font-semibold">{{ provider.phone }}</span>
-          </p>
+          <template v-if="provider.contactVisible">
+            <p>
+              <span class="text-muted-strong">Kontak:</span>
+              <span class="font-semibold">{{ provider.contactPerson }}</span>
+            </p>
+            <p>
+              <span class="text-muted-strong">Telepon:</span>
+              <span class="font-semibold">{{ provider.phone }}</span>
+            </p>
+          </template>
         </div>
+        <p
+          v-if="!provider.contactVisible"
+          class="mt-3 rounded-md border border-border bg-bg/40 p-3 text-xs text-muted-strong"
+        >
+          Kontak dan alamat detail hanya tersedia untuk diri sendiri atau counterparty dengan
+          hubungan transaksi (booking/penugasan).
+        </p>
         <p class="mt-3 rounded-md bg-warning-soft/50 p-3 text-xs">
           Status verifikasi dan seluruh data provider adalah data demo. Service Provider bersifat
           opsional dan biaya layanan dicatat terpisah dari harga hasil panen.
@@ -264,7 +285,9 @@ onMounted(load)
             class="rounded-md border border-border p-3 text-sm"
           >
             <p class="font-semibold">{{ location.name }}</p>
-            <p class="mt-1 text-muted-strong">{{ location.address }}</p>
+              <p class="mt-1 text-muted-strong">
+                {{ location.address || 'Alamat detail tersedia setelah hubungan transaksi.' }}
+              </p>
             <p class="text-muted-strong">
               {{ location.city }}, {{ location.province }}, {{ location.country }}
             </p>

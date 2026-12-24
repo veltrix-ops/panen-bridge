@@ -74,7 +74,8 @@ providerRoutes.get('/', async (c) => {
 })
 
 providerRoutes.get('/:id', async (c) => {
-  const detail = await getProviderDetail(c.req.param('id'))
+  const user = c.get('user')!
+  const detail = await getProviderDetail(c.req.param('id'), { id: user.id, role: user.role })
   if (!detail) {
     return c.json({ error: { code: 'NOT_FOUND', message: 'Provider tidak ditemukan.' } }, 404)
   }

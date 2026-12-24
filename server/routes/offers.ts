@@ -110,6 +110,13 @@ async function acceptOffer(c: Context<AppEnv>) {
       if (request.buyerProfileId !== buyerProfile[0].id) {
         throw new HttpError(403, 'FORBIDDEN', 'Offer bukan milik permintaan buyer ini.')
       }
+      if (pool.closedAt) {
+        throw new HttpError(
+          409,
+          'CLOSED_TRANSACTION',
+          'Transaksi sudah ditutup dan tidak dapat diubah.',
+        )
+      }
       if (!isPositiveQuantity(offer.offeredQuantity)) {
         throw new HttpError(409, 'INVALID_QUANTITY', 'Kuantitas offer tidak valid.')
       }
@@ -191,6 +198,13 @@ async function rejectOffer(c: Context<AppEnv>) {
       if (request.buyerProfileId !== buyerProfile[0].id) {
         throw new HttpError(403, 'FORBIDDEN', 'Offer bukan milik permintaan buyer ini.')
       }
+      if (pool.closedAt) {
+        throw new HttpError(
+          409,
+          'CLOSED_TRANSACTION',
+          'Transaksi sudah ditutup dan tidak dapat diubah.',
+        )
+      }
       if (offer.status === 'committed' || offer.status === 'received' || offer.status === 'harvesting' || offer.status === 'ready_for_pickup' || offer.status === 'partially_received') {
         throw new HttpError(409, 'INVALID_STATUS', 'Offer yang sudah dikonfirmasi tidak dapat ditolak.')
       }
@@ -266,6 +280,13 @@ async function confirmCommitment(c: Context<AppEnv>) {
 
       if (offer.supplierProfileId !== supplierProfile.id) {
         throw new HttpError(403, 'FORBIDDEN', 'Offer bukan milik supplier ini.')
+      }
+      if (pool.closedAt) {
+        throw new HttpError(
+          409,
+          'CLOSED_TRANSACTION',
+          'Transaksi sudah ditutup dan tidak dapat diubah.',
+        )
       }
       if (offer.status !== 'accepted') {
         throw new HttpError(409, 'INVALID_STATUS', 'Offer harus diterima Buyer terlebih dahulu.')

@@ -1,4 +1,4 @@
-import { count } from 'drizzle-orm'
+import { count, isNotNull } from 'drizzle-orm'
 import type { DemoCountsDto, DemoSummaryDto } from '../../shared/dto'
 import { db } from '../db/client'
 import {
@@ -9,6 +9,7 @@ import {
   groupChats,
   panenPools,
   qualityInspections,
+  ratings,
   regions,
   requestServiceAssignments,
   serviceBookings,
@@ -64,6 +65,13 @@ export async function getDemoOverview(): Promise<DemoSummaryDto> {
     groupChats: await countRows(db.select({ value: count() }).from(groupChats)),
     groupChatMembers: await countRows(db.select({ value: count() }).from(groupChatMembers)),
     groupChatMessages: await countRows(db.select({ value: count() }).from(groupChatMessages)),
+    ratings: await countRows(db.select({ value: count() }).from(ratings)),
+    closedPools: await countRows(
+      db.select({ value: count() }).from(panenPools).where(isNotNull(panenPools.closedAt)),
+    ),
+    closedBookings: await countRows(
+      db.select({ value: count() }).from(serviceBookings).where(isNotNull(serviceBookings.closedAt)),
+    ),
   }
 
   return { counts, poolId, summary }

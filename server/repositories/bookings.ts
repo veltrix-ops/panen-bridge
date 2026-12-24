@@ -5,6 +5,7 @@ import type {
   ServiceReportDto,
 } from '../../shared/dto'
 import { db } from '../db/client'
+import { canViewContact } from './profiles'
 import {
   buyerProfiles,
   buyerRequests,
@@ -27,8 +28,10 @@ function bookingSummaryQuery() {
       serviceRequestId: serviceBookings.serviceRequestId,
       serviceQuotationId: serviceBookings.serviceQuotationId,
       providerProfileId: serviceBookings.providerProfileId,
+      providerUserId: serviceProviderProfiles.userId,
       providerName: serviceProviderProfiles.companyName,
       buyerProfileId: serviceBookings.buyerProfileId,
+      buyerUserId: buyerProfiles.userId,
       buyerCompanyName: buyerProfiles.companyName,
       panenPoolId: serviceBookings.panenPoolId,
       serviceType: serviceRequests.serviceType,
@@ -36,6 +39,7 @@ function bookingSummaryQuery() {
       schedule: serviceBookings.schedule,
       status: serviceBookings.status,
       paymentStatus: serviceBookings.paymentStatus,
+      closedAt: serviceBookings.closedAt,
       createdAt: serviceBookings.createdAt,
       updatedAt: serviceBookings.updatedAt,
       quotationPrice: serviceQuotations.price,
@@ -68,8 +72,10 @@ function mapBookingSummary(row: Awaited<ReturnType<typeof bookingSummaryQuery>>[
     serviceRequestId: row.serviceRequestId,
     serviceQuotationId: row.serviceQuotationId,
     providerProfileId: row.providerProfileId,
+    providerUserId: row.providerUserId,
     providerName: row.providerName,
     buyerProfileId: row.buyerProfileId,
+    buyerUserId: row.buyerUserId,
     buyerCompanyName: row.buyerCompanyName,
     panenPoolId: row.panenPoolId,
     serviceType: row.serviceType,
@@ -77,6 +83,7 @@ function mapBookingSummary(row: Awaited<ReturnType<typeof bookingSummaryQuery>>[
     schedule: row.schedule ?? null,
     status: row.status,
     paymentStatus: row.paymentStatus ?? null,
+    closedAt: row.closedAt ? iso(row.closedAt) : null,
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt),
     quotationPrice: row.quotationPrice,
@@ -168,12 +175,17 @@ export async function getBookingReports(bookingId: string): Promise<ServiceRepor
   }))
 }
 
-export async function getBookingDetail(id: string): Promise<ServiceBookingDetailDto | null> {
+export async function getBookingDetail(
+  id: string,
+  viewer?: { id: string; role: 'buyer' | 'supplier' | 'service_provider' | 'admin' },
+): Promise<ServiceBookingDetailDto | null> {
   const summary = await getBookingSummary(id)
   if (!summary) return null
 
   const extraRows = await db
     .select({
+      providerUserId: serviceProviderProfiles.userId,
+      buyerUserId: buyerProfiles.userId,
       requiredSchedule: serviceRequests.requiredSchedule,
       requestScope: serviceRequests.scope,
       scopeOfWork: serviceQuotations.scopeOfWork,
@@ -203,6 +215,13 @@ export async function getBookingDetail(id: string): Promise<ServiceBookingDetail
 
   const reports = await getBookingReports(id)
 
+  const [canSeeProvider, canSeeBuyer] = viewer
+    ? await Promise.all([
+        canViewContact(viewer.id, extra.providerUserId, viewer.role, 'service_provider'),
+        canViewContact(viewer.id, extra.buyerUserId, viewer.role, 'buyer'),
+      ])
+    : [true, true]
+
   return {
     ...summary,
     requiredSchedule: extra.requiredSchedule ?? null,
@@ -211,17 +230,21 @@ export async function getBookingDetail(id: string): Promise<ServiceBookingDetail
     quotationNotes: extra.quotationNotes ?? null,
     costBreakdown: extra.costBreakdown ?? null,
     validUntil: extra.validUntil ?? null,
-    providerContact: {
-      contactPerson: extra.providerContactPerson,
-      phone: extra.providerPhone,
-      description: extra.providerDescription ?? null,
-      verificationStatus: extra.providerVerificationStatus,
-    },
-    buyerContact: {
-      companyName: extra.buyerCompanyName,
-      contactPerson: extra.buyerContactPerson,
-      phone: extra.buyerPhone,
-    },
+    providerContact: canSeeProvider
+      ? {
+          contactPerson: extra.providerContactPerson,
+          phone: extra.providerPhone,
+          description: extra.providerDescription ?? null,
+          verificationStatus: extra.providerVerificationStatus,
+        }
+      : null,
+    buyerContact: canSeeBuyer
+      ? {
+          companyName: extra.buyerCompanyName,
+          contactPerson: extra.buyerContactPerson,
+          phone: extra.buyerPhone,
+        }
+      : null,
     reports,
   }
 }

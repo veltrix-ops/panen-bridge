@@ -40,6 +40,30 @@ export function canProviderUpdateBookingStatus(from: string, to: string): boolea
   return PROVIDER_BOOKING_TARGETS[from].includes(to)
 }
 
+export const TERMINAL_POOL_STATUSES = ['completed', 'cancelled'] as const
+
+export const TERMINAL_BOOKING_STATUSES = ['completed', 'cancelled'] as const
+
+export const POOL_CLOSE_ALLOWED_STATUSES = [
+  'open',
+  'target_reached',
+  'intake_closed',
+  'in_collection',
+  'quality_check',
+] as const
+
+export function isTerminalPoolStatus(status: string): boolean {
+  return (TERMINAL_POOL_STATUSES as readonly string[]).includes(status)
+}
+
+export function isTerminalBookingStatus(status: string): boolean {
+  return (TERMINAL_BOOKING_STATUSES as readonly string[]).includes(status)
+}
+
+export function canClosePool(status: string): boolean {
+  return (POOL_CLOSE_ALLOWED_STATUSES as readonly string[]).includes(status)
+}
+
 export const QUOTABLE_REQUEST_STATUSES = ['requested', 'quoted'] as const
 
 export function canSubmitQuotationForStatus(status: string): boolean {

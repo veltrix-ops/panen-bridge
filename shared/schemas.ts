@@ -87,6 +87,26 @@ export const updateBookingStatusSchema = z.object({
   ]),
 })
 
+export const closePoolSchema = z.object({
+  outcome: z.enum(['completed', 'cancelled']),
+})
+
+export type ClosePoolInput = z.infer<typeof closePoolSchema>
+
+export const createRatingSchema = z
+  .object({
+    score: z.number().int().min(1).max(5),
+    message: z.string().trim().max(500).optional().default(''),
+    relatedOfferId: z.string().trim().uuid().optional(),
+    relatedBookingId: z.string().trim().uuid().optional(),
+  })
+  .refine(
+    (value) => Boolean(value.relatedOfferId) !== Boolean(value.relatedBookingId),
+    { message: 'Pilih tepat satu aktivitas untuk dinilai.' },
+  )
+
+export type CreateRatingInput = z.infer<typeof createRatingSchema>
+
 export const createServiceReportSchema = z.object({
   workPerformed: z.string().trim().min(3).max(2000),
   quantityHandled: z.number().nonnegative().nullable().optional(),

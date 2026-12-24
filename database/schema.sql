@@ -17,6 +17,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS group_chat_messages;
 DROP TABLE IF EXISTS group_chat_members;
 DROP TABLE IF EXISTS group_chats;
+DROP TABLE IF EXISTS ratings;
 DROP TABLE IF EXISTS request_service_assignments;
 DROP TABLE IF EXISTS service_reports;
 DROP TABLE IF EXISTS quality_inspections;
@@ -196,10 +197,12 @@ CREATE TABLE panen_pools (
   status ENUM('open', 'target_reached', 'intake_closed', 'in_collection', 'quality_check', 'completed', 'reopened', 'cancelled')
     NOT NULL DEFAULT 'open',
   intake_open BOOLEAN NOT NULL DEFAULT TRUE,
+  closed_at TIMESTAMP NULL DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_panen_pools_request (buyer_request_id),
+  KEY idx_panen_pools_closed_at (closed_at),
   CONSTRAINT fk_panen_pools_request FOREIGN KEY (buyer_request_id) REFERENCES buyer_requests (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
@@ -372,12 +375,14 @@ CREATE TABLE service_bookings (
   status ENUM('scheduled', 'in_progress', 'report_submitted', 'accepted_by_client', 'completed', 'disputed', 'cancelled')
     NOT NULL DEFAULT 'scheduled',
   payment_status VARCHAR(60) NULL COMMENT 'Informatif saja; tidak ada payment gateway di MVP',
+  closed_at TIMESTAMP NULL DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_service_bookings_provider (provider_profile_id),
   KEY idx_service_bookings_buyer (buyer_profile_id),
   KEY idx_service_bookings_pool (panen_pool_id),
+  KEY idx_service_bookings_closed_at (closed_at),
   CONSTRAINT fk_service_bookings_request FOREIGN KEY (service_request_id) REFERENCES service_requests (id),
   CONSTRAINT fk_service_bookings_quotation FOREIGN KEY (service_quotation_id) REFERENCES service_quotations (id),
   CONSTRAINT fk_service_bookings_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id),
@@ -426,6 +431,33 @@ CREATE TABLE service_reports (
   KEY idx_service_reports_booking (service_booking_id),
   CONSTRAINT fk_service_reports_booking FOREIGN KEY (service_booking_id) REFERENCES service_bookings (id) ON DELETE CASCADE,
   CONSTRAINT fk_service_reports_submitter FOREIGN KEY (submitted_by) REFERENCES users (id)
+) ENGINE = InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- Rating opsional transaksi tertutup (v1.2)
+-- ----------------------------------------------------------------------------
+CREATE TABLE ratings (
+  id CHAR(36) NOT NULL,
+  reviewer_user_id CHAR(36) NOT NULL,
+  reviewed_user_id CHAR(36) NOT NULL,
+  review_type ENUM('supplier', 'buyer', 'service_provider') NOT NULL,
+  related_offer_id CHAR(36) NULL,
+  related_booking_id CHAR(36) NULL,
+  score TINYINT UNSIGNED NOT NULL,
+  message VARCHAR(500) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_ratings_reviewer_offer (reviewer_user_id, related_offer_id),
+  UNIQUE KEY uq_ratings_reviewer_booking (reviewer_user_id, related_booking_id),
+  KEY idx_ratings_reviewed (reviewed_user_id, created_at),
+  CONSTRAINT chk_ratings_score CHECK (score BETWEEN 1 AND 5),
+  CONSTRAINT chk_ratings_self CHECK (reviewer_user_id <> reviewed_user_id),
+  CONSTRAINT chk_ratings_activity CHECK ((related_offer_id IS NULL) <> (related_booking_id IS NULL)),
+  CONSTRAINT fk_ratings_reviewer FOREIGN KEY (reviewer_user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_ratings_reviewed FOREIGN KEY (reviewed_user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_ratings_offer FOREIGN KEY (related_offer_id) REFERENCES supplier_offers (id) ON DELETE CASCADE,
+  CONSTRAINT fk_ratings_booking FOREIGN KEY (related_booking_id) REFERENCES service_bookings (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
 -- ----------------------------------------------------------------------------
