@@ -94,6 +94,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           component: () => import('../pages/buyer/BuyerPartnerDetailPage.vue'),
           meta: appMeta(['buyer'], 'Detail mitra layanan'),
         },
+        {
+          path: 'chats',
+          name: 'buyer-chats',
+          component: () => import('../pages/chat/ChatListPage.vue'),
+          meta: appMeta(['buyer'], 'Chat'),
+        },
+        {
+          path: 'chats/:id',
+          name: 'buyer-chat-detail',
+          component: () => import('../pages/chat/ChatDetailPage.vue'),
+          meta: appMeta(['buyer'], 'Percakapan'),
+        },
       ],
     },
     {
@@ -130,6 +142,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           name: 'supplier-contribution-detail',
           component: () => import('../pages/supplier/SupplierContributionDetailPage.vue'),
           meta: appMeta(['supplier'], 'Detail kontribusi'),
+        },
+        {
+          path: 'chats',
+          name: 'supplier-chats',
+          component: () => import('../pages/chat/ChatListPage.vue'),
+          meta: appMeta(['supplier'], 'Chat'),
+        },
+        {
+          path: 'chats/:id',
+          name: 'supplier-chat-detail',
+          component: () => import('../pages/chat/ChatDetailPage.vue'),
+          meta: appMeta(['supplier'], 'Percakapan'),
         },
       ],
     },

@@ -9,6 +9,11 @@ export interface PoolRequestDto {
   destination: string
   deadline: string
   requiredServices: string[]
+  minRequestQuantity: number | null
+  useServiceProvider: boolean
+  provinceCode: string | null
+  regencyCode: string | null
+  districtCode: string | null
   status: string
 }
 

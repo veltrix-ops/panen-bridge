@@ -40,6 +40,11 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       requiredServices: buyerRequests.requiredServices,
       requestStatus: buyerRequests.status,
       commodityName: commodities.name,
+      minRequestQuantity: buyerRequests.minRequestQuantity,
+      useServiceProvider: buyerRequests.useServiceProvider,
+      provinceCode: buyerRequests.regionProvinceCode,
+      regencyCode: buyerRequests.regionRegencyCode,
+      districtCode: buyerRequests.regionDistrictCode,
     })
     .from(panenPools)
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
@@ -163,6 +168,11 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       deadline: row.deadline,
       requiredServices: row.requiredServices,
       status: row.requestStatus,
+      minRequestQuantity: row.minRequestQuantity,
+      useServiceProvider: row.useServiceProvider,
+      provinceCode: row.provinceCode,
+      regencyCode: row.regencyCode,
+      districtCode: row.districtCode,
     },
     pool: {
       id: row.poolId,
