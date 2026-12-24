@@ -2,7 +2,7 @@ import 'dotenv/config'
 import mysql from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import * as schema from './schema'
-import { isLoopbackHost } from './mysql-options'
+import { shouldAllowPublicKeyRetrieval } from './mysql-options'
 
 const databaseUrl = process.env.DATABASE_URL
 
@@ -19,7 +19,10 @@ export const pool = mysql.createPool({
   port: Number(parsed.port || 3306),
   user: decodeURIComponent(parsed.username),
   password: decodeURIComponent(parsed.password),
-  allowPublicKeyRetrieval: isLoopbackHost(parsed.hostname),
+  allowPublicKeyRetrieval: shouldAllowPublicKeyRetrieval(
+    parsed.hostname,
+    process.env.DOCKER_MYSQL_NETWORK === 'true',
+  ),
   database: parsed.pathname.replace(/^\//, ''),
   waitForConnections: true,
   connectionLimit: 5,

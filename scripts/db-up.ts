@@ -1,6 +1,6 @@
 import 'dotenv/config'
 import mysql from 'mysql2/promise'
-import { isLoopbackHost } from '../server/db/mysql-options'
+import { shouldAllowPublicKeyRetrieval } from '../server/db/mysql-options'
 
 const databaseUrl = process.env.DATABASE_URL
 
@@ -29,7 +29,10 @@ try {
     port,
     user,
     password,
-    allowPublicKeyRetrieval: isLoopbackHost(host),
+    allowPublicKeyRetrieval: shouldAllowPublicKeyRetrieval(
+      host,
+      process.env.DOCKER_MYSQL_NETWORK === 'true',
+    ),
     connectTimeout: 5000,
   })
 

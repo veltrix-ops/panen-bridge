@@ -12,11 +12,13 @@ export const NAV_BY_ROLE: Record<Role, AppNavItem[]> = {
     { label: 'Permintaan (RFQ)', to: '/app/buyer/requests' },
     { label: 'Buat permintaan', to: '/app/buyer/requests/create' },
     { label: 'Mitra layanan', to: '/app/buyer/partners' },
+    { label: 'Chat', to: '/app/buyer/chats' },
   ],
   supplier: [
     { label: 'Dashboard', to: '/app/supplier', exact: true },
     { label: 'Cari permintaan', to: '/app/supplier/requests' },
     { label: 'Kontribusi saya', to: '/app/supplier/contributions' },
+    { label: 'Chat', to: '/app/supplier/chats' },
   ],
   service_provider: [
     { label: 'Dashboard', to: '/app/provider', exact: true },

@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { isLoopbackHost } from './mysql-options'
+import { shouldAllowPublicKeyRetrieval } from './mysql-options'
 
-describe('isLoopbackHost', () => {
+describe('shouldAllowPublicKeyRetrieval', () => {
   it.each(['localhost', '127.0.0.1', '::1', '[::1]'])('allows loopback host %s', (host) => {
-    expect(isLoopbackHost(host)).toBe(true)
+    expect(shouldAllowPublicKeyRetrieval(host)).toBe(true)
+  })
+
+  it('allows the Docker Compose database hostname only when enabled', () => {
+    expect(shouldAllowPublicKeyRetrieval('db')).toBe(false)
+    expect(shouldAllowPublicKeyRetrieval('db', true)).toBe(true)
   })
 
   it('does not allow public key retrieval for remote hosts', () => {
-    expect(isLoopbackHost('db.example.com')).toBe(false)
+    expect(shouldAllowPublicKeyRetrieval('db.example.com', true)).toBe(false)
   })
 })

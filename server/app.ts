@@ -5,6 +5,7 @@ import { loadSession } from './middleware/auth'
 import { authRoutes } from './routes/auth'
 import { batchRoutes } from './routes/batches'
 import { bookingRoutes } from './routes/bookings'
+import { groupChatRoutes } from './routes/groupChats'
 import { buyerRequestRoutes } from './routes/buyerRequests'
 import { demoRoutes } from './routes/demo'
 import { offerRoutes } from './routes/offers'
@@ -48,6 +49,7 @@ app.get('/api/health', (c) =>
 app.route('/api', authRoutes)
 app.route('/api/demo', demoRoutes)
 app.route('/api/buyer/requests', buyerRequestRoutes)
+app.route('/api/requests', buyerRequestRoutes)
 app.route('/api/pools', poolRoutes)
 app.route('/api/offers', offerRoutes)
 app.route('/api/batches', batchRoutes)
@@ -55,6 +57,7 @@ app.route('/api/providers', providerRoutes)
 app.route('/api/service-requests', serviceRequestRoutes)
 app.route('/api/quotations', quotationRoutes)
 app.route('/api/bookings', bookingRoutes)
+app.route('/api/group-chats', groupChatRoutes)
 
 app.notFound((c) =>
   c.json({ error: { code: 'NOT_FOUND', message: 'Endpoint tidak ditemukan.' } }, 404),

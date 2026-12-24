@@ -3,7 +3,7 @@
 Proyek ini terdiri dari dua bagian:
 
 1. **Landing page publik** di `/` — sudah selesai (12 section S01–S12).
-2. **Area aplikasi MVP** di `/app/*` — Fase 1–3 selesai (auth demo nyata, data MySQL, repository); halaman Fase 4–7 masih template kosong.
+2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier dan Group Chat sudah diimplementasikan; PanenProof, PanenPartner, dan QA lanjutan masih bertahap.
 
 Sumber kebenaran produk: `docs/PANENBRIDGE_PRODUCT_SPEC.md`.
 Scope MVP dan checklist: `docs/PANENBRIDGE_MVP_ROADMAP.md`.
@@ -18,40 +18,39 @@ Scope MVP dan checklist: `docs/PANENBRIDGE_MVP_ROADMAP.md`.
 | Routing | Vue Router | 5.7.6 |
 | State | Pinia | 4.1.1 |
 | API | Hono (Node server) | 5.0.4 |
-| Database | MySQL lokal (MySQL Server 8.0) | 8.0.43 |
+| Database | MySQL dalam container Docker Compose | 8.4 |
 | ORM / driver | Drizzle ORM + mysql2 | 0.45.4 / 3.27.0 |
 | Auth | Sesi opaque di database + argon2id | `@node-rs/argon2` 2.2.2 |
 | Test | Vitest + @vue/test-utils | 5.1.2 |
 
-Tidak memakai Docker dan tidak memakai Vercel. API dan build statis dijalankan oleh satu Node server (`npm run serve`).
+Frontend, API, dan MySQL development dijalankan melalui Docker Compose. MySQL tidak memerlukan service lokal, Laragon, atau XAMPP.
 
 ## Prasyarat
 
-- Node.js 22+ dan npm 11+
-- Server MySQL 8.x lokal yang sudah berjalan (nyalakan sendiri; repo tidak mengatur path instalasi MySQL)
+- Docker Desktop dengan Docker Compose v2 aktif
 
 ## Setup
 
 Panduan lengkap ada di [`docs/RUN_LOCAL.md`](docs/RUN_LOCAL.md). Ringkasnya:
 
-```bash
-npm install
-
-# 1. Konfigurasi environment: salin .env.example ke .env,
-#    isi DATABASE_URL = mysql://USER:PASSWORD@HOST:PORT/panenbridge
-#    (encode karakter khusus password, mis. ! -> %21)
-
-# 2. Cek koneksi database (hanya membaca DATABASE_URL)
-npm run db:up
-
-# 3. Buat database + seed data demo
-npm run db:init
-
-# 4. Jalankan Vite (5173) + API (8787) sekaligus
-npm run dev
+```powershell
+Copy-Item .env.docker.example .env.docker
+docker compose up --build -d
+docker compose exec app npm run db:up
+docker compose exec app npm run db:init
+docker compose exec app npm run db:verify
 ```
 
 Buka `http://localhost:5173` untuk landing page dan `http://localhost:5173/login` untuk login demo.
+MySQL hanya tersedia di jaringan internal Compose. Source code dimount untuk development dan data database disimpan di volume `mysql-data`.
+
+Untuk menghentikan container tanpa menghapus database:
+
+```powershell
+docker compose down
+```
+
+`docker compose down -v` akan menghapus volume dan seluruh data database.
 
 ## Perintah
 
@@ -63,8 +62,12 @@ Buka `http://localhost:5173` untuk landing page dan `http://localhost:5173/login
 | `npm run serve` | Sajikan `dist/` + API dari satu server Node (port 8787) |
 | `npm run typecheck` | `vue-tsc --noEmit` |
 | `npm run test` | Vitest (landing, router, domain kuantitas, validasi) |
-| `npm run db:up` / `npm run db:down` | Cek koneksi MySQL dari `DATABASE_URL` / kirim `SHUTDOWN` ke server MySQL |
-| `npm run db:init` | Jalankan `database/schema.sql` + `database/seed.sql` |
+| `docker compose exec app npm run db:up` | Cek koneksi aplikasi ke MySQL container |
+| `docker compose exec app npm run db:init` | Jalankan `database/schema.sql` + `database/seed.sql` (reset tabel terkait) |
+| `docker compose exec app npm run db:verify` | Verifikasi konsistensi data demo |
+| `docker compose exec app npm run typecheck` | Cek tipe dalam container |
+| `docker compose exec app npm run test` | Jalankan test dalam container |
+| `docker compose exec app npm run build` | Build produksi dalam container |
 | `npm run db:reset` | Drop database lalu init ulang |
 | `npm run db:verify` | Verifikasi konsistensi data demo (2.000 / 1.820 / 180 / 91%) |
 | `npm run ui:check` | Uji browser headless 390/768/1280 (butuh `npm run dev` berjalan) |
@@ -98,7 +101,7 @@ server/
   app.ts                 Hono app + middleware CSRF & sesi
   db/{schema,client}.ts  Skema Drizzle + koneksi mysql2
   middleware/auth.ts     Session loader + requireAuth/requireRole
-  routes/                auth (aktif) + 9 file stub Fase 4–7
+  routes/                auth, PanenPool, offer, dan Group Chat + modul bertahap
 shared/
   roles.ts               Role, label, akun demo
   status.ts              Enum status + label/tone badge
@@ -110,7 +113,7 @@ src/
   stores/auth.ts         Sesi di Pinia
   services/auth.ts       Service layer auth
   layouts/               AppLayout (sidebar/topbar) + AuthLayout
-  pages/                 Landing + login + 19 halaman template
+  pages/                 Landing, login, halaman Buyer/Supplier dan chat
   components/            UI landing + dashboard primitives
   styles/tokens.css      Satu-satunya sumber token desain
 docs/                    PRD, roadmap MVP, planning, checkpoint
