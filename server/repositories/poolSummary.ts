@@ -102,6 +102,8 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       offeredQuantity: supplierOffers.offeredQuantity,
       acceptedQuantity: supplierOffers.acceptedQuantity,
       committedQuantity: supplierOffers.committedQuantity,
+      proposedPrice: supplierOffers.proposedPrice,
+      rejectionReason: supplierOffers.rejectionReason,
     })
     .from(supplierOffers)
     .innerJoin(supplierProfiles, eq(supplierOffers.supplierProfileId, supplierProfiles.id))
@@ -183,6 +185,8 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       offeredQuantity: offer.offeredQuantity,
       acceptedQuantity: offer.acceptedQuantity,
       committedQuantity: offer.committedQuantity,
+      proposedPrice: offer.proposedPrice,
+      rejectionReason: offer.rejectionReason,
       receivedQuantity: ownBatches.reduce((total, batch) => total + batch.receivedQuantity, 0),
       passedQuantity: ownBatches.reduce((total, batch) => total + batch.passedQuantity, 0),
       rejectedQuantity: ownBatches.reduce((total, batch) => total + batch.rejectedQuantity, 0),

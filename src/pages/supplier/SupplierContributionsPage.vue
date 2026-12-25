@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
-import { formatNumber } from '../../lib/format'
+import { formatNumber, formatOfferPrice } from '../../lib/format'
 import AppAlert from '../../components/ui/AppAlert.vue'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -16,6 +16,8 @@ interface Offer {
   offeredQuantity: number
   acceptedQuantity: number | null
   committedQuantity: number
+  proposedPrice: number | null
+  rejectionReason: string | null
   availabilityDate: string | null
   poolId: string
   requestId: string
@@ -127,7 +129,8 @@ onMounted(load)
               <h2 class="font-display text-lg font-bold">{{ row.title }}</h2>
               <p class="mt-1 text-sm text-muted-strong">
                 {{ row.commodity || 'Komoditas' }} · ditawarkan
-                {{ formatNumber(row.offeredQuantity) }} {{ row.unit }} · committed
+                {{ formatNumber(row.offeredQuantity) }} {{ row.unit }} · harga
+                {{ formatOfferPrice(row.proposedPrice, row.unit, 'belum diisi') }} · committed
                 {{ formatNumber(row.committedQuantity) }} {{ row.unit }}
               </p>
               <div class="mt-2 flex flex-wrap gap-1.5">
@@ -135,6 +138,13 @@ onMounted(load)
                 <StatusBadge v-if="row.requestStatus" v-bind="statusMeta('rfq', row.requestStatus)" />
                 <StatusBadge v-if="row.poolStatus" v-bind="statusMeta('pool', row.poolStatus)" />
               </div>
+              <p
+                v-if="row.status === 'rejected' && row.rejectionReason"
+                class="mt-2 rounded-md bg-danger-soft/40 p-2.5 text-sm text-danger"
+              >
+                <span class="font-semibold">Pesan penolakan buyer:</span>
+                {{ row.rejectionReason }}
+              </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button

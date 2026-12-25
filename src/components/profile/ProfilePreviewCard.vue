@@ -30,7 +30,12 @@ const roleLabel = computed(() => (props.profile ? ROLE_LABELS[props.profile.role
         <p class="truncate font-semibold text-text">{{ profile.name }}</p>
         <p class="text-xs text-muted-strong">{{ roleLabel }}</p>
       </div>
-      <StatusBadge v-bind="statusMeta('verification', profile.verificationStatus)" />
+      <div class="flex flex-col items-end gap-1">
+        <span class="text-[10px] font-semibold tracking-wide text-muted-strong uppercase">
+          Verifikasi profil
+        </span>
+        <StatusBadge v-bind="statusMeta('verification', profile.verificationStatus)" />
+      </div>
     </div>
 
     <div class="mt-2">

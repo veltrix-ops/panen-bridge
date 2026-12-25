@@ -53,3 +53,12 @@ export function formatMoney(value: number | null | undefined, currency = 'IDR'):
     maximumFractionDigits: 0,
   }).format(value)
 }
+
+export function formatOfferPrice(
+  value: number | null | undefined,
+  unit: string,
+  emptyLabel = 'Belum diisi supplier',
+): string {
+  if (value === null || value === undefined) return emptyLabel
+  return `${formatMoney(value)} / ${unit}`
+}

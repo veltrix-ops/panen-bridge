@@ -120,6 +120,8 @@ export interface OfferBreakdownDto {
   receivedQuantity: number
   passedQuantity: number
   rejectedQuantity: number
+  proposedPrice: number | null
+  rejectionReason: string | null
 }
 
 export interface BatchBreakdownDto {

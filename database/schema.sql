@@ -234,6 +234,7 @@ CREATE TABLE supplier_offers (
   proposed_price DECIMAL(12, 2) NULL,
   availability_date DATE NULL,
   notes TEXT NULL,
+  rejection_reason TEXT NULL,
   status ENUM(
     'submitted', 'pending_approval', 'accepted', 'rejected', 'committed',
     'harvesting', 'ready_for_pickup', 'partially_received', 'received',

@@ -50,6 +50,8 @@ offerRoutes.get('/my', requireRole('supplier'), async (c) => {
       offeredQuantity: supplierOffers.offeredQuantity,
       acceptedQuantity: supplierOffers.acceptedQuantity,
       committedQuantity: supplierOffers.committedQuantity,
+      proposedPrice: supplierOffers.proposedPrice,
+      rejectionReason: supplierOffers.rejectionReason,
       availabilityDate: supplierOffers.availabilityDate,
       poolId: supplierOffers.panenPoolId,
       requestId: buyerRequests.id,
@@ -160,6 +162,18 @@ async function rejectOffer(c: Context<AppEnv>) {
   const offerId = c.req.param('id')
   if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Offer tidak ditemukan.' } }, 404)
 
+  const body = (await c.req.json().catch(() => null)) as { reason?: unknown } | null
+  if (body?.reason !== undefined && body?.reason !== null && typeof body.reason !== 'string') {
+    return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Pesan penolakan tidak valid.' } }, 400)
+  }
+  const rejectionReason = typeof body?.reason === 'string' ? body.reason.trim() : ''
+  if (rejectionReason.length > 500) {
+    return c.json(
+      { error: { code: 'VALIDATION_ERROR', message: 'Pesan penolakan maksimal 500 karakter.' } },
+      400,
+    )
+  }
+
   const buyerProfile = await db
     .select()
     .from(buyerProfiles)
@@ -227,7 +241,12 @@ async function rejectOffer(c: Context<AppEnv>) {
 
       await tx
         .update(supplierOffers)
-        .set({ status: 'rejected', acceptedQuantity: null, committedQuantity: 0 })
+        .set({
+          status: 'rejected',
+          acceptedQuantity: null,
+          committedQuantity: 0,
+          rejectionReason: rejectionReason || null,
+        })
         .where(and(eq(supplierOffers.id, offerId), eq(supplierOffers.status, offer.status)))
 
       return { ok: true, status: 'rejected' as const }

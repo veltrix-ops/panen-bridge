@@ -236,6 +236,7 @@ export const supplierOffers = mysqlTable(
     proposedPrice: decimal('proposed_price', { precision: 12, scale: 2, mode: 'number' }),
     availabilityDate: date('availability_date', { mode: 'string' }),
     notes: text('notes'),
+    rejectionReason: text('rejection_reason'),
     status: mysqlEnum('status', [
       'submitted',
       'pending_approval',

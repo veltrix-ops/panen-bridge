@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
-import { formatDate, formatNumber } from '../../lib/format'
+import { formatDate, formatNumber, formatOfferPrice } from '../../lib/format'
 import { statusMeta } from '../../../shared/status'
 import AppAlert from '../../components/ui/AppAlert.vue'
 import DemoTag from '../../components/ui/DemoTag.vue'
@@ -18,6 +18,8 @@ interface Offer {
   offeredQuantity: number
   acceptedQuantity: number | null
   committedQuantity: number
+  proposedPrice: number | null
+  rejectionReason: string | null
   availabilityDate: string | null
   unit: string
   commodity: string
@@ -90,6 +92,9 @@ onMounted(load)
     />
     <template v-else>
       <AppAlert v-if="actionError" tone="danger" title="Aksi gagal">{{ actionError }}</AppAlert>
+      <AppAlert v-if="offer.status === 'rejected'" tone="danger" title="Penawaran ditolak buyer">
+        {{ offer.rejectionReason || 'Buyer menolak penawaran ini tanpa pesan tambahan.' }}
+      </AppAlert>
       <AppAlert v-if="offer.status === 'accepted'" tone="warning" title="Konfirmasi komitmen diperlukan">
         Buyer sudah menerima penawaran Anda. Konfirmasi agar kuantitas dihitung pada PanenPool.
         <template #actions>
@@ -110,6 +115,12 @@ onMounted(load)
             <dt class="text-xs text-muted-strong">Ditawarkan</dt>
             <dd class="mt-1 font-semibold">
               {{ formatNumber(offer.offeredQuantity) }} {{ offer.unit }}
+            </dd>
+          </div>
+          <div class="rounded-md border border-border p-3">
+            <dt class="text-xs text-muted-strong">Harga penawaran</dt>
+            <dd class="mt-1 font-semibold">
+              {{ formatOfferPrice(offer.proposedPrice, offer.unit, 'Belum diisi') }}
             </dd>
           </div>
           <div class="rounded-md border border-border p-3">

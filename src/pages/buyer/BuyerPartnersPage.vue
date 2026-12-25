@@ -197,6 +197,9 @@ onMounted(load)
             </p>
           </div>
           <div class="flex shrink-0 flex-col items-end gap-1">
+            <span class="text-[10px] font-semibold tracking-wide text-muted-strong uppercase">
+              Verifikasi profil
+            </span>
             <StatusBadge v-bind="statusMeta('verification', item.verificationStatus)" />
             <DemoTag label="Demo data" />
           </div>

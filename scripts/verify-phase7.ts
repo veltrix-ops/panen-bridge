@@ -440,6 +440,11 @@ async function main() {
     afterOffers.body?.data?.totals?.committedQuantity === 0 &&
       afterOffers.body?.data?.offers?.filter((row: any) => row.status === 'submitted').length === 3,
   )
+  check(
+    'harga penawaran supplier terlihat pada ringkasan pool buyer',
+    afterOffers.body?.data?.offers?.find((row: any) => row.id === offerAId)?.proposedPrice ===
+      15000,
+  )
 
   // ---------------------------------------------------------------------------
   // G. Group Chat (P7.19)
@@ -925,6 +930,47 @@ async function main() {
   // ---------------------------------------------------------------------------
   // K. Request tanpa provider: offer -> accept -> commit -> cancel (P7.18)
   // ---------------------------------------------------------------------------
+  const rejectedOffer = await request('POST', `/pools/${noProviderPoolId}/offers`, {
+    cookie: supplierA,
+    body: {
+      offeredQuantity: 200,
+      availabilityDate: '2026-12-28',
+      proposedPrice: 14000,
+      notes: 'Offer QA untuk ditolak.',
+    },
+  })
+  equals('offer untuk penolakan diterima 201', rejectedOffer.status, 201)
+  const rejectedOfferId = rejectedOffer.body?.data?.id
+  const rejectWithMessage = await request('POST', `/offers/${rejectedOfferId}/reject`, {
+    cookie: buyer,
+    body: { reason: 'Harga di atas target buyer (QA rehearsal).' },
+  })
+  equals('buyer menolak offer dengan pesan opsional 200', rejectWithMessage.status, 200)
+  const summaryAfterReject = await request('GET', `/buyer/requests/${noProviderRequestId}`, {
+    cookie: buyer,
+  })
+  const rejectedRow = summaryAfterReject.body?.data?.summary?.offers?.find(
+    (row: any) => row.id === rejectedOfferId,
+  )
+  check(
+    'harga penawaran terlihat buyer pada detail permintaan',
+    rejectedRow?.proposedPrice === 14000,
+  )
+  check(
+    'pesan penolakan terlihat buyer pada detail permintaan',
+    rejectedRow?.status === 'rejected' &&
+      rejectedRow?.rejectionReason === 'Harga di atas target buyer (QA rehearsal).',
+  )
+  const supplierAOffersAfterReject = await request('GET', '/offers/my', { cookie: supplierA })
+  const rejectedSupplierRow = supplierAOffersAfterReject.body?.data?.find(
+    (row: any) => row.id === rejectedOfferId,
+  )
+  check(
+    'supplier melihat harga dan pesan penolakan offer',
+    rejectedSupplierRow?.proposedPrice === 14000 &&
+      rejectedSupplierRow?.rejectionReason === 'Harga di atas target buyer (QA rehearsal).',
+  )
+
   const noProviderOffer = await request('POST', `/pools/${noProviderPoolId}/offers`, {
     cookie: supplierC,
     body: { offeredQuantity: 300, availabilityDate: '2026-12-28' },

@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import type { ProfilePreviewDto } from '../../../shared/dto'
 import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
-import { formatDate, formatNumber } from '../../lib/format'
+import { formatDate, formatNumber, formatOfferPrice } from '../../lib/format'
 import AppAlert from '../../components/ui/AppAlert.vue'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
@@ -46,6 +46,8 @@ interface MyOffer {
   requestId: string
   status: string
   offeredQuantity: number
+  proposedPrice: number | null
+  rejectionReason: string | null
   unit: string
 }
 
@@ -230,7 +232,8 @@ onMounted(load)
               <div class="flex flex-wrap items-center gap-2">
                 <StatusBadge v-bind="statusMeta('offer', myOffer.status)" />
                 <span class="text-sm text-muted-strong">
-                  {{ formatNumber(myOffer.offeredQuantity) }} {{ myOffer.unit }} ditawarkan
+                  {{ formatNumber(myOffer.offeredQuantity) }} {{ myOffer.unit }} ditawarkan · harga
+                  {{ formatOfferPrice(myOffer.proposedPrice, myOffer.unit, 'belum diisi') }}
                 </span>
               </div>
               <RouterLink
@@ -240,6 +243,13 @@ onMounted(load)
                 Buka detail kontribusi
               </RouterLink>
             </div>
+            <p
+              v-if="myOffer.status === 'rejected' && myOffer.rejectionReason"
+              class="mt-3 rounded-md bg-danger-soft/40 p-2.5 text-sm text-danger"
+            >
+              <span class="font-semibold">Pesan penolakan buyer:</span>
+              {{ myOffer.rejectionReason }}
+            </p>
           </SectionCard>
         </div>
 

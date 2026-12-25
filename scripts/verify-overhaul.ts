@@ -209,6 +209,14 @@ check('supplier mengirim offer', offer.status === 200 || offer.status === 201)
 const myOffers = await request('GET', '/offers/my', { cookie: supplierA })
 const myOffer = myOffers.body?.data?.find((row: any) => row.requestId === requestId)
 check('offer supplier membawa requestId asal', Boolean(myOffer))
+equals('harga penawaran terlihat supplier', myOffer?.proposedPrice, 15000)
+const buyerDetailWithOffer = await request('GET', `/buyer/requests/${requestId}`, {
+  cookie: buyer,
+})
+const buyerOfferWithPrice = buyerDetailWithOffer.body?.data?.summary?.offers?.find(
+  (row: any) => row.id === offer.body?.data?.id,
+)
+equals('harga penawaran terlihat buyer', buyerOfferWithPrice?.proposedPrice, 15000)
 const supplierOpen = await request('GET', '/pools/requests', { cookie: supplierA })
 check(
   'permintaan terbuka terlihat supplier',

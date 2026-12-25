@@ -9,7 +9,7 @@ import type {
 } from '../../../shared/dto'
 import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
-import { formatDate, formatMoney, formatNumber, formatPercent } from '../../lib/format'
+import { formatDate, formatMoney, formatNumber, formatOfferPrice, formatPercent } from '../../lib/format'
 import AppAlert from '../../components/ui/AppAlert.vue'
 import AppTabs from '../../components/ui/AppTabs.vue'
 import DemoTag from '../../components/ui/DemoTag.vue'
@@ -94,6 +94,8 @@ interface DetailData {
       offeredQuantity: number
       acceptedQuantity: number | null
       committedQuantity: number
+      proposedPrice: number | null
+      rejectionReason: string | null
     }[]
   } | null
   assignments: Assignment[]
@@ -124,6 +126,7 @@ const error = ref('')
 const actionError = ref('')
 const actingId = ref('')
 const pendingDecision = ref<{ id: string; action: 'accept' | 'reject' } | null>(null)
+const rejectionReason = ref('')
 const quotationDecision = ref<{
   id: string
   action: 'accept' | 'reject'
@@ -256,7 +259,9 @@ const timeline = computed(() => {
       label: 'Penawaran supplier',
       detail:
         offerCount > 0
-          ? `${offerCount} penawaran diterima`
+          ? pendingOffers.value.length > 0
+            ? `${offerCount} penawaran masuk · ${pendingOffers.value.length} menunggu keputusan`
+            : `${offerCount} penawaran masuk`
           : request.value?.status === 'open'
             ? 'Menunggu penawaran masuk'
             : 'Tidak ada penawaran tercatat',
@@ -327,12 +332,24 @@ async function load() {
   }
 }
 
+function startDecision(id: string, action: 'accept' | 'reject') {
+  rejectionReason.value = ''
+  pendingDecision.value = { id, action }
+}
+
 async function act(offerId: string, action: 'accept' | 'reject') {
   actionError.value = ''
   actingId.value = offerId
+  const reason = rejectionReason.value.trim()
   pendingDecision.value = null
   try {
-    await apiFetch(`/offers/${offerId}/${action}`, { method: 'POST' })
+    await apiFetch(
+      `/offers/${offerId}/${action}`,
+      action === 'reject'
+        ? { method: 'POST', body: JSON.stringify({ reason: reason || undefined }) }
+        : { method: 'POST' },
+    )
+    rejectionReason.value = ''
     await load()
     applyTab('offers')
   } catch (caught) {
@@ -457,7 +474,8 @@ onMounted(load)
 
       <div v-if="pendingOffers.length" class="grid gap-2">
         <AppAlert tone="warning" :title="`${pendingOffers.length} penawaran supplier menunggu keputusan`">
-          Tinjau kuantitas dan profil supplier sebelum menerima atau menolak penawaran.
+          Tinjau kuantitas, harga penawaran, dan profil supplier sebelum menerima atau menolak
+          penawaran.
           <template #actions>
             <button
               type="button"
@@ -757,7 +775,7 @@ onMounted(load)
       >
         <SectionCard
           title="Penawaran supplier"
-          description="Tinjau kuantitas, reputasi, dan status penawaran sebelum mengambil keputusan."
+          description="Tinjau kuantitas, harga penawaran, reputasi, dan status sebelum mengambil keputusan."
         >
           <EmptyState
             v-if="!summary?.offers.length"
@@ -777,9 +795,21 @@ onMounted(load)
                     Ditawarkan {{ formatNumber(offer.offeredQuantity) }} {{ request.unit }} ·
                     committed {{ formatNumber(offer.committedQuantity) }} {{ request.unit }}
                   </p>
+                  <p class="mt-1 text-sm">
+                    <span class="text-muted-strong">Harga penawaran:</span>
+                    <span class="font-semibold">
+                      {{ formatOfferPrice(offer.proposedPrice, request.unit) }}
+                    </span>
+                  </p>
                 </div>
                 <StatusBadge v-bind="statusMeta('offer', offer.status)" />
               </div>
+              <p
+                v-if="offer.status === 'rejected' && offer.rejectionReason"
+                class="mt-2 rounded-md bg-danger-soft/40 p-2.5 text-sm text-danger"
+              >
+                <span class="font-semibold">Pesan penolakan:</span> {{ offer.rejectionReason }}
+              </p>
               <ProfilePreviewCard
                 v-if="offer.supplierProfile"
                 class="mt-3"
@@ -802,8 +832,22 @@ onMounted(load)
                   />
                   <span>
                     Yakin {{ pendingDecision.action === 'accept' ? 'menerima' : 'menolak' }} offer
-                    {{ offer.supplierName }}?
+                    {{ offer.supplierName }} (harga
+                    {{ formatOfferPrice(offer.proposedPrice, request.unit) }})?
                   </span>
+                  <label v-if="pendingDecision.action === 'reject'" class="w-full space-y-1">
+                    <span class="field-label">Pesan penolakan (opsional)</span>
+                    <textarea
+                      v-model="rejectionReason"
+                      rows="2"
+                      maxlength="500"
+                      class="field-textarea"
+                      placeholder="Contoh: Harga di atas target buyer."
+                    />
+                    <span class="field-hint">
+                      Pesan ini akan terlihat oleh supplier. Maksimal 500 karakter.
+                    </span>
+                  </label>
                   <button
                     type="button"
                     class="rounded-md bg-primary px-3 py-1.5 font-semibold text-on-primary disabled:opacity-50"
@@ -825,14 +869,14 @@ onMounted(load)
                   <button
                     type="button"
                     class="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-on-primary"
-                    @click="pendingDecision = { id: offer.id, action: 'accept' }"
+                    @click="startDecision(offer.id, 'accept')"
                   >
                     Terima
                   </button>
                   <button
                     type="button"
                     class="rounded-md border border-danger px-3 py-2 text-sm font-semibold text-danger"
-                    @click="pendingDecision = { id: offer.id, action: 'reject' }"
+                    @click="startDecision(offer.id, 'reject')"
                   >
                     Tolak
                   </button>

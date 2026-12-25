@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
+import { formatNumber, formatOfferPrice } from '../../lib/format'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -20,7 +21,7 @@ interface Summary {
   }
   pool: { status: string; intakeOpen: boolean }
   totals: { committedQuantity: number; receivedQuantity: number; passedQuantity: number; rejectedQuantity: number; passRate: number; commitmentProgress: number; receivedProgress: number; passedProgress: number }
-  offers: { id: string; supplierName: string; status: string; offeredQuantity: number; committedQuantity: number }[]
+  offers: { id: string; supplierName: string; status: string; offeredQuantity: number; committedQuantity: number; proposedPrice: number | null }[]
   batches: { id: string; code: string; supplierName: string; receivedQuantity: number; passedQuantity: number; rejectedQuantity: number }[]
 }
 const route = useRoute()
@@ -62,8 +63,13 @@ onMounted(async () => {
       <div class="rounded-lg border border-border bg-surface p-4">
         <h2 class="font-display font-bold">Kontribusi supplier</h2>
         <div v-for="offer in data.offers" :key="offer.id" class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
-          <span>{{ offer.supplierName }}</span>
-          <span class="flex items-center gap-2">{{ offer.committedQuantity }} kg <StatusBadge v-bind="statusMeta('offer', offer.status)" /></span>
+          <span>
+            {{ offer.supplierName }}
+            <span class="text-xs text-muted-strong">
+              · harga {{ formatOfferPrice(offer.proposedPrice, data.request.unit) }}
+            </span>
+          </span>
+          <span class="flex items-center gap-2">{{ formatNumber(offer.committedQuantity) }} kg <StatusBadge v-bind="statusMeta('offer', offer.status)" /></span>
         </div>
       </div>
       <div class="flex flex-wrap gap-3">

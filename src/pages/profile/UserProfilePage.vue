@@ -138,6 +138,9 @@ onMounted(load)
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[10px] font-semibold tracking-wide text-muted-strong uppercase">
+              Verifikasi profil
+            </span>
             <StatusBadge v-bind="statusMeta('verification', profile.verificationStatus)" />
             <span
               v-if="profile.isSelf"

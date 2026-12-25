@@ -91,29 +91,29 @@ INSERT INTO buyer_profiles
   (id, user_id, company_name, country, business_type, contact_person, phone, address, verification_status)
 VALUES
   ('22222222-2222-4222-8222-222222222201', '11111111-1111-4111-8111-111111111101', 'Nusantara Fresh Export', 'Indonesia',
-   'Eksportir', 'Dewi Lestari', '+62 21 5550 0101', 'Jakarta Selatan', 'pending');
+   'Eksportir', 'Dewi Lestari', '+62 21 5550 0101', 'Jakarta Selatan', 'verified');
 
 INSERT INTO supplier_profiles
   (id, user_id, supplier_name, supplier_type, location, contact_person, phone, estimated_capacity, capacity_unit, verification_status)
 VALUES
   ('22222222-2222-4222-8222-222222222202', '11111111-1111-4111-8111-111111111102', 'Tani Makmur', 'Kelompok Tani',
-   'Sleman, DI Yogyakarta', 'Budi Santoso', '+62 812 5550 0102', 800.00, 'kg', 'pending'),
+   'Sleman, DI Yogyakarta', 'Budi Santoso', '+62 812 5550 0102', 800.00, 'kg', 'verified'),
   ('22222222-2222-4222-8222-222222222203', '11111111-1111-4111-8111-111111111103', 'Kelompok Tani Sejahtera', 'Kelompok Tani',
-   'Magelang, Jawa Tengah', 'Sri Wahyuni', '+62 812 5550 0103', 1200.00, 'kg', 'pending'),
+   'Magelang, Jawa Tengah', 'Sri Wahyuni', '+62 812 5550 0103', 1200.00, 'kg', 'verified'),
   ('22222222-2222-4222-8222-222222222204', '11111111-1111-4111-8111-111111111104', 'Koperasi Agro Mandiri', 'Koperasi',
-   'Malang, Jawa Timur', 'Agus Hermawan', '+62 812 5550 0104', 1500.00, 'kg', 'pending');
+   'Malang, Jawa Timur', 'Agus Hermawan', '+62 812 5550 0104', 1500.00, 'kg', 'verified');
 
 INSERT INTO service_provider_profiles
   (id, user_id, company_name, contact_person, phone, description, verification_status)
 VALUES
   ('22222222-2222-4222-8222-222222222205', '11111111-1111-4111-8111-111111111105', 'FreshCheck QC Services', 'Andi Pratama',
-   '+62 812 5550 0105', 'Penyedia layanan pemeriksaan mutu hasil pertanian (data demo).', 'pending'),
+   '+62 812 5550 0105', 'Penyedia layanan pemeriksaan mutu hasil pertanian (data demo).', 'verified'),
   ('22222222-2222-4222-8222-222222222206', '11111111-1111-4111-8111-111111111106', 'AgroHub Collection Center', 'Siti Rahma',
-   '+62 812 5550 0106', 'Hub pengumpulan, sortir, dan pengemasan (data demo).', 'pending'),
+   '+62 812 5550 0106', 'Hub pengumpulan, sortir, dan pengemasan (data demo).', 'verified'),
   ('22222222-2222-4222-8222-222222222207', '11111111-1111-4111-8111-111111111108', 'CV Logistik Tani', 'Rudi Hartono',
-   '+62 812 5550 0107', 'Distribusi dan logistik hasil pertanian antar kota (data demo).', 'pending'),
+   '+62 812 5550 0107', 'Distribusi dan logistik hasil pertanian antar kota (data demo).', 'verified'),
   ('22222222-2222-4222-8222-222222222208', '11111111-1111-4111-8111-111111111109', 'CV Pengering Nusantara', 'Maya Kusuma',
-   '+62 812 5550 0108', 'Pengeringan pascapanen untuk komoditas hortikultura (data demo).', 'pending');
+   '+62 812 5550 0108', 'Pengeringan pascapanen untuk komoditas hortikultura (data demo).', 'verified');
 
 -- ----------------------------------------------------------------------------
 -- Komoditas
@@ -159,13 +159,13 @@ INSERT INTO supplier_offers
    proposed_price, availability_date, notes, status)
 VALUES
   ('66666666-6666-4666-8666-666666666601', '55555555-5555-4555-8555-555555555501',
-   '22222222-2222-4222-8222-222222222202', 500.00, 500.00, 500.00, NULL, '2026-12-18',
+   '22222222-2222-4222-8222-222222222202', 500.00, 500.00, 500.00, 15000.00, '2026-12-18',
    'Data demo.', 'received'),
   ('66666666-6666-4666-8666-666666666602', '55555555-5555-4555-8555-555555555501',
-   '22222222-2222-4222-8222-222222222203', 700.00, 700.00, 700.00, NULL, '2026-12-19',
+   '22222222-2222-4222-8222-222222222203', 700.00, 700.00, 700.00, 14500.00, '2026-12-19',
    'Data demo.', 'received'),
   ('66666666-6666-4666-8666-666666666603', '55555555-5555-4555-8555-555555555501',
-   '22222222-2222-4222-8222-222222222204', 800.00, 800.00, 800.00, NULL, '2026-12-19',
+   '22222222-2222-4222-8222-222222222204', 800.00, 800.00, 800.00, 15250.00, '2026-12-19',
    'Data demo.', 'received');
 
 -- ----------------------------------------------------------------------------
@@ -303,10 +303,10 @@ INSERT INTO supplier_offers
    proposed_price, availability_date, notes, status)
 VALUES
   ('66666666-6666-4666-8666-666666666604', '55555555-5555-4555-8555-555555555502',
-   '22222222-2222-4222-8222-222222222202', 500.00, 500.00, 500.00, NULL, '2026-12-14',
+   '22222222-2222-4222-8222-222222222202', 500.00, 500.00, 500.00, 15000.00, '2026-12-14',
    'Data demo transaksi tertutup.', 'received'),
   ('66666666-6666-4666-8666-666666666605', '55555555-5555-4555-8555-555555555502',
-   '22222222-2222-4222-8222-222222222203', 700.00, 700.00, 700.00, NULL, '2026-12-15',
+   '22222222-2222-4222-8222-222222222203', 700.00, 700.00, 700.00, 14800.00, '2026-12-15',
    'Data demo transaksi tertutup.', 'received');
 
 INSERT INTO supply_batches
@@ -410,7 +410,7 @@ INSERT INTO supplier_offers
    proposed_price, availability_date, notes, status)
 VALUES
   ('66666666-6666-4666-8666-666666666606', '55555555-5555-4555-8555-555555555503',
-   '22222222-2222-4222-8222-222222222204', 400.00, NULL, 0.00, NULL, '2026-12-13',
+   '22222222-2222-4222-8222-222222222204', 400.00, NULL, 0.00, 14000.00, '2026-12-13',
    'Data demo transaksi dibatalkan.', 'cancelled');
 
 -- ----------------------------------------------------------------------------
