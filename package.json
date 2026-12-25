@@ -23,6 +23,8 @@
     "db:verify": "tsx scripts/verify-demo-data.ts",
     "api:verify": "tsx scripts/verify-v12-api.ts",
     "ui:check": "tsx scripts/ui-check.ts",
+    "qa:phase7:api": "tsx scripts/verify-phase7.ts",
+    "qa:phase7:ui": "tsx scripts/ui-check-phase7.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },

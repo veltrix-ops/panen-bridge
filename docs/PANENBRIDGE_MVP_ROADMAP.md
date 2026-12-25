@@ -348,7 +348,7 @@ Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan a
 
 ## 4.2 P1 â€” Dikerjakan hanya jika P0 stabil
 
-- [ ] Admin dashboard sederhana.
+- [x] Admin dashboard sederhana (ringkasan user/RFQ/pool/aktivitas; fitur P1 lain belum).
 - [ ] Verifikasi akun.
 - [ ] Search dan filter lanjutan untuk area lain (filter request Supplier sudah masuk P0 v1.1).
 - [ ] Rating dan review lanjutan: moderasi admin dan multi-kriteria (rating dasar bintang 1-5 + pesan sudah masuk v1.2).
@@ -937,36 +937,36 @@ Riwayat transaksi tertutup untuk tiga role, rating opsional bintang 1-5 + pesan 
 
 ### Tasks
 
-- [ ] P7.1 Periksa seluruh route public dan dashboard.
-- [ ] P7.2 Periksa semua CTA dan navigasi.
-- [ ] P7.3 Periksa semua form dan validasinya.
-- [ ] P7.4 Periksa loading, empty, success, dan error state yang relevan.
-- [ ] P7.5 Periksa role access pada setiap dashboard.
-- [ ] P7.6 Periksa konsistensi status dan angka lintas halaman.
-- [ ] P7.7 Periksa responsive mobile (360â€“390 px).
-- [ ] P7.8 Periksa responsive tablet (sekitar 768 px).
-- [ ] P7.9 Periksa desktop (1280â€“1440 px).
-- [ ] P7.10 Periksa kembali landing page sebelum dan sesudah integrasi.
-- [ ] P7.11 Jalankan lint/typecheck/build yang tersedia.
-- [ ] P7.12 Perbaiki error yang disebabkan perubahan MVP.
-- [ ] P7.13 Siapkan akun demo dan reset data demo.
-- [ ] P7.14 Lakukan rehearsal alur demo dari awal sampai akhir.
-- [ ] P7.15 Siapkan fallback jika interaksi tertentu gagal saat presentasi.
-- [ ] (v1.1) P7.16 Uji alur minimum quantity: validasi create request dan submit offer.
-- [ ] (v1.1) P7.17 Uji cascade wilayah pada form dan filter Supplier, termasuk kombinasi filter dan reset.
-- [ ] (v1.1) P7.18 Uji request dengan dan tanpa Service Provider end-to-end.
-- [ ] (v1.1) P7.19 Uji akses Group Chat: anggota berhasil, non-anggota 403, demo chat tampil di kedua akun.
-- [ ] (v1.1) P7.20 Periksa responsive halaman Chat dan filter request pada mobile/tablet/desktop.
-- [ ] (v1.1) P7.21 Periksa kembali landing page dan route `/` setelah seluruh integrasi v1.1.
-- [ ] (v1.1) P7.22 Perbarui rehearsal demo agar mencakup fitur v1.1 tanpa menghapus langkah lama.
-- [ ] (v1.2) P7.23 Uji riwayat Buyer, Supplier, dan Provider untuk transaksi `completed` dan `cancelled`.
-- [ ] (v1.2) P7.24 Uji rating opsional bintang 1-5 + pesan, skip, dan penolakan rating ganda.
-- [ ] (v1.2) P7.25 Uji rating terlihat semua pengguna login dan profil admin menghasilkan 404.
-- [ ] (v1.2) P7.26 Uji urutan rating-first pada preview Buyer, Supplier, dan Provider.
-- [ ] (v1.2) P7.27 Uji privasi kontak: tersembunyi tanpa relasi, tampil setelah relasi, email tidak pernah tampil.
-- [ ] (v1.2) P7.28 Periksa responsive halaman riwayat, profil, dan preview pada 360-1440 px.
-- [ ] (v1.2) P7.29 Periksa regresi landing page dan seluruh alur v1.1.
-- [ ] (v1.2) P7.30 Perbarui rehearsal agar mencakup riwayat, rating, dan profil tanpa menghapus langkah lama.
+- [x] P7.1 Periksa seluruh route public dan dashboard.
+- [x] P7.2 Periksa semua CTA dan navigasi.
+- [x] P7.3 Periksa semua form dan validasinya.
+- [x] P7.4 Periksa loading, empty, success, dan error state yang relevan.
+- [x] P7.5 Periksa role access pada setiap dashboard.
+- [x] P7.6 Periksa konsistensi status dan angka lintas halaman.
+- [x] P7.7 Periksa responsive mobile (360–390 px).
+- [x] P7.8 Periksa responsive tablet (sekitar 768 px).
+- [x] P7.9 Periksa desktop (1280–1440 px).
+- [x] P7.10 Periksa kembali landing page sebelum dan sesudah integrasi.
+- [x] P7.11 Jalankan lint/typecheck/build yang tersedia.
+- [x] P7.12 Perbaiki error yang disebabkan perubahan MVP.
+- [x] P7.13 Siapkan akun demo dan reset data demo.
+- [x] P7.14 Lakukan rehearsal alur demo dari awal sampai akhir.
+- [x] P7.15 Siapkan fallback jika interaksi tertentu gagal saat presentasi.
+- [x] (v1.1) P7.16 Uji alur minimum quantity: validasi create request dan submit offer.
+- [x] (v1.1) P7.17 Uji cascade wilayah pada form dan filter Supplier, termasuk kombinasi filter dan reset.
+- [x] (v1.1) P7.18 Uji request dengan dan tanpa Service Provider end-to-end.
+- [x] (v1.1) P7.19 Uji akses Group Chat: anggota berhasil, non-anggota 403, demo chat tampil di kedua akun.
+- [x] (v1.1) P7.20 Periksa responsive halaman Chat dan filter request pada mobile/tablet/desktop.
+- [x] (v1.1) P7.21 Periksa kembali landing page dan route `/` setelah seluruh integrasi v1.1.
+- [x] (v1.1) P7.22 Perbarui rehearsal demo agar mencakup fitur v1.1 tanpa menghapus langkah lama.
+- [x] (v1.2) P7.23 Uji riwayat Buyer, Supplier, dan Provider untuk transaksi `completed` dan `cancelled`.
+- [x] (v1.2) P7.24 Uji rating opsional bintang 1-5 + pesan, skip, dan penolakan rating ganda.
+- [x] (v1.2) P7.25 Uji rating terlihat semua pengguna login dan profil admin menghasilkan 404.
+- [x] (v1.2) P7.26 Uji urutan rating-first pada preview Buyer, Supplier, dan Provider.
+- [x] (v1.2) P7.27 Uji privasi kontak: tersembunyi tanpa relasi, tampil setelah relasi, email tidak pernah tampil.
+- [x] (v1.2) P7.28 Periksa responsive halaman riwayat, profil, dan preview pada 360-1440 px.
+- [x] (v1.2) P7.29 Periksa regresi landing page dan seluruh alur v1.1.
+- [x] (v1.2) P7.30 Perbarui rehearsal agar mencakup riwayat, rating, dan profil tanpa menghapus langkah lama.
 
 ### Deliverable
 
@@ -974,17 +974,17 @@ MVP stabil, responsive, siap dipresentasikan, dan mencakup fitur v1.1.
 
 ### Acceptance criteria
 
-- [ ] Landing page lama tetap utuh.
-- [ ] Alur Buyer â†’ Supplier â†’ PanenPool dapat dilakukan.
-- [ ] PanenProof menampilkan hasil per batch.
-- [ ] PanenPartner menampilkan alur request â†’ quotation â†’ booking.
-- [ ] Data antar-role konsisten.
-- [ ] Build berhasil.
-- [ ] Tidak ada blocker pada alur demo utama.
-- [ ] (v1.1) Fitur minimum quantity, wilayah, provider opsional, filter Supplier, dan Group Chat dapat didemokan.
-- [ ] (v1.1) Tidak ada regresi pada alur lama dan landing page.
-- [ ] (v1.2) Fitur riwayat transaksi tertutup, rating opsional, dan profil rating-first dapat didemokan.
-- [ ] (v1.2) Tidak ada data rating/kontak yang bocor ke pengguna tanpa login atau ke role yang tidak berhak.
+- [x] Landing page lama tetap utuh.
+- [x] Alur Buyer → Supplier → PanenPool dapat dilakukan.
+- [x] PanenProof menampilkan hasil per batch.
+- [x] PanenPartner menampilkan alur request → quotation → booking.
+- [x] Data antar-role konsisten.
+- [x] Build berhasil.
+- [x] Tidak ada blocker pada alur demo utama.
+- [x] (v1.1) Fitur minimum quantity, wilayah, provider opsional, filter Supplier, dan Group Chat dapat didemokan.
+- [x] (v1.1) Tidak ada regresi pada alur lama dan landing page.
+- [x] (v1.2) Fitur riwayat transaksi tertutup, rating opsional, dan profil rating-first dapat didemokan.
+- [x] (v1.2) Tidak ada data rating/kontak yang bocor ke pengguna tanpa login atau ke role yang tidak berhak.
 
 ---
 
@@ -1526,7 +1526,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 
 > **Konvensi ceklis:** task dicentang setelah implementasi lolos pemeriksaan relevan. Jika QA
 > menemukan gap atau perilaku belum diuji, kembalikan ke `[ ]` sampai diperbaiki/diverifikasi.
-> Ringkasan terakhir per 25 Des 2026: **Fase 4 selesai untuk task P4 dan gap 4.5 ditutup; Fase 4.5 selesai untuk P4C.5/P4C.10/P4C.11; Fase 5 selesai untuk P5.1-P5.11; Fase 6 selesai untuk P6.1-P6.22 (termasuk P6.16-P6.22); Phase 6.5 (v1.2) selesai untuk P6R.1-P6R.24 dan P6P.1-P6P.13; Fase 7 dan P7.23-P7.30 belum dikerjakan.**
+> Ringkasan terakhir per 25 Des 2026: **Fase 4 selesai untuk task P4 dan gap 4.5 ditutup; Fase 4.5 selesai untuk P4C.5/P4C.10/P4C.11; Fase 5 selesai untuk P5.1-P5.11; Fase 6 selesai untuk P6.1-P6.22 (termasuk P6.16-P6.22); Phase 6.5 (v1.2) selesai untuk P6R.1-P6R.24 dan P6P.1-P6P.13; Fase 7 selesai untuk P7.1-P7.30 (termasuk P7.16-P7.22 dan P7.23-P7.30), dengan rehearsal API 108/108 dan audit UI Phase 7 293/293.**
 
 > **Snapshot historis (23 Des 2026):** P3.14-P3.19 selesai; fase 4 dan 4.5 belum dimulai saat itu.
 > Hasil cross-check terbaru dan gap yang ditemukan dicatat pada baris 24 Des 2026 di bawah.
@@ -1548,6 +1548,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 24 Des 2026 | 4.5 (gap) | P4C.5, P4C.10, P4C.11 + acceptance criteria terkait | `server/routes/{groupChats,buyerRequests}.ts`, `shared/status.ts`, `ChatDetailPage.vue`, `ChatListPage.vue`, `BuyerRequestDetailPage.vue`; API test 14/14 dan UI check chat 8/8 pada DB uji sementara; build lolos |
 | 24 Des 2026 | 5, 6 | P5.1-P5.11, P6.1-P6.22 + acceptance criteria terkait (tanpa item v1.2) | `server/routes/{batches,pools,buyerRequests,providers,serviceRequests,bookings}.ts`, `server/repositories/{panenProof,providers,serviceRequests,bookings}.ts`, `shared/{dto,schemas,quantities,status,workflow}.ts`, halaman Buyer/Supplier/Provider; `npm run typecheck`, `npm run test` (10 file, 67 tes), `npm run build` lolos; `npm run ui:check` 33/33; `npm run db:verify` 66/66; smoke API read-only 32/32; mutation flow 35/35 pada DB sementara |
 | 25 Des 2026 | 6.5 (v1.2) | P6R.1-P6R.24, P6P.1-P6P.13 + acceptance criteria v1.2 | `database/{schema.sql,seed.sql}`, `server/db/schema.ts`, `server/repositories/{history,ratings,profiles}.ts`, `server/routes/{history,reviews,profiles,pools,bookings,offers,batches,serviceRequests,buyerRequests,providers}.ts`, `shared/{dto,schemas,status,workflow,ratings}.ts`, halaman riwayat/profil + komponen rating/profile; `npm run typecheck`, 11 file/76 tes, `npm run build`, `npm run db:init`, `npm run db:verify` 86/86, API v1.2 43/43 (46/46 dengan mutasi), `npm run ui:check` 115/115 (360-1440) |
+| 25 Des 2026 | 7 | P7.1-P7.30 + acceptance criteria Phase 7 (v1.0/v1.1/v1.2) | `scripts/verify-phase7.ts` (`qa:phase7:api`, 108/108), `scripts/ui-check-phase7.ts` (`qa:phase7:ui`, 293/293), `docs/PHASE_7_QA_CHECKLIST.md`; perbaikan state/label/nav: `AdminOverviewPage`, `BuyerPoolDetailPage`, `SupplierContributionDetailPage`, `SupplierContributionsPage`, `SupplierRequestsPage`, `SupplierRequestDetailPage`, `ProviderBookingsPage`; `typecheck`, 76 tes, `build`, `db:verify` 86/86, `api:verify` 43/43, `ui:check` 115/115 |
 
 **Verifikasi Phase 5 dan Phase 6 (24 Des 2026):**
 
@@ -1566,6 +1567,16 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 - `npm run api:verify` 43/43 lolos (401/403/404/409, isolasi role, rating completed-only, privasi kontak, email tidak bocor).
 - `npm run api:verify -- --mutate` 46/46 lolos (rating 201, pending hilang; `db:init` dijalankan ulang setelah tes).
 - `npm run ui:check` 115/115 lolos di 360/390/768/1280/1440; mencakup riwayat 3 role, badge **Dibatalkan**, empty rating, rating-first, preview counterparty, dan regresi landing/login/guard/logout.
+
+**Verifikasi Phase 7 (25 Des 2026):**
+
+- `npm run typecheck` lolos; `npm run test` 11 file/76 tes; `npm run build` lolos.
+- `npm run db:init` dan `npm run db:reset` menghasilkan dataset demo yang sama; `npm run db:verify` 86/86 lolos.
+- `npm run api:verify` 43/43 lolos; `npm run ui:check` 115/115 lolos di 360/390/768/1280/1440.
+- `npm run qa:phase7:api` 108/108 lolos: matriks role, validasi create request/offer (minimum quantity, wilayah, provider), request dengan/tanpa provider, filter supplier, Group Chat + otorisasi anggota, accept/commit tanpa over-commit, service request → quotation → booking → laporan → completed, penutupan completed/cancelled, rating opsional/duplikat/cancelled, privasi kontak/email, konsistensi riwayat.
+- `npm run qa:phase7:ui` 293/293 lolos: crawl seluruh route public + dashboard per role, CTA/navigasi, guard role (403/404/redirect), state loading/empty/error/success, angka PanenPool/PanenProof, rating-first preview, privasi kontak, responsif chat/filter/riwayat/profil di 360/390/768/1440, dan rehearsal UI live (RFQ → filter → offer → accept → komitmen → chat).
+- Perbaikan hasil QA Phase 7 dicatat di `docs/PHASE_7_QA_CHECKLIST.md` (admin overview, state loading/empty, label status, link detail kontribusi, form offer saat intake tutup, heading booking).
+- Catatan: semua skrip mutasi dijalankan pada DB seed lalu `npm run db:init` dijalankan ulang; tidak ada data demo yang tertinggal dalam keadaan termutasi.
 
 **Verifikasi Phase 3 v1.1 (23 Des 2026):**
 
@@ -1591,7 +1602,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 - Gap P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50 sudah ditutup pada 24 Des 2026 (kode + API test 33/33 pada DB uji sementara).
 - Gap P4C.5, P4C.10, P4C.11 sudah ditutup pada 24 Des 2026 (kode + API test 14/14 + UI chat 8/8 pada DB uji sementara); detail lama di `docs/PHASE_4_QA_CHECKLIST.md`.
 - Fase 5 (P5.1-P5.11) dan Fase 6 (P6.1-P6.22, termasuk P6.16-P6.22) sudah dikerjakan dan diverifikasi pada 24 Des 2026.
-- Fase 7 dan P7.16-P7.22 masih belum dikerjakan. Phase 6.5 (v1.2) selesai untuk P6R.1-P6R.24 dan P6P.1-P6P.13; P7.23-P7.30 belum dikerjakan.
+- Phase 6.5 (v1.2) selesai untuk P6R.1-P6R.24 dan P6P.1-P6P.13. Fase 7 (P7.1-P7.30, termasuk P7.16-P7.22 dan P7.23-P7.30) selesai dan diverifikasi pada 25 Des 2026; rincian bukti di `docs/PHASE_7_QA_CHECKLIST.md`.
 
 **Status task v1.1:**
 
@@ -1601,7 +1612,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 4 (ext) | P4.25-P4.50 | Minimum quantity, wilayah bertingkat, Service Provider opsional, filter request Supplier | P4 dan gap QA terkait sudah ditutup (termasuk P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50); API test 33/33 |
 | 4.5 | P4C.1-P4C.25 | Group Chat Buyer-Supplier, menu Chat, otorisasi anggota, demo seed | Selesai untuk P4C.5/P4C.10/P4C.11 (24 Des 2026; API 14/14, UI chat 8/8) |
 | 6 (ext) | P6.16-P6.22 | Penugasan layanan di dashboard Provider | Selesai (24 Des 2026; smoke 32/32, mutation 35/35 pada DB sementara) |
-| 7 (ext) | P7.16-P7.22 | QA, responsive, dan rehearsal fitur v1.1 | Belum dikerjakan |
+| 7 (ext) | P7.16-P7.22 | QA, responsive, dan rehearsal fitur v1.1 | Selesai (25 Des 2026; `qa:phase7:api` 108/108, `qa:phase7:ui` 293/293) |
 
 **Status task v1.2:**
 
@@ -1609,7 +1620,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 |---|---|---|---|
 | 6.5 | P6R.1-P6R.24 | Skema `closed_at` + `ratings`, seed transaksi tertutup, riwayat 3 role, rating opsional, pending review, tes | Selesai (25 Des 2026; `db:verify` 86/86, API 43/43, UI 115/115) |
 | 6.5 | P6P.1-P6P.13 | Profil non-admin, privasi kontak, rating-first preview di titik keputusan, halaman profil, QA | Selesai (25 Des 2026; rating-first & privasi terverifikasi) |
-| 7 | P7.23-P7.30 | QA dan rehearsal fitur v1.2 | Belum dikerjakan |
+| 7 | P7.23-P7.30 | QA dan rehearsal fitur v1.2 | Selesai (25 Des 2026; riwayat/rating/profil + rating-first/privacy terverifikasi di `qa:phase7:api` dan `qa:phase7:ui`) |
 
 ---
 

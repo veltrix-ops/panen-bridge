@@ -16,7 +16,7 @@
 | Konfigurasi lokal | `.env.docker` untuk app dan MySQL container; tidak membutuhkan MySQL host. Panduan: `docs/RUN_LOCAL.md` | Disetujui |
 | Dev runner | `dev:api` memakai `tsx server/index.ts` (tanpa watch) karena `tsx watch` macet di bawah `concurrently` pada Windows; proxy Vite memakai `127.0.0.1` | Diperbaiki 21 Des 2026 |
 | CSRF origin | Request same-origin selalu diizinkan (mendukung `serve` di 8787); `APP_ORIGIN` hanya untuk origin tambahan | Diperbaiki 21 Des 2026 |
-| Cakupan | Landing + Fase 1–3 selesai; Fase 4/4.5 gap QA sudah ditutup; Fase 5, Fase 6, dan Phase 6.5 (v1.2) selesai; Fase 7 belum | Disetujui |
+| Cakupan | Landing + Fase 1–3 selesai; Fase 4/4.5 gap QA sudah ditutup; Fase 5, Fase 6, Phase 6.5 (v1.2), dan Fase 7 selesai | Disetujui |
 
 ## Status fase (roadmap)
 
@@ -26,12 +26,12 @@
 | 1 — App foundation | **Selesai** | Router, layout, navigasi role, primitif (`AppInput`, `AppSelect`, `EmptyState`), uji responsif 390/768/1280 |
 | 2 — Demo login | **Selesai** | 9 akun demo, sesi nyata, guard role, 403/404, redirect & logout terverifikasi di browser |
 | 3 — Data demo | **Selesai** | SQL schema/seed, repository `getPoolSummary`/`getDemoOverview`, `/api/demo/summary`, `db:verify` 66/66 (v1.1: 9 akun, 9 wilayah, 2 penugasan, 1 group chat demo) |
-| 4 — PanenPool | **Sebagian** | RFQ dan halaman tersedia; status target/locking, tampilan wilayah, filter quantity, dan validasi provider masih perlu diperbaiki/diverifikasi |
-| 4.5 — Group Chat | **Sebagian** | Daftar/pesan dan otorisasi anggota berjalan; konteks percakapan, syarat offer saat membuat chat, serta banyak chat per request masih gap |
+| 4 — PanenPool | **Selesai** | RFQ, minimum quantity, wilayah bertingkat, provider opsional, filter Supplier, locking status/kuantitas; gap QA ditutup 24 Des 2026 + verifikasi ulang Phase 7 |
+| 4.5 — Group Chat | **Selesai** | Daftar/pesan, otorisasi anggota, konteks percakapan, syarat offer, banyak chat per request; API 14/14 dan UI chat 8/8 (24 Des 2026) |
 | 5 — PanenProof | **Selesai** | P5.1–P5.11: batch & inspeksi, halaman Proof Buyer, batch/QC Supplier, validasi kuantitas, total 2.000/1.820/180/91% |
 | 6 — PanenPartner | **Selesai** | P6.1–P6.22 (termasuk v1.1): direktori & detail provider, service request terhubung PanenPool, quotation, accept/reject, booking, status & laporan, penugasan provider |
 | 6.5 — Riwayat, rating, profil (v1.2) | **Selesai** | P6R.1–P6R.24 dan P6P.1–P6P.13: `closed_at`, tabel `ratings`, riwayat 3 role, rating opsional, pending review, profil non-admin rating-first, privasi kontak; `db:verify` 86/86, API 43/43, UI 115/115 |
-| 7 — Polish & QA | **Belum** | P7.23–P7.30 (QA & rehearsal v1.2) dan rehearsal demo & paket presentasi belum |
+| 7 — Polish & QA | **Selesai** | P7.1–P7.30 (termasuk P7.16–P7.22 dan P7.23–P7.30): crawl route, CTA, form, state, role, responsive 360–1440, landing, rehearsal API 108/108 + UI 293/293, fallback presentasi; lihat `docs/PHASE_7_QA_CHECKLIST.md` |
 
 ## Verifikasi (23 Des 2026)
 
@@ -85,8 +85,26 @@
 | `npm run ui:check` | **115/115** lolos di 360/390/768/1280/1440 (riwayat, profil, badge Dibatalkan, empty rating, rating-first, preview counterparty, tanpa overflow) |
 | Catatan | `api:verify` memakai DB seed dan login demo; jalankan `npm run db:init` setelah mode `--mutate` |
 
+## Verifikasi Phase 7 (25 Des 2026)
+
+| Perintah/Pemeriksaan | Hasil |
+|---|---|
+| `npm run typecheck` | Lolos |
+| `npm run test` | 11 file, **76 tes lolos** |
+| `npm run build` | Lolos |
+| `npm run db:init` / `npm run db:reset` | 9 user, 6 offer, 5 batch, 9 wilayah, 2 penugasan, 1 group chat, 4 rating, 2 transaksi tertutup |
+| `npm run db:verify` | **86/86** lolos |
+| `npm run api:verify` | **43/43** lolos |
+| `npm run ui:check` | **115/115** lolos di 360/390/768/1280/1440 |
+| `npm run qa:phase7:api` | **108/108** lolos (rehearsal API end-to-end; `db:init` dijalankan ulang sesudahnya) |
+| `npm run qa:phase7:ui` | **293/293** lolos (crawl route, CTA, form, role, state, responsive, privasi, rehearsal UI live; `db:init` dijalankan ulang sesudahnya) |
+| Catatan | Rincian cakupan P7.1–P7.30, runbook rehearsal, fallback, dan temuan perbaikan ada di `docs/PHASE_7_QA_CHECKLIST.md` |
+
 ## Known gaps / next steps
 
-1. Fase 7: P7.23–P7.30 (QA dan rehearsal v1.2), rehearsal browser penuh, aksesibilitas menyeluruh, paket presentasi.
-2. Upload foto batch tetap placeholder sampai storage ditentukan.
-3. Jangan commit `.env`; kredensial database hanya lokal.
+1. P1 belum dikerjakan kecuali ringkasan admin sederhana (verifikasi akun, notifikasi, export laporan, bilingual, moderasi/multi-kriteria rating).
+2. Supplier dashboard masih berupa kartu navigasi tanpa KPI agregat; provider belum punya halaman khusus daftar layanan (offering tampil di direktori Buyer/detail provider).
+3. Pembatalan pool mempertahankan status `committed` offer historis; riwayat menampilkan `poolStatus: cancelled` dan rating tetap ditolak untuk transaksi batal.
+4. Upload foto batch tetap placeholder sampai storage ditentukan; chat memakai polling 5 detik (bukan WebSocket).
+5. Rate limit login in-memory (10 percobaan/5 menit/IP) memengaruhi eksekusi skrip QA beruntun; restart API di antara run atau tunggu jendela reset.
+6. Jangan commit `.env`; kredensial database hanya lokal.

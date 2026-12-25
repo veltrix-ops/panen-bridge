@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import DemoTag from '../../components/ui/DemoTag.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import { statusMeta } from '../../../shared/status'
 
@@ -24,6 +25,7 @@ interface Summary {
 }
 const route = useRoute()
 const data = ref<Summary | null>(null)
+const loading = ref(true)
 const error = ref('')
 onMounted(async () => {
   try {
@@ -31,6 +33,8 @@ onMounted(async () => {
     data.value = result.data
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'PanenPool gagal dimuat.'
+  } finally {
+    loading.value = false
   }
 })
 </script>
@@ -45,7 +49,9 @@ onMounted(async () => {
         <DemoTag label="Demo data" />
       </div>
     </header>
-    <p v-if="error" class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger">{{ error }}</p>
+    <p v-if="loading" class="rounded-lg border border-border bg-surface p-5 text-sm text-muted-strong">Memuat PanenPool...</p>
+    <p v-else-if="error" class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger">{{ error }}</p>
+    <EmptyState v-else-if="!data" title="PanenPool tidak ditemukan" description="Pool yang Anda cari tidak tersedia pada data demo ini." />
     <template v-else-if="data">
       <p class="text-sm text-muted-strong">Wilayah target: {{ [data.request.districtName, data.request.regencyName, data.request.provinceName].filter(Boolean).join(', ') || '-' }}</p>
       <div class="grid gap-3 sm:grid-cols-3">

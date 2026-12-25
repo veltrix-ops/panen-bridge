@@ -50,6 +50,16 @@ const regionLabel = computed(() => {
   return [request.districtName, request.regencyName, request.provinceName].filter(Boolean).join(', ') || 'Wilayah belum diisi'
 })
 
+const canOffer = computed(() => {
+  const value = summary.value
+  if (!value) return false
+  return (
+    value.pool.intakeOpen &&
+    !value.pool.closedAt &&
+    (value.request.status === 'open' || value.request.status === 'partially_fulfilled')
+  )
+})
+
 async function load() {
   try {
     const result = await apiFetch<{ data: Summary }>(`/pools/requests/${requestId.value}`)
@@ -138,7 +148,10 @@ onMounted(load)
         <RouterLink to="/app/supplier/contributions" class="ml-1 font-semibold underline">Lihat Kontribusi saya</RouterLink>
       </p>
       <p v-if="error" class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger">{{ error }}</p>
-      <form class="grid gap-4 rounded-lg border border-border bg-surface p-5 md:grid-cols-2" @submit.prevent="submitOffer">
+      <p v-if="!canOffer" class="rounded-lg border border-border bg-surface p-4 text-sm text-muted-strong">
+        Permintaan ini sudah tidak menerima penawaran baru. Lihat kontribusi Anda yang sudah ada untuk status terbaru.
+      </p>
+      <form v-else class="grid gap-4 rounded-lg border border-border bg-surface p-5 md:grid-cols-2" @submit.prevent="submitOffer">
         <label class="space-y-1">
           <span class="text-sm font-semibold">Quantity penawaran ({{ summary.request.unit }})</span>
           <input v-model.number="offeredQuantity" type="number" min="0.01" step="0.01" required class="h-11 w-full rounded-md border border-border px-3" />

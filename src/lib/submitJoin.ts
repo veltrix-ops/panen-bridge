@@ -9,7 +9,7 @@ export interface SubmitResult {
 }
 
 /**
- * Demo mode until an approved endpoint exists (planning.md Q4 / D10).
+ * Demo mode until an approved endpoint exists.
  * Swap the body of this function to POST to a form service or Vercel Function;
  * never hard-code secrets in the bundle.
  */

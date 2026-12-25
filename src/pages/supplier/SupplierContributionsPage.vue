@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -26,6 +27,8 @@ const error = ref('')
 const actionError = ref('')
 
 async function load() {
+  loading.value = true
+  error.value = ''
   try {
     const result = await apiFetch<{ data: Offer[] }>('/offers/my')
     rows.value = result.data
@@ -66,7 +69,10 @@ onMounted(load)
             <StatusBadge v-if="row.poolStatus" v-bind="statusMeta('pool', row.poolStatus)" />
           </div>
         </div>
-        <button v-if="row.status === 'accepted'" type="button" class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary" @click="confirm(row.id)">Konfirmasi komitmen</button>
+        <div class="flex flex-wrap items-center gap-3">
+          <button v-if="row.status === 'accepted'" type="button" class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary" @click="confirm(row.id)">Konfirmasi komitmen</button>
+          <RouterLink :to="`/app/supplier/contributions/${row.id}`" class="text-sm font-semibold text-primary">Lihat detail</RouterLink>
+        </div>
       </article>
     </div>
   </section>

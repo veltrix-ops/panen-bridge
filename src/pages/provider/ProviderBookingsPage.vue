@@ -42,7 +42,7 @@ onMounted(load)
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <p class="text-sm font-semibold text-primary">PanenPartner</p>
-        <h1 class="mt-1 font-display text-2xl font-bold">My Bookings</h1>
+        <h1 class="mt-1 font-display text-2xl font-bold">Booking layanan</h1>
         <p class="mt-1 max-w-2xl text-sm text-muted-strong">
           Booking layanan perusahaan Anda yang dibuat setelah Buyer menerima quotation.
         </p>

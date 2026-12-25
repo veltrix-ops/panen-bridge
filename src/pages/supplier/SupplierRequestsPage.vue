@@ -54,6 +54,7 @@ function setQuantityParam(params: URLSearchParams, key: string, value: number | 
 
 async function load() {
   loading.value = true
+  error.value = ''
   try {
     const params = new URLSearchParams()
     if (search.value) params.set('search', search.value)

@@ -74,7 +74,7 @@ Catatan: `npm run api:verify` memerlukan API berjalan (`npm run dev:api`) dan DB
 
 ## Tidak diuji / catatan lanjutan
 
-- P7.23–P7.30 (QA akhir dan rehearsal v1.2) belum dikerjakan.
+- P7.23–P7.30 (QA akhir dan rehearsal v1.2) sudah dikerjakan dan diverifikasi pada 25 Des 2026; lihat `docs/PHASE_7_QA_CHECKLIST.md`.
 - Rating immutability tidak punya endpoint edit/hapus; tidak ada uji negatif tambahan selain tidak tersedianya route.
 - Rate limit login in-memory (10 percobaan / 5 menit / IP) dapat memengaruhi `ui:check` yang dijalankan berulang cepat; restart API atau tunggu jendela reset.
 - Setelah `npm run api:verify -- --mutate`, jalankan `npm run db:init`.

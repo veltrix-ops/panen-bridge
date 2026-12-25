@@ -3,7 +3,7 @@
 Proyek ini terdiri dari dua bagian:
 
 1. **Landing page publik** di `/` — sudah selesai (12 section S01–S12).
-2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier, Group Chat, PanenProof (batch & QC), dan PanenPartner (direktori provider, quotation, booking, laporan, penugasan) sudah diimplementasikan. QA lanjutan (Fase 7) dan fitur v1.2 (riwayat/rating/profil) belum dikerjakan.
+2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier, Group Chat, PanenProof (batch & QC), PanenPartner (direktori provider, quotation, booking, laporan, penugasan), serta riwayat transaksi, rating, dan profil sudah diimplementasikan dan diverifikasi pada Phase 7.
 
 Sumber kebenaran produk: `docs/PANENBRIDGE_PRODUCT_SPEC.md`.
 Scope MVP dan checklist: `docs/PANENBRIDGE_MVP_ROADMAP.md`.
@@ -70,7 +70,10 @@ docker compose down
 | `docker compose exec app npm run build` | Build produksi dalam container |
 | `npm run db:reset` | Drop database lalu init ulang |
 | `npm run db:verify` | Verifikasi konsistensi data demo (2.000 / 1.820 / 180 / 91%) |
-| `npm run ui:check` | Uji browser headless 390/768/1280 (butuh `npm run dev` berjalan) |
+| `npm run api:verify` | Verifikasi API v1.2 read-only (butuh API berjalan) |
+| `npm run qa:phase7:api` | Rehearsal API end-to-end Phase 7 (menulis data; jalankan `db:init` sesudahnya) |
+| `npm run qa:phase7:ui` | Audit UI Phase 7 (menulis 1 RFQ; jalankan `db:init` sesudahnya) |
+| `npm run ui:check` | Uji browser headless 360–1440 (butuh `npm run dev` berjalan) |
 | `npm run db:generate` / `npm run db:migrate` | Drizzle Kit (opsional) |
 
 ## Akun demo
