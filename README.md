@@ -5,10 +5,7 @@ Proyek ini terdiri dari dua bagian:
 1. **Landing page publik** di `/` — sudah selesai (12 section S01–S12).
 2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier, Group Chat, PanenProof (batch & QC), PanenPartner (direktori provider, quotation, booking, laporan, penugasan), serta riwayat transaksi, rating, dan profil. **Overhaul UI/UX (25 Des 2026):** navigasi per peran, dashboard berbasis tindakan, pusat transaksi bertab, layanan yang dipilih saat RFQ otomatis menjadi permintaan layanan untuk provider, keputusan terima/tolak penugasan, provider ikut Group Chat transaksi, dan monitoring admin.
 
-Dokumentasi overhaul: `UX_AUDIT.md`, `BUSINESS_WORKFLOW_AUDIT.md`, `CURRENT_USER_FLOWS.md`, `PROPOSED_USER_FLOWS.md`, `NAVIGATION_ARCHITECTURE.md`, `IMPLEMENTATION_ROADMAP.md`.
-
 Sumber kebenaran produk: `docs/PANENBRIDGE_PRODUCT_SPEC.md`.
-Scope MVP dan checklist: `docs/PANENBRIDGE_MVP_ROADMAP.md`.
 **Panduan menjalankan di local: [`docs/RUN_LOCAL.md`](docs/RUN_LOCAL.md).**
 
 ## Stack
@@ -127,16 +124,15 @@ src/
   pages/                 Halaman Landing, login, Buyer/Supplier/Provider/Admin dan chat
   components/            UI landing + primitif aplikasi (PageHeader, SectionCard, AppTabs, AppAlert, dll.)
   styles/tokens.css      Satu-satunya sumber token desain
-docs/                    PRD, roadmap MVP, planning, checkpoint
+docs/                    Spesifikasi produk + panduan menjalankan lokal
 ```
 
 ## Aturan kerja
 
 - Landing page tidak boleh dihapus/ditulis ulang; route `/` harus tetap utuh.
 - Jangan menulis copy di komponen (gunakan `src/content/landing.ts`), angka demo di luar `database/seed.sql`/`shared`, atau warna di luar token.
-- Fase 5 dan 6 sudah diisi dan diverifikasi; Fase 7 serta Phase 6.5 (v1.2) belum dikerjakan.
 - Jangan commit `.env` atau kredensial. File SQL aman dibaca publik, tetapi password demo bukan untuk produksi.
 
-## Status
+## Verifikasi
 
-Lihat `docs/checkpoint.md` dan bagian **Progress log** di `docs/PANENBRIDGE_MVP_ROADMAP.md`.
+Jalankan `npm run typecheck`, `npm run test`, `npm run build`, dan `npm run db:verify`. Untuk verifikasi API/UI, jalankan API + web lalu gunakan perintah `api:verify`, `ui:check`, `qa:phase7:*`, atau `qa:overhaul*` pada tabel Perintah di atas.
