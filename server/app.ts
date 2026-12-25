@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { appOrigins } from './env'
 import { loadSession } from './middleware/auth'
+import { adminRoutes } from './routes/admin'
 import { authRoutes } from './routes/auth'
 import { batchRoutes } from './routes/batches'
 import { bookingRoutes } from './routes/bookings'
@@ -50,6 +51,7 @@ app.get('/api/health', (c) =>
 )
 
 app.route('/api', authRoutes)
+app.route('/api/admin', adminRoutes)
 app.route('/api/demo', demoRoutes)
 app.route('/api/buyer/requests', buyerRequestRoutes)
 app.route('/api/requests', buyerRequestRoutes)

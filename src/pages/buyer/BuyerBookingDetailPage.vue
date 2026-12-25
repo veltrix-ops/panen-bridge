@@ -6,6 +6,7 @@ import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
 import DemoTag from '../../components/ui/DemoTag.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
 const route = useRoute()
@@ -69,6 +70,26 @@ onMounted(load)
       {{ error }}
     </p>
     <template v-else-if="detail">
+      <PageHeader
+        back-to="/app/buyer/bookings"
+        back-label="Kembali ke booking"
+        eyebrow="Booking layanan"
+        :title="detail.serviceType"
+        :description="`${detail.providerName} · ${detail.requestTitle}`"
+      >
+        <template #meta>
+          <StatusBadge v-bind="statusMeta('booking', detail.status)" />
+          <DemoTag label="Demo data" />
+        </template>
+        <template #actions>
+          <RouterLink
+            :to="`/app/buyer/requests/${detail.requestId}`"
+            class="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-semibold hover:border-primary"
+          >
+            Buka pusat transaksi
+          </RouterLink>
+        </template>
+      </PageHeader>
       <div class="rounded-lg border border-border bg-surface p-4">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <h2 class="font-display font-bold">Ringkasan booking</h2>
@@ -226,6 +247,12 @@ onMounted(load)
       </div>
 
       <div class="flex flex-wrap gap-3">
+        <RouterLink
+          :to="`/app/buyer/requests/${detail.requestId}`"
+          class="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+        >
+          Pusat transaksi
+        </RouterLink>
         <RouterLink
           to="/app/buyer/bookings"
           class="rounded-md border border-border px-4 py-2.5 text-sm font-semibold hover:border-primary"

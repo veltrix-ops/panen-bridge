@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { ArrowRight, CalendarCheck2, ClipboardList, FileText, Wrench } from '@lucide/vue'
 import type {
   ProviderAssignmentDto,
   ServiceBookingSummaryDto,
@@ -9,37 +10,120 @@ import type {
 import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatMoney } from '../../lib/format'
+import { useAuthStore } from '../../stores/auth'
+import AppAlert from '../../components/ui/AppAlert.vue'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
+import SectionCard from '../../components/ui/SectionCard.vue'
+import StatTile from '../../components/ui/StatTile.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
+interface UnifiedItem {
+  id: string
+  serviceRequest: ServiceRequestSummaryDto
+  assignment: ProviderAssignmentDto | null
+}
+
+const auth = useAuthStore()
 const assignments = ref<ProviderAssignmentDto[]>([])
 const serviceRequests = ref<ServiceRequestSummaryDto[]>([])
 const bookings = ref<ServiceBookingSummaryDto[]>([])
 const loading = ref(true)
 const error = ref('')
 
-const pendingQuotationCount = computed(
-  () =>
-    serviceRequests.value.filter(
-      (row) => !row.myQuotation || row.myQuotation.status === 'rejected',
-    ).length,
+const quotableRequests = computed(() =>
+  serviceRequests.value.filter(
+    (row) =>
+      row.assignmentStatus === 'accepted' &&
+      (row.status === 'requested' || row.status === 'quoted') &&
+      (!row.myQuotation || row.myQuotation.status === 'rejected'),
+  ),
 )
-const activeBookingCount = computed(
-  () =>
-    bookings.value.filter((row) =>
-      ['scheduled', 'in_progress', 'report_submitted'].includes(row.status),
-    ).length,
+const activeBookings = computed(() =>
+  bookings.value.filter((row) =>
+    ['scheduled', 'in_progress', 'report_submitted', 'accepted_by_client'].includes(row.status),
+  ),
 )
+const bookingsNeedingReport = computed(() =>
+  bookings.value.filter((row) => ['scheduled', 'in_progress'].includes(row.status)),
+)
+const activeAssignments = computed(() =>
+  assignments.value.filter((row) => row.status === 'assigned' || row.status === 'accepted'),
+)
+const pendingDecisionAssignments = computed(() =>
+  assignments.value.filter((assignment) => {
+    if (assignment.status !== 'assigned') return false
+    const serviceRequest = serviceRequests.value.find(
+      (row) =>
+        row.requestId === assignment.requestId &&
+        row.serviceType === assignment.serviceType,
+    )
+    if (!serviceRequest) return true
+    return (
+      ['requested', 'quoted'].includes(serviceRequest.status) &&
+      (!serviceRequest.myQuotation || serviceRequest.myQuotation.status === 'rejected')
+    )
+  }),
+)
+const unified = computed<UnifiedItem[]>(() => {
+  const items: UnifiedItem[] = serviceRequests.value.map((serviceRequest) => ({
+    id: serviceRequest.id,
+    serviceRequest,
+    assignment:
+      assignments.value.find(
+        (assignment) =>
+          assignment.requestId === serviceRequest.requestId &&
+          assignment.serviceType === serviceRequest.serviceType,
+      ) ?? null,
+  }))
+  for (const assignment of assignments.value) {
+    const linked = serviceRequests.value.some(
+      (request) =>
+        request.requestId === assignment.requestId &&
+        request.serviceType === assignment.serviceType,
+    )
+    if (linked) continue
+    items.push({
+      id: `assignment-${assignment.id}`,
+      serviceRequest: {
+        id: '',
+        panenPoolId: assignment.poolId ?? '',
+        buyerProfileId: '',
+        buyerCompanyName: 'Buyer',
+        serviceType: assignment.serviceType,
+        location: assignment.destination,
+        requiredSchedule: null,
+        scope: null,
+        status: 'requested',
+        createdAt: assignment.createdAt,
+        poolStatus: assignment.poolStatus ?? '',
+        requestId: assignment.requestId,
+        requestTitle: assignment.title,
+        commodity: assignment.commodity,
+        targetQuantity: assignment.targetQuantity,
+        unit: assignment.unit,
+        destination: assignment.destination,
+        deadline: assignment.deadline,
+        requestStatus: assignment.requestStatus,
+        provinceName: assignment.provinceName,
+        regencyName: assignment.regencyName,
+        districtName: assignment.districtName,
+        assignedProviderName: null,
+        assignmentStatus: assignment.status,
+        myQuotation: null,
+        quotationCount: 0,
+        booking: null,
+      },
+      assignment,
+    })
+  }
+  return items
+})
 
-function regionLabel(row: ProviderAssignmentDto): string {
-  return (
-    [row.districtName, row.regencyName, row.provinceName].filter(Boolean).join(', ') ||
-    'Wilayah belum diisi'
-  )
-}
-
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = ''
   try {
     const [assignmentResult, requestResult, bookingResult] = await Promise.all([
       apiFetch<{ data: ProviderAssignmentDto[] }>('/providers/assignments'),
@@ -54,203 +138,231 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <p class="text-sm font-semibold text-primary">Area mitra layanan</p>
-        <h1 class="mt-1 font-display text-2xl font-bold">Dashboard Provider</h1>
-        <p class="mt-1 max-w-2xl text-sm text-muted-strong">
-          Ringkasan penugasan, permintaan layanan, dan booking dari perusahaan Anda. Data di bawah
-          adalah data demo.
-        </p>
-      </div>
-      <DemoTag label="Demo data" />
-    </header>
+  <section class="space-y-6">
+    <PageHeader
+      eyebrow="Area mitra layanan"
+      title="Dashboard Provider"
+      :description="`Halo${auth.user ? `, ${auth.user.name}` : ''}. Penugasan dari RFQ Buyer, permintaan yang perlu di-quote, dan booking aktif ada di satu tempat.`"
+    >
+      <template #meta>
+        <DemoTag label="Demo data" />
+      </template>
+      <template #actions>
+        <RouterLink
+          to="/app/provider/requests"
+          class="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+        >
+          Permintaan layanan
+        </RouterLink>
+        <RouterLink
+          to="/app/provider/assignments"
+          class="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-semibold hover:border-primary"
+        >
+          Semua penugasan
+        </RouterLink>
+      </template>
+    </PageHeader>
 
-    <div class="grid gap-3 sm:grid-cols-3">
-      <article class="rounded-lg border border-border bg-surface p-4">
-        <p class="text-sm text-muted-strong">Penugasan aktif</p>
-        <p class="mt-2 font-display text-2xl font-bold">
-          {{ assignments.filter((row) => row.status === 'assigned').length }}
-        </p>
-      </article>
-      <article class="rounded-lg border border-border bg-surface p-4">
-        <p class="text-sm text-muted-strong">Permintaan perlu quotation</p>
-        <p class="mt-2 font-display text-2xl font-bold">{{ pendingQuotationCount }}</p>
-      </article>
-      <article class="rounded-lg border border-border bg-surface p-4">
-        <p class="text-sm text-muted-strong">Booking berjalan</p>
-        <p class="mt-2 font-display text-2xl font-bold">{{ activeBookingCount }}</p>
-      </article>
+    <AppAlert v-if="error" tone="danger" title="Dashboard tidak dapat dimuat">{{ error }}</AppAlert>
+
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StatTile
+        label="Penugasan aktif"
+        :value="activeAssignments.length"
+        :hint="`${pendingDecisionAssignments.length} menunggu keputusan`"
+        :icon="ClipboardList"
+        to="/app/provider/assignments"
+      />
+      <StatTile
+        label="Perlu quotation"
+        :value="quotableRequests.length"
+        hint="Permintaan layanan tanpa quotation aktif"
+        :icon="FileText"
+        :tone="quotableRequests.length > 0 ? 'warning' : 'neutral'"
+        to="/app/provider/requests"
+      />
+      <StatTile
+        label="Booking berjalan"
+        :value="activeBookings.length"
+        hint="Terjadwal, berjalan, atau menunggu laporan"
+        :icon="CalendarCheck2"
+        to="/app/provider/bookings"
+      />
+      <StatTile
+        label="Perlu laporan"
+        :value="bookingsNeedingReport.length"
+        hint="Booking aktif yang belum ditutup"
+        :icon="Wrench"
+        :tone="bookingsNeedingReport.length > 0 ? 'warning' : 'neutral'"
+        to="/app/provider/bookings"
+      />
     </div>
 
-    <p class="rounded-lg border border-warning-soft bg-warning-soft/50 p-4 text-sm">
-      Service Provider bersifat opsional bagi Buyer. Biaya layanan dibayar Buyer dan dicatat
-      terpisah dari harga hasil panen. Perusahaan Anda hanya melihat penugasan dan request yang
-      memilih layanan Anda.
-    </p>
+    <AppAlert
+      v-if="pendingDecisionAssignments.length > 0"
+      tone="warning"
+      :title="`${pendingDecisionAssignments.length} penugasan baru menunggu keputusan Anda`"
+    >
+      Terima penugasan agar dapat mengirim quotation, atau tolak bila kapasitas tidak tersedia.
+      <template #actions>
+        <RouterLink
+          :to="`/app/provider/assignments/${pendingDecisionAssignments[0]?.id}`"
+          class="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary"
+        >
+          Tinjau penugasan
+          <ArrowRight class="size-3.5" aria-hidden="true" />
+        </RouterLink>
+      </template>
+    </AppAlert>
+    <AppAlert
+      v-if="quotableRequests.length > 0"
+      tone="warning"
+      :title="`${quotableRequests.length} permintaan layanan menunggu quotation Anda`"
+    >
+      Buyer sudah memilih perusahaan Anda pada RFQ. Kirim quotation agar transaksi dapat berlanjut ke
+      booking.
+      <template #actions>
+        <RouterLink
+          :to="`/app/provider/requests/${quotableRequests[0]?.id}`"
+          class="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary"
+        >
+          Beri quotation
+          <ArrowRight class="size-3.5" aria-hidden="true" />
+        </RouterLink>
+      </template>
+    </AppAlert>
 
-    <p
-      v-if="loading"
-      class="rounded-lg border border-border bg-surface p-5 text-sm text-muted-strong"
-    >
-      Memuat dashboard...
-    </p>
-    <p
-      v-else-if="error"
-      class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger"
-    >
-      {{ error }}
-    </p>
+    <p v-if="loading" class="app-panel p-5 text-sm text-muted-strong">Memuat dashboard...</p>
+
     <template v-else>
-      <div class="rounded-lg border border-border bg-surface p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="font-display font-bold">Penugasan dari request Buyer</h2>
-            <p class="mt-1 text-sm text-muted-strong">
-              Hanya request yang memilih perusahaan Anda sebagai Service Provider.
-            </p>
-          </div>
-          <RouterLink to="/app/provider/assignments" class="text-sm font-semibold text-primary">
+      <SectionCard
+        title="Penugasan & permintaan layanan"
+        description="Setiap penugasan dari RFQ terhubung ke permintaan layanan yang dapat di-quote."
+        padding="none"
+      >
+        <template #actions>
+          <RouterLink to="/app/provider/assignments" class="text-sm font-semibold text-primary hover:underline">
             Semua penugasan
           </RouterLink>
-        </div>
+        </template>
         <EmptyState
-          v-if="assignments.length === 0"
-          class="mt-3"
+          v-if="unified.length === 0"
+          class="m-4"
           title="Belum ada penugasan"
-          description="Penugasan muncul setelah Buyer memilih perusahaan Anda pada request."
+          description="Penugasan muncul setelah Buyer memilih perusahaan Anda pada RFQ."
         />
-        <div v-else class="mt-3 grid gap-3">
-          <RouterLink
-            v-for="row in assignments"
-            :key="row.id"
-            :to="`/app/provider/assignments/${row.id}`"
-            class="rounded-lg border border-border p-4 hover:border-primary"
-          >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p class="text-xs font-semibold tracking-wide text-primary uppercase">
-                  Data demo · Penugasan
-                </p>
-                <h3 class="mt-1 font-display font-bold">{{ row.title }}</h3>
+        <ul v-else class="divide-y divide-border">
+          <li v-for="item in unified.slice(0, 5)" :key="item.id">
+            <div class="flex flex-wrap items-start justify-between gap-3 p-4">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-primary">{{ item.serviceRequest.serviceType }}</p>
+                <h3 class="mt-0.5 font-display text-base font-bold">
+                  {{ item.serviceRequest.requestTitle }}
+                </h3>
                 <p class="mt-1 text-sm text-muted-strong">
-                  {{ row.commodity }} · {{ row.targetQuantity }} {{ row.unit }} ·
-                  {{ row.destination }}
-                </p>
-              </div>
-              <div class="flex shrink-0 flex-col items-end gap-1">
-                <StatusBadge v-bind="statusMeta('serviceAssignment', row.status)" />
-                <StatusBadge v-bind="statusMeta('rfq', row.requestStatus)" />
-                <StatusBadge v-if="row.poolStatus" v-bind="statusMeta('pool', row.poolStatus)" />
-              </div>
-            </div>
-            <div class="mt-3 grid gap-1 text-sm text-muted-strong sm:grid-cols-2">
-              <p>
-                Kategori layanan: <span class="font-semibold text-text">{{ row.serviceType }}</span>
-              </p>
-              <p>Wilayah target: {{ regionLabel(row) }}</p>
-              <p>Deadline: {{ formatDate(row.deadline) }}</p>
-            </div>
-            <p class="mt-2 text-sm font-semibold text-primary">
-              Lihat detail penugasan & alur layanan
-            </p>
-          </RouterLink>
-        </div>
-      </div>
-
-      <div class="grid gap-4 lg:grid-cols-2">
-        <div class="rounded-lg border border-border bg-surface p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="font-display font-bold">Permintaan layanan terbaru</h2>
-              <p class="mt-1 text-sm text-muted-strong">
-                Request yang memilih kategori layanan perusahaan Anda.
-              </p>
-            </div>
-            <RouterLink to="/app/provider/requests" class="text-sm font-semibold text-primary">
-              Semua permintaan
-            </RouterLink>
-          </div>
-          <EmptyState
-            v-if="serviceRequests.length === 0"
-            class="mt-3"
-            title="Belum ada permintaan"
-            description="Permintaan muncul setelah Buyer memilih perusahaan Anda."
-          />
-          <div v-else class="mt-3 grid gap-2">
-            <RouterLink
-              v-for="row in serviceRequests.slice(0, 3)"
-              :key="row.id"
-              :to="`/app/provider/requests/${row.id}`"
-              class="flex flex-wrap items-start justify-between gap-2 rounded-md border border-border p-3 hover:border-primary"
-            >
-              <div>
-                <p class="font-semibold">{{ row.serviceType }} · {{ row.requestTitle }}</p>
-                <p class="mt-1 text-sm text-muted-strong">
-                  Buyer {{ row.buyerCompanyName }} · {{ row.commodity }} ·
-                  {{ row.targetQuantity }} {{ row.unit }}
+                  Buyer {{ item.serviceRequest.buyerCompanyName }} ·
+                  {{ item.serviceRequest.commodity }} ·
+                  {{ item.serviceRequest.targetQuantity }} {{ item.serviceRequest.unit }}
                 </p>
                 <p class="mt-1 text-xs text-muted-strong">
+                  Deadline {{ formatDate(item.serviceRequest.deadline) }} ·
                   {{
-                    row.myQuotation
-                      ? `Quotation Anda: ${formatMoney(row.myQuotation.price, row.myQuotation.currency)}`
-                      : 'Belum ada quotation dari perusahaan Anda.'
+                    item.serviceRequest.myQuotation
+                      ? `Quotation Anda: ${formatMoney(
+                          item.serviceRequest.myQuotation.price,
+                          item.serviceRequest.myQuotation.currency,
+                        )}`
+                      : 'Belum ada quotation dari perusahaan Anda'
                   }}
                 </p>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <StatusBadge
+                    v-bind="statusMeta('serviceRequest', item.serviceRequest.status)"
+                  />
+                  <StatusBadge
+                    v-if="item.serviceRequest.myQuotation"
+                    v-bind="statusMeta('quotation', item.serviceRequest.myQuotation.status)"
+                  />
+                  <StatusBadge
+                    v-if="item.serviceRequest.booking"
+                    v-bind="statusMeta('booking', item.serviceRequest.booking.status)"
+                  />
+                </div>
               </div>
-              <div class="flex shrink-0 flex-col items-end gap-1">
-                <StatusBadge v-bind="statusMeta('serviceRequest', row.status)" />
-                <StatusBadge
-                  v-if="row.myQuotation"
-                  v-bind="statusMeta('quotation', row.myQuotation.status)"
-                />
+              <div class="flex shrink-0 flex-col gap-2">
+                <RouterLink
+                  v-if="item.serviceRequest.id"
+                  :to="`/app/provider/requests/${item.serviceRequest.id}`"
+                  class="inline-flex h-9 items-center justify-center rounded-md bg-primary px-3 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+                >
+                  {{
+                    item.serviceRequest.myQuotation
+                      ? 'Lihat permintaan'
+                      : 'Beri quotation'
+                  }}
+                </RouterLink>
+                <RouterLink
+                  v-if="item.assignment"
+                  :to="`/app/provider/assignments/${item.assignment.id}`"
+                  class="inline-flex h-9 items-center justify-center rounded-md border border-border px-3 text-sm font-semibold hover:border-primary"
+                >
+                  Detail penugasan
+                </RouterLink>
               </div>
-            </RouterLink>
-          </div>
-        </div>
-
-        <div class="rounded-lg border border-border bg-surface p-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="font-display font-bold">Booking layanan terbaru</h2>
-              <p class="mt-1 text-sm text-muted-strong">
-                Booking yang dibuat setelah Buyer menerima quotation Anda.
-              </p>
             </div>
-            <RouterLink to="/app/provider/bookings" class="text-sm font-semibold text-primary">
-              Semua booking
-            </RouterLink>
-          </div>
-          <EmptyState
-            v-if="bookings.length === 0"
-            class="mt-3"
-            title="Belum ada booking"
-            description="Kirim quotation pada permintaan layanan untuk mendapatkan booking."
-          />
-          <div v-else class="mt-3 grid gap-2">
+          </li>
+        </ul>
+      </SectionCard>
+
+      <SectionCard
+        title="Booking layanan terbaru"
+        description="Booking dibuat otomatis setelah Buyer menerima quotation Anda."
+        padding="none"
+      >
+        <template #actions>
+          <RouterLink to="/app/provider/bookings" class="text-sm font-semibold text-primary hover:underline">
+            Semua booking
+          </RouterLink>
+        </template>
+        <EmptyState
+          v-if="bookings.length === 0"
+          class="m-4"
+          title="Belum ada booking"
+          description="Kirim quotation pada permintaan layanan untuk mendapatkan booking."
+        />
+        <ul v-else class="divide-y divide-border">
+          <li v-for="booking in bookings.slice(0, 4)" :key="booking.id">
             <RouterLink
-              v-for="row in bookings.slice(0, 3)"
-              :key="row.id"
-              :to="`/app/provider/bookings/${row.id}`"
-              class="flex flex-wrap items-start justify-between gap-2 rounded-md border border-border p-3 hover:border-primary"
+              :to="`/app/provider/bookings/${booking.id}`"
+              class="flex flex-wrap items-start justify-between gap-3 p-4 transition-colors hover:bg-bg"
             >
-              <div>
-                <p class="font-semibold">{{ row.serviceType }} · {{ row.buyerCompanyName }}</p>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold">{{ booking.serviceType }}</p>
                 <p class="mt-1 text-sm text-muted-strong">
-                  {{ row.requestTitle }} · Jadwal {{ formatDate(row.schedule) }} ·
-                  {{ formatMoney(row.quotationPrice, row.currency) }}
+                  {{ booking.requestTitle }} · Buyer {{ booking.buyerCompanyName }}
+                </p>
+                <p class="mt-1 text-xs text-muted-strong">
+                  Jadwal {{ formatDate(booking.schedule) }} ·
+                  {{ formatMoney(booking.quotationPrice, booking.currency) }}
                 </p>
               </div>
-              <StatusBadge v-bind="statusMeta('booking', row.status)" />
+              <StatusBadge v-bind="statusMeta('booking', booking.status)" />
             </RouterLink>
-          </div>
-        </div>
-      </div>
+          </li>
+        </ul>
+      </SectionCard>
+
+      <p class="rounded-lg border border-warning-soft bg-warning-soft/50 p-4 text-sm">
+        Service Provider bersifat opsional bagi Buyer. Biaya layanan dibayar Buyer dan dicatat
+        terpisah dari harga hasil panen. Perusahaan Anda hanya melihat penugasan dan permintaan yang
+        memilih layanan Anda.
+      </p>
     </template>
   </section>
 </template>

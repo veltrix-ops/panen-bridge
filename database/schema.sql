@@ -214,7 +214,7 @@ CREATE TABLE request_service_assignments (
   buyer_request_id CHAR(36) NOT NULL,
   service_type VARCHAR(80) NOT NULL,
   provider_profile_id CHAR(36) NOT NULL,
-  status ENUM('assigned', 'cancelled') NOT NULL DEFAULT 'assigned',
+  status ENUM('assigned', 'accepted', 'rejected', 'cancelled') NOT NULL DEFAULT 'assigned',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),

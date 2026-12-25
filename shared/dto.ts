@@ -519,6 +519,63 @@ export interface PendingReviewDto {
   closedAt: string
 }
 
+export interface BuyerRequestCountsDto {
+  offerCount: number
+  pendingOfferCount: number
+  serviceAssignmentCount: number
+  serviceRequestCount: number
+  pendingQuotationCount: number
+}
+
+export interface AdminAttentionDto {
+  pendingOffers: number
+  waitingQuotations: number
+  activeBookings: number
+  disputedBookings: number
+  pendingProviders: number
+}
+
+export interface AdminRequestItemDto {
+  id: string
+  title: string
+  buyerCompanyName: string
+  commodity: string
+  status: string
+  poolStatus: string | null
+  offerCount: number
+  pendingOfferCount: number
+  deadline: string
+  createdAt: string
+}
+
+export interface AdminBookingItemDto {
+  id: string
+  requestTitle: string
+  serviceType: string
+  buyerCompanyName: string
+  providerName: string
+  status: string
+  schedule: string | null
+}
+
+export interface AdminUserItemDto {
+  id: string
+  name: string
+  email: string
+  role: Role
+  companyName: string | null
+  accountStatus: string
+  verificationStatus: string | null
+}
+
+export interface AdminOverviewDto {
+  counts: DemoCountsDto
+  attention: AdminAttentionDto
+  recentRequests: AdminRequestItemDto[]
+  recentBookings: AdminBookingItemDto[]
+  users: AdminUserItemDto[]
+}
+
 export interface UserProfileDto {
   user: {
     id: string

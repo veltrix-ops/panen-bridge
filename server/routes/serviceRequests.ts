@@ -25,6 +25,7 @@ import {
 } from '../repositories/serviceRequests'
 import { getBookingDetail } from '../repositories/bookings'
 import { createQuotationSchema, createServiceRequestSchema } from '../../shared/schemas'
+import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status'
 import {
   canSubmitQuotationForStatus,
   QUOTABLE_REQUEST_STATUSES,
@@ -225,7 +226,11 @@ serviceRequestRoutes.post(
                 'Kategori layanan ini sudah ditugaskan ke provider lain pada permintaan tersebut.',
               )
             }
-            if (existing.status !== 'assigned') {
+            if (
+              !(ACTIVE_SERVICE_ASSIGNMENT_STATUSES as readonly string[]).includes(
+                existing.status,
+              )
+            ) {
               await tx
                 .update(requestServiceAssignments)
                 .set({ status: 'assigned' })
@@ -252,6 +257,22 @@ serviceRequestRoutes.post(
                 : [...requiredServices, body.serviceType],
             })
             .where(eq(buyerRequests.id, pool.buyerRequestId))
+        }
+
+        const existingRequestRows = await tx
+          .select({ id: serviceRequests.id })
+          .from(serviceRequests)
+          .where(
+            and(
+              eq(serviceRequests.panenPoolId, pool.poolId),
+              eq(serviceRequests.serviceType, body.serviceType),
+            ),
+          )
+          .limit(1)
+          .for('update')
+        if (existingRequestRows[0]) {
+          // Idempotent: permintaan untuk kategori ini sudah dibuat (otomatis saat RFQ).
+          return existingRequestRows[0].id
         }
 
         const inserted = await tx
@@ -358,7 +379,10 @@ serviceRequestRoutes.post(
         const request = requestRows[0]
         if (!request) throw new ServiceHttpError(404, 'NOT_FOUND', 'Service request tidak ditemukan.')
         const poolRows = await tx
-          .select({ closedAt: panenPools.closedAt })
+          .select({
+            closedAt: panenPools.closedAt,
+            buyerRequestId: panenPools.buyerRequestId,
+          })
           .from(panenPools)
           .where(eq(panenPools.id, request.panenPoolId))
           .limit(1)
@@ -410,6 +434,21 @@ serviceRequestRoutes.post(
             .update(serviceRequests)
             .set({ status: 'quoted' })
             .where(eq(serviceRequests.id, id))
+        }
+
+        // Mengirim quotation otomatis menandai penugasan sebagai diterima provider.
+        if (poolRows[0]?.buyerRequestId) {
+          await tx
+            .update(requestServiceAssignments)
+            .set({ status: 'accepted' })
+            .where(
+              and(
+                eq(requestServiceAssignments.buyerRequestId, poolRows[0].buyerRequestId),
+                eq(requestServiceAssignments.serviceType, request.serviceType),
+                eq(requestServiceAssignments.providerProfileId, profile.id),
+                eq(requestServiceAssignments.status, 'assigned'),
+              ),
+            )
         }
       })
 
@@ -526,15 +565,15 @@ quotationRoutes.post('/:id/accept', requireRole('buyer'), async (c) => {
             buyerRequestId,
             serviceType: request.serviceType,
             providerProfileId: quotation.providerProfileId,
-            status: 'assigned',
+            status: 'accepted',
           })
         } else if (
           assignment.providerProfileId !== quotation.providerProfileId ||
-          assignment.status !== 'assigned'
+          assignment.status !== 'accepted'
         ) {
           await tx
             .update(requestServiceAssignments)
-            .set({ providerProfileId: quotation.providerProfileId, status: 'assigned' })
+            .set({ providerProfileId: quotation.providerProfileId, status: 'accepted' })
             .where(eq(requestServiceAssignments.id, assignment.id))
         }
 

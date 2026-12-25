@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from '../../lib/format'
 import AppSelect from '../../components/ui/AppSelect.vue'
 import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
 const rows = ref<ServiceBookingSummaryDto[]>([])
@@ -39,17 +40,15 @@ onMounted(load)
 
 <template>
   <section class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="text-sm font-semibold text-primary">PanenPartner</p>
-        <h1 class="mt-1 font-display text-2xl font-bold">Booking layanan</h1>
-        <p class="mt-1 max-w-2xl text-sm text-muted-strong">
-          Booking dibuat otomatis saat Anda menerima quotation Service Provider. Biaya layanan
-          terpisah dari harga hasil panen.
-        </p>
-      </div>
-      <DemoTag label="Demo data" />
-    </header>
+    <PageHeader
+      eyebrow="PanenPartner"
+      title="Booking layanan"
+      description="Booking dibuat otomatis saat Anda menerima quotation Service Provider. Biaya layanan terpisah dari harga hasil panen."
+    >
+      <template #meta>
+        <DemoTag label="Demo data" />
+      </template>
+    </PageHeader>
 
     <div class="max-w-xs">
       <AppSelect

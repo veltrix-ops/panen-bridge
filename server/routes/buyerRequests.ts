@@ -30,7 +30,11 @@ import { getRatingSummaries } from '../repositories/ratings'
 import { listBookingSummaries } from '../repositories/bookings'
 import { listServiceRequests } from '../repositories/serviceRequests'
 import type { QuotationSummaryDto } from '../../shared/dto'
-import { CHAT_ELIGIBLE_OFFER_STATUSES } from '../../shared/status'
+import {
+  ACTIVE_SERVICE_ASSIGNMENT_STATUSES,
+  CHAT_ELIGIBLE_OFFER_STATUSES,
+} from '../../shared/status'
+import { buildAutoServiceRequestDraft } from '../../shared/serviceRequests'
 import { notImplemented } from './helpers'
 
 const provinceRegion = alias(regions, 'province_region')
@@ -149,7 +153,74 @@ buyerRequestRoutes.get('/', async (c) => {
     .leftJoin(districtRegion, eq(buyerRequests.regionDistrictCode, districtRegion.code))
     .where(eq(buyerRequests.buyerProfileId, profile[0].id))
     .orderBy(desc(buyerRequests.createdAt))
-  return c.json({ data: rows })
+
+  const poolIds = rows.map((row) => row.poolId)
+  const requestIds = rows.map((row) => row.id)
+  const [offerRows, assignmentRows, serviceRequestRows, quotationRows] = poolIds.length
+    ? await Promise.all([
+        db
+          .select({ poolId: supplierOffers.panenPoolId, status: supplierOffers.status })
+          .from(supplierOffers)
+          .where(inArray(supplierOffers.panenPoolId, poolIds)),
+        db
+          .select({
+            requestId: requestServiceAssignments.buyerRequestId,
+            status: requestServiceAssignments.status,
+          })
+          .from(requestServiceAssignments)
+          .where(inArray(requestServiceAssignments.buyerRequestId, requestIds)),
+        db
+          .select({ poolId: serviceRequests.panenPoolId, status: serviceRequests.status })
+          .from(serviceRequests)
+          .where(inArray(serviceRequests.panenPoolId, poolIds)),
+        db
+          .select({ poolId: serviceRequests.panenPoolId, status: serviceQuotations.status })
+          .from(serviceQuotations)
+          .innerJoin(serviceRequests, eq(serviceQuotations.serviceRequestId, serviceRequests.id))
+          .where(inArray(serviceRequests.panenPoolId, poolIds)),
+      ])
+    : [[], [], [], []]
+
+  const countsByPool = new Map<
+    string,
+    { offerCount: number; pendingOfferCount: number; serviceRequestCount: number; pendingQuotationCount: number }
+  >()
+  const ensurePool = (poolId: string) => {
+    const current = countsByPool.get(poolId)
+    if (current) return current
+    const next = {
+      offerCount: 0,
+      pendingOfferCount: 0,
+      serviceRequestCount: 0,
+      pendingQuotationCount: 0,
+    }
+    countsByPool.set(poolId, next)
+    return next
+  }
+  for (const offer of offerRows) {
+    const bucket = ensurePool(offer.poolId)
+    bucket.offerCount += 1
+    if (offer.status === 'submitted' || offer.status === 'pending_approval') {
+      bucket.pendingOfferCount += 1
+    }
+  }
+  for (const row of serviceRequestRows) ensurePool(row.poolId).serviceRequestCount += 1
+  for (const row of quotationRows) {
+    if (row.status === 'submitted') ensurePool(row.poolId).pendingQuotationCount += 1
+  }
+  const assignmentsByRequest = new Map<string, number>()
+  for (const row of assignmentRows) {
+    if (!(ACTIVE_SERVICE_ASSIGNMENT_STATUSES as readonly string[]).includes(row.status)) continue
+    assignmentsByRequest.set(row.requestId, (assignmentsByRequest.get(row.requestId) ?? 0) + 1)
+  }
+
+  return c.json({
+    data: rows.map((row) => ({
+      ...row,
+      serviceAssignmentCount: assignmentsByRequest.get(row.id) ?? 0,
+      ...ensurePool(row.poolId),
+    })),
+  })
 })
 
 const createRequestSchema = z.object({
@@ -239,6 +310,12 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
   }
 
   const created = await db.transaction(async (tx) => {
+    const requiredServices = [
+      ...new Set([
+        ...body.requiredServices.map((item) => item.trim()).filter(Boolean),
+        ...assignmentsToSave.map((assignment) => assignment.serviceType),
+      ]),
+    ]
     const requestRows = await tx.insert(buyerRequests).values({
       buyerProfileId: profile[0].id,
       title: body.title,
@@ -255,12 +332,16 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
       regionDistrictCode: body.districtCode,
       useServiceProvider: body.useServiceProvider,
       deadline: body.deadline,
-      requiredServices: body.requiredServices,
+      requiredServices,
       notes: body.notes,
       status: 'open',
     }).$returningId()
     const requestId = requestRows[0].id
-    await tx.insert(panenPools).values({ buyerRequestId: requestId, status: 'open', intakeOpen: true })
+    const poolRows = await tx
+      .insert(panenPools)
+      .values({ buyerRequestId: requestId, status: 'open', intakeOpen: true })
+      .$returningId()
+    const poolId = poolRows[0].id
     for (const assignment of assignmentsToSave) {
       await tx.insert(requestServiceAssignments).values({
         buyerRequestId: requestId,
@@ -268,12 +349,35 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
         providerProfileId: assignment.providerProfileId,
         status: 'assigned',
       })
+      /**
+       * Konsolidasi alur: layanan yang dipilih saat RFQ dibuat langsung menjadi
+       * permintaan layanan yang bisa di-quote Provider, sehingga Buyer tidak
+       * perlu membuat permintaan terpisah di modul lain.
+       */
+      const draft = buildAutoServiceRequestDraft({
+        title: body.title,
+        serviceType: assignment.serviceType,
+        targetQuantity: body.targetQuantity,
+        unit: body.unit,
+        destination: body.destination,
+        regionNames: [district[0]?.name, regency[0]?.name, province[0]?.name],
+        notes: body.notes,
+        deadline: body.deadline,
+      })
+      await tx.insert(serviceRequests).values({
+        panenPoolId: poolId,
+        buyerProfileId: profile[0].id,
+        serviceType: draft.serviceType,
+        location: draft.location,
+        requiredSchedule: draft.requiredSchedule,
+        scope: draft.scope,
+        status: 'requested',
+      })
     }
-    return requestId
+    return { requestId, poolId }
   })
 
-  const pool = await db.select().from(panenPools).where(eq(panenPools.buyerRequestId, created)).limit(1)
-  return c.json({ data: { requestId: created, poolId: pool[0]?.id } }, 201)
+  return c.json({ data: created }, 201)
 })
 
 buyerRequestRoutes.post('/:id/group-chats', async (c) => {
@@ -316,6 +420,20 @@ buyerRequestRoutes.post('/:id/group-chats', async (c) => {
     .from(supplierProfiles)
     .where(inArray(supplierProfiles.id, supplierProfileIds))
 
+  const providerUsers = await db
+    .select({ userId: serviceProviderProfiles.userId })
+    .from(requestServiceAssignments)
+    .innerJoin(
+      serviceProviderProfiles,
+      eq(requestServiceAssignments.providerProfileId, serviceProviderProfiles.id),
+    )
+    .where(
+      and(
+        eq(requestServiceAssignments.buyerRequestId, requestId),
+        inArray(requestServiceAssignments.status, [...ACTIVE_SERVICE_ASSIGNMENT_STATUSES]),
+      ),
+    )
+
   const existingChats = await db
     .select({ id: groupChats.id })
     .from(groupChats)
@@ -347,6 +465,15 @@ buyerRequestRoutes.post('/:id/group-chats', async (c) => {
         chatId: createdChatId,
         userId: supplier.userId,
         memberRole: 'supplier',
+      })
+    }
+    const providerUserIds = [...new Set(providerUsers.map((row) => row.userId))]
+    for (const providerUserId of providerUserIds) {
+      if (providerUserId === user.id) continue
+      await tx.insert(groupChatMembers).values({
+        chatId: createdChatId,
+        userId: providerUserId,
+        memberRole: 'service_provider',
       })
     }
     return createdChatId

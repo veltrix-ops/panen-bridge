@@ -241,6 +241,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           meta: appMeta(['service_provider'], 'Detail booking'),
         },
         {
+          path: 'chats',
+          name: 'provider-chats',
+          component: () => import('../pages/chat/ChatListPage.vue'),
+          meta: appMeta(['service_provider'], 'Chat'),
+        },
+        {
+          path: 'chats/:id',
+          name: 'provider-chat-detail',
+          component: () => import('../pages/chat/ChatDetailPage.vue'),
+          meta: appMeta(['service_provider'], 'Percakapan'),
+        },
+        {
           path: 'history',
           name: 'provider-history',
           component: () => import('../pages/provider/ProviderHistoryPage.vue'),

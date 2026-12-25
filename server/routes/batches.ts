@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { and, desc, eq, like } from 'drizzle-orm'
+import { and, desc, eq, inArray, like } from 'drizzle-orm'
 import { requireAuth, requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
 import { db } from '../db/client'
@@ -33,7 +33,10 @@ import {
   deriveInspectionResult,
   validateInspectionQuantities,
 } from '../../shared/quantities'
-import { COMMITTED_OFFER_STATUSES } from '../../shared/status'
+import {
+  ACTIVE_SERVICE_ASSIGNMENT_STATUSES,
+  COMMITTED_OFFER_STATUSES,
+} from '../../shared/status'
 
 const INSPECTION_SERVICE_TYPE = 'Quality Inspection'
 
@@ -116,7 +119,7 @@ async function providerHasPoolAccess(providerProfileId: string, userId: string, 
       and(
         eq(requestServiceAssignments.buyerRequestId, context.requestId),
         eq(requestServiceAssignments.providerProfileId, providerProfileId),
-        eq(requestServiceAssignments.status, 'assigned'),
+        inArray(requestServiceAssignments.status, [...ACTIVE_SERVICE_ASSIGNMENT_STATUSES]),
       ),
     )
     .limit(1)
@@ -154,7 +157,7 @@ async function providerCanInspect(providerProfileId: string, poolId: string) {
         eq(requestServiceAssignments.buyerRequestId, context.requestId),
         eq(requestServiceAssignments.providerProfileId, providerProfileId),
         eq(requestServiceAssignments.serviceType, INSPECTION_SERVICE_TYPE),
-        eq(requestServiceAssignments.status, 'assigned'),
+        inArray(requestServiceAssignments.status, [...ACTIVE_SERVICE_ASSIGNMENT_STATUSES]),
       ),
     )
     .limit(1)

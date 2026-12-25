@@ -23,6 +23,7 @@ import { getPanenProof } from '../repositories/panenProof'
 import { getPoolSummary } from '../repositories/poolSummary'
 import { isPositiveQuantity, sumCommitted } from '../../shared/quantities'
 import { closePoolSchema } from '../../shared/schemas'
+import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status'
 import { canClosePool } from '../../shared/workflow'
 import { notImplemented } from './helpers'
 
@@ -333,7 +334,7 @@ async function canViewPoolProof(
         and(
           eq(requestServiceAssignments.buyerRequestId, context.requestId),
           eq(requestServiceAssignments.providerProfileId, profile[0].id),
-          eq(requestServiceAssignments.status, 'assigned'),
+          inArray(requestServiceAssignments.status, [...ACTIVE_SERVICE_ASSIGNMENT_STATUSES]),
         ),
       )
       .limit(1)

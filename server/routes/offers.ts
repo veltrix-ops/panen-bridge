@@ -4,7 +4,14 @@ import type { Context } from 'hono'
 import { requireAuth, requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
 import { db } from '../db/client'
-import { buyerProfiles, buyerRequests, panenPools, supplierOffers, supplierProfiles } from '../db/schema'
+import {
+  buyerProfiles,
+  buyerRequests,
+  commodities,
+  panenPools,
+  supplierOffers,
+  supplierProfiles,
+} from '../db/schema'
 import { computeCommitmentOutcome, isPositiveQuantity, sumCommitted } from '../../shared/quantities'
 
 /**
@@ -45,15 +52,18 @@ offerRoutes.get('/my', requireRole('supplier'), async (c) => {
       committedQuantity: supplierOffers.committedQuantity,
       availabilityDate: supplierOffers.availabilityDate,
       poolId: supplierOffers.panenPoolId,
+      requestId: buyerRequests.id,
       poolStatus: panenPools.status,
       intakeOpen: panenPools.intakeOpen,
       requestStatus: buyerRequests.status,
       title: buyerRequests.title,
+      commodity: commodities.name,
       unit: buyerRequests.unit,
     })
     .from(supplierOffers)
     .innerJoin(panenPools, eq(supplierOffers.panenPoolId, panenPools.id))
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .where(eq(supplierOffers.supplierProfileId, profile[0].id))
   return c.json({ data: rows })
 })

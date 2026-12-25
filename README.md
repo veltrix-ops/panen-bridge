@@ -3,7 +3,9 @@
 Proyek ini terdiri dari dua bagian:
 
 1. **Landing page publik** di `/` — sudah selesai (12 section S01–S12).
-2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier, Group Chat, PanenProof (batch & QC), PanenPartner (direktori provider, quotation, booking, laporan, penugasan), serta riwayat transaksi, rating, dan profil sudah diimplementasikan dan diverifikasi pada Phase 7.
+2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier, Group Chat, PanenProof (batch & QC), PanenPartner (direktori provider, quotation, booking, laporan, penugasan), serta riwayat transaksi, rating, dan profil. **Overhaul UI/UX (25 Des 2026):** navigasi per peran, dashboard berbasis tindakan, pusat transaksi bertab, layanan yang dipilih saat RFQ otomatis menjadi permintaan layanan untuk provider, keputusan terima/tolak penugasan, provider ikut Group Chat transaksi, dan monitoring admin.
+
+Dokumentasi overhaul: `UX_AUDIT.md`, `BUSINESS_WORKFLOW_AUDIT.md`, `CURRENT_USER_FLOWS.md`, `PROPOSED_USER_FLOWS.md`, `NAVIGATION_ARCHITECTURE.md`, `IMPLEMENTATION_ROADMAP.md`.
 
 Sumber kebenaran produk: `docs/PANENBRIDGE_PRODUCT_SPEC.md`.
 Scope MVP dan checklist: `docs/PANENBRIDGE_MVP_ROADMAP.md`.
@@ -73,6 +75,8 @@ docker compose down
 | `npm run api:verify` | Verifikasi API v1.2 read-only (butuh API berjalan) |
 | `npm run qa:phase7:api` | Rehearsal API end-to-end Phase 7 (menulis data; jalankan `db:init` sesudahnya) |
 | `npm run qa:phase7:ui` | Audit UI Phase 7 (menulis 1 RFQ; jalankan `db:init` sesudahnya) |
+| `npm run qa:overhaul` | Verifikasi API konsolidasi alur (RFQ → layanan otomatis → quotation → booking → chat provider → tolak penugasan → admin; menulis data) |
+| `npm run qa:overhaul:ui` | Verifikasi UI overhaul (navigasi, dashboard, pusat transaksi, RFQ + provider, keputusan penugasan, chat provider, admin, mobile; menulis data) |
 | `npm run ui:check` | Uji browser headless 360–1440 (butuh `npm run dev` berjalan) |
 | `npm run db:generate` / `npm run db:migrate` | Drizzle Kit (opsional) |
 
@@ -104,22 +108,24 @@ server/
   app.ts                 Hono app + middleware CSRF & sesi
   db/{schema,client}.ts  Skema Drizzle + koneksi mysql2
   middleware/auth.ts     Session loader + requireAuth/requireRole
-  routes/                auth, PanenPool, offer, Group Chat, batch/QC, provider, layanan & booking
-  repositories/          Query agregasi pool, PanenProof, provider, service request, booking
+  routes/                auth, admin overview, PanenPool, offer, Group Chat, batch/QC, provider, layanan & booking
+  repositories/          Query agregasi pool, PanenProof, provider, service request, booking, admin overview
 shared/
   roles.ts               Role, label, akun demo
   status.ts              Enum status + label/tone badge
   quantities.ts          Rumus committed/received/QC-passed + inspeksi
   workflow.ts            Transisi status quotation, booking, dan laporan
+  serviceRequests.ts     Draft permintaan layanan otomatis dari assignment RFQ
   schemas.ts             Skema Zod input API
   quantities.spec.ts     Tes domain
 src/
   router/                Route publik + dashboard + guard role
   stores/auth.ts         Sesi di Pinia
   services/auth.ts       Service layer auth
-  layouts/               AppLayout (sidebar/topbar) + AuthLayout
-  pages/                 Landing, login, halaman Buyer/Supplier dan chat
-  components/            UI landing + dashboard primitives
+  layouts/               AppLayout (sidebar/topbar berkelompok) + AuthLayout
+  app/navigation.ts      Arsitektur navigasi per peran
+  pages/                 Halaman Landing, login, Buyer/Supplier/Provider/Admin dan chat
+  components/            UI landing + primitif aplikasi (PageHeader, SectionCard, AppTabs, AppAlert, dll.)
   styles/tokens.css      Satu-satunya sumber token desain
 docs/                    PRD, roadmap MVP, planning, checkpoint
 ```

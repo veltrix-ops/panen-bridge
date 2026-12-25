@@ -4,7 +4,7 @@ import type {
   UserProfileDto,
 } from '../../shared/dto'
 import type { Role } from '../../shared/roles'
-import { COMMITTED_OFFER_STATUSES } from '../../shared/status'
+import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES, COMMITTED_OFFER_STATUSES } from '../../shared/status'
 import { passRate } from '../../shared/quantities'
 import { db } from '../db/client'
 import {
@@ -89,7 +89,7 @@ async function hasBuyerProviderRelation(
       and(
         eq(buyerProfiles.userId, buyerUserId),
         eq(serviceProviderProfiles.userId, providerUserId),
-        eq(requestServiceAssignments.status, 'assigned'),
+        inArray(requestServiceAssignments.status, [...ACTIVE_SERVICE_ASSIGNMENT_STATUSES]),
       ),
     )
     .limit(1)

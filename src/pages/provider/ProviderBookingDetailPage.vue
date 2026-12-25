@@ -10,6 +10,7 @@ import {
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
 import DemoTag from '../../components/ui/DemoTag.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
 const route = useRoute()
@@ -137,6 +138,32 @@ onMounted(load)
       {{ error }}
     </p>
     <template v-else-if="detail">
+      <PageHeader
+        back-to="/app/provider/bookings"
+        back-label="Kembali ke daftar booking"
+        eyebrow="Booking layanan"
+        :title="detail.serviceType"
+        :description="`${detail.requestTitle} · Buyer ${detail.buyerCompanyName}`"
+      >
+        <template #meta>
+          <StatusBadge v-bind="statusMeta('booking', detail.status)" />
+          <DemoTag label="Demo data" />
+        </template>
+        <template #actions>
+          <RouterLink
+            :to="`/app/provider/requests/${detail.serviceRequestId}`"
+            class="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-semibold hover:border-primary"
+          >
+            Buka permintaan layanan
+          </RouterLink>
+          <RouterLink
+            to="/app/provider/chats"
+            class="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-semibold hover:border-primary"
+          >
+            Chat transaksi
+          </RouterLink>
+        </template>
+      </PageHeader>
       <div class="rounded-lg border border-border bg-surface p-4">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <h2 class="font-display font-bold">Ringkasan booking</h2>
@@ -337,8 +364,11 @@ onMounted(load)
       </div>
     </template>
 
-    <RouterLink to="/app/provider/bookings" class="inline-flex text-sm font-semibold text-primary">
-      Kembali ke daftar booking
+    <RouterLink
+      :to="`/app/provider/requests/${detail?.serviceRequestId ?? ''}`"
+      class="inline-flex text-sm font-semibold text-primary"
+    >
+      Kembali ke permintaan layanan
     </RouterLink>
   </section>
 </template>

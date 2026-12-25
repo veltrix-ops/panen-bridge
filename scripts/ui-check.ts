@@ -158,6 +158,7 @@ for (const viewport of viewports) {
   await checkNoOverflow(page, `${viewport.name} direktori provider`)
 
   await page.goto(`${baseUrl}/app/buyer/requests/${mainRequestId}`, { waitUntil: 'networkidle' })
+  await page.getByRole('tab', { name: /Penawaran supplier/ }).click()
   check(
     `${viewport.name}: preview supplier di offer menampilkan link profil`,
     await page.getByRole('link', { name: 'Lihat profil' }).first().isVisible(),

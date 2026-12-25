@@ -96,9 +96,14 @@ export const VERIFICATION_STATUS = {
 } as const satisfies Record<string, StatusMeta>
 
 export const SERVICE_ASSIGNMENT_STATUS = {
-  assigned: { label: 'Ditugaskan', tone: 'success' },
+  assigned: { label: 'Ditugaskan', tone: 'warning' },
+  accepted: { label: 'Diterima provider', tone: 'success' },
+  rejected: { label: 'Ditolak provider', tone: 'danger' },
   cancelled: { label: 'Dibatalkan', tone: 'neutral' },
 } as const satisfies Record<string, StatusMeta>
+
+/** Status penugasan yang masih aktif dan memberi akses ke transaksi. */
+export const ACTIVE_SERVICE_ASSIGNMENT_STATUSES = ['assigned', 'accepted'] as const
 
 export const SERVICE_REPORT_STATUS = {
   draft: { label: 'Draf', tone: 'neutral' },

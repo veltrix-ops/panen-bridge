@@ -207,7 +207,9 @@ export const requestServiceAssignments = mysqlTable(
     providerProfileId: char('provider_profile_id', { length: 36 })
       .notNull()
       .references(() => serviceProviderProfiles.id),
-    status: mysqlEnum('status', ['assigned', 'cancelled']).notNull().default('assigned'),
+    status: mysqlEnum('status', ['assigned', 'accepted', 'rejected', 'cancelled'])
+      .notNull()
+      .default('assigned'),
     ...timestamps,
   },
   (table) => [

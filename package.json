@@ -25,6 +25,8 @@
     "ui:check": "tsx scripts/ui-check.ts",
     "qa:phase7:api": "tsx scripts/verify-phase7.ts",
     "qa:phase7:ui": "tsx scripts/ui-check-phase7.ts",
+    "qa:overhaul": "tsx scripts/verify-overhaul.ts",
+    "qa:overhaul:ui": "tsx scripts/ui-check-overhaul.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate"
   },

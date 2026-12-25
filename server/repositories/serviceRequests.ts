@@ -7,6 +7,7 @@ import type {
   ServiceRequestSummaryDto,
 } from '../../shared/dto'
 import { db } from '../db/client'
+import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status'
 import {
   buyerProfiles,
   buyerRequests,
@@ -211,7 +212,7 @@ async function visibleServiceRequestIdsForProvider(
         eq(requestServiceAssignments.buyerRequestId, buyerRequests.id),
         eq(requestServiceAssignments.serviceType, serviceRequests.serviceType),
         eq(requestServiceAssignments.providerProfileId, providerProfileId),
-        eq(requestServiceAssignments.status, 'assigned'),
+        inArray(requestServiceAssignments.status, [...ACTIVE_SERVICE_ASSIGNMENT_STATUSES]),
       ),
     )
 

@@ -463,15 +463,16 @@ async function main() {
   )
   const chatDetail = await request('GET', `/group-chats/${chatId}`, { cookie: supplierA })
   check(
-    'detail chat memuat konteks request dan anggota',
+    'detail chat memuat konteks request dan anggota (termasuk provider)',
     chatDetail.status === 200 &&
       chatDetail.body?.data?.requestId === requestId &&
-      chatDetail.body?.data?.members?.length === 4,
+      chatDetail.body?.data?.members?.length === 6 &&
+      chatDetail.body?.data?.members?.some((member: any) => member.role === 'service_provider'),
   )
   equals(
-    'provider non-anggota ditolak 403',
+    'provider anggota dapat membuka chat transaksi',
     (await request('GET', `/group-chats/${chatId}`, { cookie: qc })).status,
-    403,
+    200,
   )
   equals(
     'chat tidak dikenal 404',
@@ -506,14 +507,14 @@ async function main() {
       messages.body.data.some((row: any) => row.body.includes('jadwal siap')),
   )
   equals(
-    'provider non-anggota tidak dapat mengirim pesan',
+    'provider anggota dapat mengirim pesan transaksi',
     (
       await request('POST', `/group-chats/${chatId}/messages`, {
         cookie: qc,
-        body: { body: 'tes' },
+        body: { body: 'QA rehearsal: provider siap inspeksi.' },
       })
     ).status,
-    403,
+    201,
   )
   equals(
     'pesan kosong ditolak 400',

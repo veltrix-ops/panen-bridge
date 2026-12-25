@@ -17,6 +17,7 @@
 | Dev runner | `dev:api` memakai `tsx server/index.ts` (tanpa watch) karena `tsx watch` macet di bawah `concurrently` pada Windows; proxy Vite memakai `127.0.0.1` | Diperbaiki 21 Des 2026 |
 | CSRF origin | Request same-origin selalu diizinkan (mendukung `serve` di 8787); `APP_ORIGIN` hanya untuk origin tambahan | Diperbaiki 21 Des 2026 |
 | Cakupan | Landing + Fase 1–3 selesai; Fase 4/4.5 gap QA sudah ditutup; Fase 5, Fase 6, Phase 6.5 (v1.2), dan Fase 7 selesai | Disetujui |
+| Overhaul UI/UX | Navigasi per peran, dashboard berbasis tindakan, pusat transaksi bertab, permintaan layanan otomatis dari RFQ, keputusan penugasan provider, chat provider, monitoring admin | Selesai 25 Des 2026 |
 
 ## Status fase (roadmap)
 
@@ -99,6 +100,23 @@
 | `npm run qa:phase7:api` | **108/108** lolos (rehearsal API end-to-end; `db:init` dijalankan ulang sesudahnya) |
 | `npm run qa:phase7:ui` | **293/293** lolos (crawl route, CTA, form, role, state, responsive, privasi, rehearsal UI live; `db:init` dijalankan ulang sesudahnya) |
 | Catatan | Rincian cakupan P7.1–P7.30, runbook rehearsal, fallback, dan temuan perbaikan ada di `docs/PHASE_7_QA_CHECKLIST.md` |
+
+## Verifikasi Overhaul UI/UX & Konsolidasi Alur (25 Des 2026)
+
+| Perintah/Pemeriksaan | Hasil |
+|---|---|
+| `npm run typecheck` | Lolos |
+| `npm run test` | 12 file, **80 tes lolos** (termasuk `shared/serviceRequests.spec.ts`) |
+| `npm run build` | Lolos |
+| `npm run db:init` | 9 user, 6 offer, 5 batch, 9 wilayah, 2 penugasan, 1 group chat, 4 rating, 2 transaksi tertutup |
+| `npm run db:verify` | **86/86** lolos |
+| `npm run api:verify` | **43/43** lolos |
+| `npm run ui:check` | **115/115** lolos |
+| `npm run qa:phase7:api` | **108/108** lolos |
+| `npm run qa:phase7:ui` | **293/293** lolos |
+| `npm run qa:overhaul` | **49/49** lolos (RFQ → permintaan layanan otomatis → quotation → booking → chat provider → terima/tolak penugasan → admin overview) |
+| `npm run qa:overhaul:ui` | **91/91** lolos (navigasi berkelompok, dashboard, pusat transaksi, form RFQ, keputusan penugasan, chat provider, admin, mobile 390) |
+| Catatan | Perubahan perilaku yang disengaja: provider anggota Group Chat transaksi, assignment memiliki status `accepted`/`rejected`, permintaan layanan otomatis dari RFQ. Skrip QA lama disesuaikan pada titik tersebut. Detail ada di `UX_AUDIT.md`, `BUSINESS_WORKFLOW_AUDIT.md`, `PROPOSED_USER_FLOWS.md`, `NAVIGATION_ARCHITECTURE.md`, `IMPLEMENTATION_ROADMAP.md`. |
 
 ## Known gaps / next steps
 
