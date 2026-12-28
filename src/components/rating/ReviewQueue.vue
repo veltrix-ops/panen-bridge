@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PendingReviewDto } from '../../../shared/dto'
-import { ROLE_LABELS } from '../../../shared/roles'
 import { apiFetch, ApiError } from '../../lib/http'
-import DemoTag from '../ui/DemoTag.vue'
+import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import RatingStars from './RatingStars.vue'
+import { useUnsavedGuard } from '../../lib/unsaved'
+import { toast } from '../../lib/feedback'
 
-const props = defineProps<{ items: PendingReviewDto[] }>()
+const props = defineProps<{ items: PendingReviewDto[]; hideTitle?: boolean }>()
 const emit = defineEmits<{ rated: [] }>()
 
 const remaining = ref<PendingReviewDto[]>([])
@@ -24,12 +25,11 @@ watch(
   { immediate: true },
 )
 
-const countLabel = computed(() =>
-  remaining.value.length === 1 ? '1 tugas rating' : `${remaining.value.length} tugas rating`,
-)
+const skipping = ref<PendingReviewDto | null>(null)
 
 function skip(item: PendingReviewDto) {
   remaining.value = remaining.value.filter((entry) => entry.key !== item.key)
+  skipping.value = null
 }
 
 async function submit(item: PendingReviewDto) {
@@ -52,6 +52,7 @@ async function submit(item: PendingReviewDto) {
       }),
     })
     remaining.value = remaining.value.filter((entry) => entry.key !== item.key)
+    toast('Ulasan terkirim')
     emit('rated')
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Rating gagal dikirim.'
@@ -59,75 +60,68 @@ async function submit(item: PendingReviewDto) {
     submitting.value = null
   }
 }
+
+useUnsavedGuard(() =>
+  remaining.value.some((item) => scores.value[item.key] || messages.value[item.key]?.trim()),
+)
 </script>
 
 <template>
-  <section v-if="remaining.length" class="rounded-lg border border-primary/30 bg-primary-soft/20 p-4">
-    <header class="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <p class="text-sm font-semibold text-primary">Tugas rating opsional</p>
-        <p class="text-xs text-muted-strong">
-          {{ countLabel }} — boleh di-skip tanpa memblokir transaksi.
-        </p>
-      </div>
-      <DemoTag label="Demo data" />
-    </header>
+  <section v-if="remaining.length" class="space-y-3">
+    <h2 v-if="!hideTitle" class="font-display text-lg font-bold">Menunggu rating Anda</h2>
+    <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
 
-    <p v-if="error" class="mt-3 rounded-md bg-danger-soft p-2 text-sm text-danger">{{ error }}</p>
-
-    <div class="mt-3 grid gap-3">
-      <article
+    <div class="grid gap-3">
+      <form
         v-for="item in remaining"
         :key="item.key"
-        class="rounded-md border border-border bg-surface p-3"
+        class="card flex flex-col items-start gap-3 p-4"
+        @submit.prevent="submit(item)"
       >
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p class="font-semibold">{{ item.title }}</p>
-            <p class="text-xs text-muted-strong">
-              Nilai {{ item.counterparty.name }} ({{ ROLE_LABELS[item.counterparty.role] }})
-            </p>
-          </div>
+        <div>
           <RouterLink
             :to="`/app/profile/${item.counterparty.userId}`"
-            class="text-sm font-semibold text-primary hover:underline"
+            class="font-semibold hover:text-primary hover:underline"
           >
-            Lihat profil
+            {{ item.counterparty.name }}
           </RouterLink>
+          <p class="text-sm text-muted">{{ item.title }}</p>
         </div>
-
-        <div class="mt-3 flex flex-wrap items-center gap-3">
-          <RatingStars
-            interactive
-            :score="scores[item.key] ?? 0"
-            label="Beri rating"
-            @update:score="scores[item.key] = $event"
-          />
-          <input
+        <RatingStars
+          interactive
+          :score="scores[item.key] ?? 0"
+          label="Beri rating"
+          @update:score="scores[item.key] = $event"
+        />
+        <label class="block w-full">
+          <span class="field-label">Pesan <span class="font-normal text-muted">opsional</span></span>
+          <textarea
             v-model="messages[item.key]"
-            type="text"
+            rows="3"
             maxlength="500"
-            placeholder="Pesan opsional (maks 500 karakter)"
-            class="h-11 min-w-0 flex-1 rounded-md border border-border px-3 text-sm"
+            placeholder="Contoh: komunikasi cepat dan jelas"
+            class="field-textarea"
           />
-          <button
-            type="button"
-            class="h-11 rounded-md bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
-            :disabled="submitting === item.key"
-            @click="submit(item)"
-          >
-            {{ submitting === item.key ? 'Mengirim...' : 'Kirim rating' }}
-          </button>
-          <button
-            type="button"
-            class="h-11 rounded-md border border-border px-4 text-sm font-semibold text-muted-strong"
-            :disabled="submitting === item.key"
-            @click="skip(item)"
-          >
+        </label>
+        <div class="flex w-full justify-end gap-2">
+          <button type="button" class="btn btn-secondary" :disabled="submitting === item.key" @click="skipping = item">
             Lewati
           </button>
+          <button type="submit" class="btn btn-primary" :disabled="submitting === item.key">
+            {{ submitting === item.key ? 'Mengirim...' : 'Kirim rating' }}
+          </button>
         </div>
-      </article>
+      </form>
     </div>
+
+    <ConfirmDialog
+      :open="Boolean(skipping)"
+      title="Lewati rating ini?"
+      message="Rating bersifat opsional."
+      confirm-label="Lewati"
+      @confirm="skipping && skip(skipping)"
+      @cancel="skipping = null"
+    />
   </section>
+  <slot v-else name="empty" />
 </template>

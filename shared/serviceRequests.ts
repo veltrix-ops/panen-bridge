@@ -13,6 +13,7 @@ export interface AutoServiceRequestInput {
   regionNames: (string | null | undefined)[]
   notes?: string | null
   deadline: string
+  requiredSchedule?: string
 }
 
 function formatQuantity(value: number): string {
@@ -44,7 +45,37 @@ export function buildAutoServiceRequestDraft(input: AutoServiceRequestInput): {
   return {
     serviceType: input.serviceType,
     location: deriveServiceLocation(input.regionNames, input.destination),
-    requiredSchedule: input.deadline,
+    requiredSchedule: input.requiredSchedule || input.deadline,
     scope: notes ? `${base} Catatan Buyer: ${notes}` : base,
   }
+}
+
+/** Jeda default (hari sebelum tenggat request) mengikuti urutan kerja pascapanen. */
+const SERVICE_LEAD_DAYS: Record<string, number> = {
+  'Drying Service': 6,
+  Pengeringan: 6,
+  'Collection Hub': 5,
+  'Quality Inspection': 4,
+  'Packing House': 3,
+  'Transportasi & Logistik': 2,
+}
+
+export function serviceLeadDays(serviceType: string): number {
+  return SERVICE_LEAD_DAYS[serviceType] ?? 3
+}
+
+export function shiftDate(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`)
+  if (Number.isNaN(value.getTime())) return date
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+/** Jadwal estimasi: H-n dari tenggat, tidak pernah sebelum `earliest`. */
+/** tenggat permintaan paling cepat sekian hari dari hari ini. */
+export const MIN_DEADLINE_DAYS = 7
+
+export function defaultServiceSchedule(deadline: string, serviceType: string, earliest = ''): string {
+  const scheduled = shiftDate(deadline, -serviceLeadDays(serviceType))
+  return earliest && scheduled < earliest ? earliest : scheduled
 }

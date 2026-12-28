@@ -3,54 +3,46 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatNumber, formatOfferPrice } from '../../lib/format'
-import AppAlert from '../../components/ui/AppAlert.vue'
-import DemoTag from '../../components/ui/DemoTag.vue'
+import { toast } from '../../lib/feedback'
+import { contributionStatus, type MyContribution } from '../../lib/contribution'
+import { TONE_CARD } from '../../lib/tone'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
+import SearchInput from '../../components/ui/SearchInput.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
-import { statusMeta } from '../../../shared/status'
 
-interface Offer {
-  id: string
-  status: string
-  offeredQuantity: number
-  acceptedQuantity: number | null
-  committedQuantity: number
-  proposedPrice: number | null
-  rejectionReason: string | null
-  availabilityDate: string | null
-  poolId: string
-  requestId: string
-  poolStatus: string
-  intakeOpen: boolean
-  requestStatus: string
-  title: string
-  commodity: string
-  unit: string
-}
-
-const rows = ref<Offer[]>([])
+const rows = ref<MyContribution[]>([])
 const loading = ref(true)
 const error = ref('')
 const actionError = ref('')
-const confirmingId = ref('')
+const search = ref('')
+const filter = ref('')
+const confirming = ref<MyContribution | null>(null)
+const busy = ref(false)
 
-const needsAction = computed(() => rows.value.filter((row) => row.status === 'accepted'))
-const activeCount = computed(
-  () =>
-    rows.value.filter((row) =>
-      ['submitted', 'pending_approval', 'accepted', 'committed', 'harvesting', 'ready_for_pickup', 'partially_received'].includes(
-        row.status,
-      ),
-    ).length,
+const FILTERS = [
+  { value: 'warning', label: 'Perlu perhatian' },
+  { value: 'success', label: 'Disetujui' },
+  { value: 'neutral', label: 'Diajukan atau dibatalkan' },
+  { value: 'danger', label: 'Ditolak atau gagal' },
+]
+
+const shown = computed(() =>
+  rows.value.filter(
+    (row) =>
+      row.title.toLowerCase().includes(search.value.toLowerCase()) &&
+      (!filter.value || contributionStatus(row).tone === filter.value),
+  ),
 )
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const result = await apiFetch<{ data: Offer[] }>('/offers/my')
-    rows.value = result.data
+    rows.value = (await apiFetch<{ data: MyContribution[] }>('/offers/my')).data
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Kontribusi gagal dimuat.'
   } finally {
@@ -58,16 +50,19 @@ async function load() {
   }
 }
 
-async function confirm(id: string) {
+async function confirm() {
+  if (!confirming.value) return
   actionError.value = ''
-  confirmingId.value = id
+  busy.value = true
   try {
-    await apiFetch(`/offers/${id}/confirm-commitment`, { method: 'POST' })
+    await apiFetch(`/offers/${confirming.value.id}/confirm-commitment`, { method: 'POST' })
+    toast('Komitmen dikonfirmasi')
     await load()
   } catch (caught) {
     actionError.value = caught instanceof ApiError ? caught.message : 'Konfirmasi gagal.'
   } finally {
-    confirmingId.value = ''
+    busy.value = false
+    confirming.value = null
   }
 }
 
@@ -75,116 +70,71 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <PageHeader
-      eyebrow="PanenPool"
-      title="Kontribusi saya"
-      description="Semua penawaran Anda terhubung ke permintaan asal. Konfirmasi komitmen dan pantau hasilnya tanpa berpindah modul."
-    >
-      <template #meta>
-        <DemoTag label="Demo data" />
-      </template>
+  <section class="space-y-4">
+    <PageHeader title="Kontribusi saya">
       <template #actions>
-        <RouterLink
-          to="/app/supplier/requests"
-          class="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
-        >
-          Cari permintaan
-        </RouterLink>
+        <RouterLink to="/app/supplier/requests" class="btn btn-primary">Cari permintaan</RouterLink>
       </template>
     </PageHeader>
 
-    <AppAlert v-if="actionError" tone="danger" title="Konfirmasi gagal">{{ actionError }}</AppAlert>
-    <AppAlert v-if="needsAction.length" tone="warning" :title="`${needsAction.length} penawaran menunggu konfirmasi komitmen`">
-      Buyer sudah menerima penawaran Anda. Konfirmasi komitmen agar kuantitas masuk ke PanenPool.
-    </AppAlert>
+    <form role="search" class="flex flex-wrap gap-2" @submit.prevent>
+      <SearchInput v-model="search" label="Cari judul" placeholder="Cari judul" class="min-w-52 flex-1" />
+      <select v-model="filter" aria-label="Status" class="field-select !w-auto">
+        <option value="">Semua status</option>
+        <option v-for="item in FILTERS" :key="item.value" :value="item.value">{{ item.label }}</option>
+      </select>
+    </form>
 
-    <p v-if="loading" class="app-panel p-5 text-sm text-muted-strong">Memuat kontribusi...</p>
-    <AppAlert v-else-if="error" tone="danger" title="Kontribusi tidak dapat dimuat">{{ error }}</AppAlert>
+    <p v-if="actionError" class="text-sm text-danger" role="alert">{{ actionError }}</p>
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
-      v-else-if="rows.length === 0"
-      title="Belum ada penawaran"
-      description="Kirim offer dari daftar permintaan terbuka yang sesuai dengan kapasitas Anda."
+      v-else-if="shown.length === 0"
+      :title="rows.length ? 'Tidak ada yang cocok' : 'Belum ada kontribusi'"
     >
-      <RouterLink
-        to="/app/supplier/requests"
-        class="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary"
-      >
-        Cari permintaan
-      </RouterLink>
+      <RouterLink v-if="!rows.length" to="/app/supplier/requests" class="btn btn-primary">Cari permintaan</RouterLink>
     </EmptyState>
 
-    <template v-else>
-      <p class="text-sm text-muted-strong">
-        {{ activeCount }} penawaran aktif dari {{ rows.length }} kontribusi tercatat.
-      </p>
-      <div class="grid gap-3">
-        <article
-          v-for="row in rows"
-          :key="row.id"
-          class="rounded-xl border border-border bg-surface p-4"
-        >
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="font-display text-lg font-bold">{{ row.title }}</h2>
-              <p class="mt-1 text-sm text-muted-strong">
-                {{ row.commodity || 'Komoditas' }} · ditawarkan
-                {{ formatNumber(row.offeredQuantity) }} {{ row.unit }} · harga
-                {{ formatOfferPrice(row.proposedPrice, row.unit, 'belum diisi') }} · committed
-                {{ formatNumber(row.committedQuantity) }} {{ row.unit }}
-              </p>
-              <div class="mt-2 flex flex-wrap gap-1.5">
-                <StatusBadge v-bind="statusMeta('offer', row.status)" />
-                <StatusBadge v-if="row.requestStatus" v-bind="statusMeta('rfq', row.requestStatus)" />
-                <StatusBadge v-if="row.poolStatus" v-bind="statusMeta('pool', row.poolStatus)" />
-              </div>
-              <p
-                v-if="row.status === 'rejected' && row.rejectionReason"
-                class="mt-2 rounded-md bg-danger-soft/40 p-2.5 text-sm text-danger"
-              >
-                <span class="font-semibold">Pesan penolakan buyer:</span>
-                {{ row.rejectionReason }}
-              </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                v-if="row.status === 'accepted'"
-                type="button"
-                class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-50"
-                :disabled="confirmingId === row.id"
-                @click="confirm(row.id)"
-              >
-                {{ confirmingId === row.id ? 'Memproses...' : 'Konfirmasi komitmen' }}
-              </button>
-              <RouterLink
-                :to="`/app/supplier/contributions/${row.id}`"
-                class="rounded-md border border-border px-3 py-2 text-sm font-semibold hover:border-primary"
-              >
-                Lihat detail
-              </RouterLink>
-            </div>
-          </div>
-          <div class="mt-3 flex flex-wrap items-center gap-4 border-t border-border pt-3 text-sm">
-            <RouterLink
-              v-if="row.requestId"
-              :to="`/app/supplier/requests/${row.requestId}`"
-              class="font-semibold text-primary hover:underline"
-            >
-              Lihat permintaan asal
-            </RouterLink>
-            <RouterLink
-              v-if="row.status === 'accepted' || row.status === 'committed' || row.status === 'received'"
-              to="/app/supplier/batches"
-              class="font-semibold text-primary hover:underline"
-            >
-              Batch & QC terkait
-            </RouterLink>
-            <RouterLink to="/app/supplier/chats" class="font-semibold text-primary hover:underline">
-              Chat transaksi
-            </RouterLink>
-          </div>
-        </article>
-      </div>
-    </template>
+    <ul v-else class="space-y-3">
+      <li
+        v-for="row in shown"
+        :key="row.id"
+        class="rounded-xl border p-4"
+        :class="TONE_CARD[contributionStatus(row).tone]"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <h2 class="min-w-0 font-display text-base font-bold">{{ row.title }}</h2>
+          <StatusBadge v-bind="contributionStatus(row)" />
+        </div>
+        <p class="mt-2 text-sm text-muted-strong">
+          <span class="font-display text-xl font-bold text-text tabular-nums">
+            {{ formatNumber(row.offeredQuantity) }} {{ row.unit }}
+          </span>
+          {{ formatOfferPrice(row.proposedPrice, row.unit, 'Harga belum diisi') }}
+        </p>
+        <p v-if="row.status === 'rejected' && row.rejectionReason" class="mt-1 text-sm text-danger">
+          Alasan: {{ row.rejectionReason }}
+        </p>
+        <button v-if="row.status === 'accepted'" type="button" class="btn btn-primary mt-3" @click="confirming = row">
+          Konfirmasi komitmen
+        </button>
+        <nav class="link-row mt-3 border-t border-text/10 pt-2" :aria-label="`Tautan ${row.title}`">
+          <RouterLink :to="`/app/supplier/contributions/${row.id}`">Lihat detail</RouterLink>
+          <RouterLink :to="`/app/supplier/requests/${row.requestId}`">Lihat permintaan</RouterLink>
+          <RouterLink v-if="row.batchCount" to="/app/supplier/batches">Batch dan mutu</RouterLink>
+          <RouterLink to="/app/supplier/chats">Chat</RouterLink>
+        </nav>
+      </li>
+    </ul>
+
+    <ConfirmDialog
+      :open="Boolean(confirming)"
+      title="Konfirmasi komitmen ini?"
+      :message="confirming ? `${formatNumber(confirming.acceptedQuantity ?? confirming.offeredQuantity)} ${confirming.unit} akan dihitung pada permintaan buyer.` : ''"
+      confirm-label="Konfirmasi"
+      :busy="busy"
+      @confirm="confirm"
+      @cancel="confirming = null"
+    />
   </section>
 </template>

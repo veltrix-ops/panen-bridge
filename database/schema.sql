@@ -14,6 +14,7 @@ USE panenbridge;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS buyer_addresses;
 DROP TABLE IF EXISTS group_chat_messages;
 DROP TABLE IF EXISTS group_chat_members;
 DROP TABLE IF EXISTS group_chats;
@@ -30,7 +31,6 @@ DROP TABLE IF EXISTS supply_batches;
 DROP TABLE IF EXISTS supplier_offers;
 DROP TABLE IF EXISTS panen_pools;
 DROP TABLE IF EXISTS buyer_requests;
-DROP TABLE IF EXISTS commodities;
 DROP TABLE IF EXISTS service_provider_profiles;
 DROP TABLE IF EXISTS supplier_profiles;
 DROP TABLE IF EXISTS buyer_profiles;
@@ -137,27 +137,25 @@ CREATE TABLE service_provider_profiles (
 ) ENGINE = InnoDB;
 
 -- ----------------------------------------------------------------------------
--- Master komoditas
--- ----------------------------------------------------------------------------
-CREATE TABLE commodities (
-  id CHAR(36) NOT NULL,
-  name VARCHAR(120) NOT NULL,
-  category VARCHAR(80) NOT NULL,
-  description TEXT NULL,
-  image_url VARCHAR(255) NULL,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id)
-) ENGINE = InnoDB;
-
--- ----------------------------------------------------------------------------
 -- PanenPool: RFQ -> pool -> offer
 -- ----------------------------------------------------------------------------
+CREATE TABLE buyer_addresses (
+  id CHAR(36) NOT NULL,
+  buyer_profile_id CHAR(36) NOT NULL,
+  label VARCHAR(60) NOT NULL,
+  address JSON NOT NULL,
+  is_default BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_buyer_addresses_buyer (buyer_profile_id),
+  CONSTRAINT fk_buyer_addresses_buyer FOREIGN KEY (buyer_profile_id) REFERENCES buyer_profiles (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
 CREATE TABLE buyer_requests (
   id CHAR(36) NOT NULL,
   buyer_profile_id CHAR(36) NOT NULL,
   title VARCHAR(160) NOT NULL,
-  commodity_id CHAR(36) NOT NULL,
   target_quantity DECIMAL(12, 2) NOT NULL,
   min_request_quantity DECIMAL(12, 2) NULL,
   unit VARCHAR(16) NOT NULL DEFAULT 'kg',
@@ -166,6 +164,7 @@ CREATE TABLE buyer_requests (
   quality_specification JSON NOT NULL,
   quality_specification_snapshot JSON NULL,
   destination VARCHAR(160) NOT NULL,
+  delivery_address JSON NULL,
   region_province_code VARCHAR(10) NULL,
   region_regency_code VARCHAR(10) NULL,
   region_district_code VARCHAR(10) NULL,
@@ -185,7 +184,6 @@ CREATE TABLE buyer_requests (
     min_request_quantity IS NULL OR (min_request_quantity > 0 AND min_request_quantity <= target_quantity)
   ),
   CONSTRAINT fk_buyer_requests_buyer FOREIGN KEY (buyer_profile_id) REFERENCES buyer_profiles (id),
-  CONSTRAINT fk_buyer_requests_commodity FOREIGN KEY (commodity_id) REFERENCES commodities (id),
   CONSTRAINT fk_buyer_requests_province FOREIGN KEY (region_province_code) REFERENCES regions (code),
   CONSTRAINT fk_buyer_requests_regency FOREIGN KEY (region_regency_code) REFERENCES regions (code),
   CONSTRAINT fk_buyer_requests_district FOREIGN KEY (region_district_code) REFERENCES regions (code)
@@ -233,6 +231,10 @@ CREATE TABLE supplier_offers (
   committed_quantity DECIMAL(12, 2) NOT NULL DEFAULT 0,
   proposed_price DECIMAL(12, 2) NULL,
   availability_date DATE NULL,
+  initial_quantity DECIMAL(12,2) NULL,
+  pending_quantity DECIMAL(12,2) NULL,
+  pending_price DECIMAL(12,2) NULL,
+  change_decision ENUM('accepted','rejected') NULL,
   notes TEXT NULL,
   rejection_reason TEXT NULL,
   status ENUM(
@@ -243,6 +245,7 @@ CREATE TABLE supplier_offers (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
+  UNIQUE KEY uniq_supplier_offers_pool_supplier (panen_pool_id, supplier_profile_id),
   KEY idx_supplier_offers_pool (panen_pool_id),
   KEY idx_supplier_offers_supplier (supplier_profile_id),
   KEY idx_supplier_offers_status (status),
@@ -291,7 +294,6 @@ CREATE TABLE service_offerings (
   service_type VARCHAR(80) NOT NULL,
   name VARCHAR(160) NOT NULL,
   description TEXT NULL,
-  supported_commodities JSON NULL,
   capacity DECIMAL(12, 2) NULL,
   capacity_unit VARCHAR(40) NULL,
   coverage_areas VARCHAR(255) NULL,

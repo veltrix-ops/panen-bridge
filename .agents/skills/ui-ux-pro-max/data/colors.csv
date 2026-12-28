@@ -176,7 +176,7 @@ No,Product Type,Primary,On Primary,Secondary,On Secondary,Accent,On Accent,Backg
 175,E-signature / Document Workflow,#1E3A5F,#FFFFFF,#2563EB,#FFFFFF,#16A34A,#000000,#F8FAFC,#0F172A,#FFFFFF,#0F172A,#E9EEF5,#475569,#CBD5E1,#DC2626,#FFFFFF,#1E3A5F,Trust navy + signature green + audit trail
 176,Feature Flag / Config Management,#0F172A,#FFFFFF,#1E293B,#FFFFFF,#16A34A,#0F172A,#020617,#F8FAFC,#0E1223,#F8FAFC,#1A1E2F,#94A3B8,#334155,#DC2626,#FFFFFF,#FFFFFF,Enabled green + disabled grey + experimental amber
 177,Government Portal / Civic Services,#1E40AF,#FFFFFF,#3B82F6,#000000,#16A34A,#000000,#EFF6FF,#1E3A8A,#FFFFFF,#1E3A8A,#E9EFF5,#475569,#BFDBFE,#DC2626,#FFFFFF,#1E40AF,Professional blue + service green + accessibility
-178,Grant / Funding Portal,#1E3A5F,#FFFFFF,#2563EB,#FFFFFF,#16A34A,#000000,#F8FAFC,#0F172A,#FFFFFF,#0F172A,#E9EEF5,#475569,#CBD5E1,#DC2626,#FFFFFF,#1E3A5F,Institution navy + funding green + deadline urgency
+178,Grant / Funding Portal,#1E3A5F,#FFFFFF,#2563EB,#FFFFFF,#16A34A,#000000,#F8FAFC,#0F172A,#FFFFFF,#0F172A,#E9EEF5,#475569,#CBD5E1,#DC2626,#FFFFFF,#1E3A5F,Institution navy + funding green + tenggat urgency
 179,LMS (Learning Management System),#0D9488,#000000,#2DD4BF,#0F172A,#D97706,#000000,#F0FDFA,#134E4A,#FFFFFF,#134E4A,#E8F1F4,#475569,#5EEAD4,#DC2626,#FFFFFF,#0D9488,Education teal + course amber + grade green
 180,No-code / Low-code Builder,#7C3AED,#FFFFFF,#A78BFA,#0F172A,#EC4899,#000000,#FAF5FF,#4C1D95,#FFFFFF,#4C1D95,#ECEEF9,#475569,#DDD6FE,#DC2626,#FFFFFF,#7C3AED,Builder purple + component pink + canvas neutral
 181,Open Source Project Landing,#0F172A,#FFFFFF,#1E293B,#FFFFFF,#A16207,#FFFFFF,#020617,#F8FAFC,#0E1223,#F8FAFC,#1A1E2F,#94A3B8,#334155,#DC2626,#FFFFFF,#FFFFFF,Dark code + star gold + fork silver + sponsor purple

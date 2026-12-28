@@ -3,42 +3,41 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import type { ProfilePreviewDto } from '../../../shared/dto'
 import { statusMeta } from '../../../shared/status'
+import type { DeliveryAddress } from '../../../shared/address'
 import { apiFetch, ApiError } from '../../lib/http'
-import { formatDate, formatNumber, formatOfferPrice } from '../../lib/format'
-import AppAlert from '../../components/ui/AppAlert.vue'
-import DemoTag from '../../components/ui/DemoTag.vue'
+import { formatAge, formatDate, formatNumber, formatOfferPrice } from '../../lib/format'
+import { successDialog } from '../../lib/feedback'
+import { useUnsavedGuard } from '../../lib/unsaved'
+import DateInput from '../../components/ui/DateInput.vue'
+import DeliveryAddressText from '../../components/ui/DeliveryAddressText.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
+import MoneyInput from '../../components/ui/MoneyInput.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
-import SectionCard from '../../components/ui/SectionCard.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
+import TargetBar from '../../components/ui/TargetBar.vue'
 import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
 
 interface Summary {
+  deliveryAddress: DeliveryAddress | null
   request: {
     id: string
     title: string
-    commodity: string
     targetQuantity: number
     minRequestQuantity: number | null
     unit: string
     destination: string
     deadline: string
-    useServiceProvider: boolean
+    createdAt: string
     provinceName: string | null
     regencyName: string | null
     districtName: string | null
-    serviceCostPayer: 'buyer'
     status: string
-    buyerUserId: string
     buyerProfile: ProfilePreviewDto | null
   }
   pool: { id: string; status: string; intakeOpen: boolean; closedAt: string | null }
-  totals: { committedQuantity: number; shortfallQuantity: number }
-  serviceAssignments: {
-    serviceType: string
-    providerProfileId: string
-    companyName: string
-    status: string
-  }[]
+  totals: { committedQuantity: number }
+  serviceAssignments: { serviceType: string; companyName: string; status: string }[]
 }
 
 interface MyOffer {
@@ -48,276 +47,253 @@ interface MyOffer {
   offeredQuantity: number
   proposedPrice: number | null
   rejectionReason: string | null
-  unit: string
 }
 
 const route = useRoute()
 const requestId = computed(() => String(route.params.id))
 const summary = ref<Summary | null>(null)
 const myOffer = ref<MyOffer | null>(null)
-const offeredQuantity = ref<number>(500)
+const quantity = ref<number | ''>('')
 const availabilityDate = ref('')
-const proposedPrice = ref<number | undefined>()
+const price = ref<number | undefined>()
 const notes = ref('')
 const loading = ref(true)
 const submitting = ref(false)
+const loadError = ref('')
 const error = ref('')
-const success = ref('')
 
-const regionLabel = computed(() => {
-  const request = summary.value?.request
-  if (!request) return 'Wilayah belum diisi'
-  return (
-    [request.districtName, request.regencyName, request.provinceName].filter(Boolean).join(', ') ||
-    'Wilayah belum diisi'
-  )
-})
-const remainingQuantity = computed(() => {
-  const value = summary.value
-  if (!value) return 0
-  return Math.max(value.request.targetQuantity - value.totals.committedQuantity, 0)
-})
+/** Kontribusi yang gugur boleh diajukan ulang. */
+const active = computed(() =>
+  myOffer.value && !['rejected', 'cancelled', 'failed'].includes(myOffer.value.status) ? myOffer.value : null,
+)
+const remaining = computed(() =>
+  summary.value
+    ? Math.max(summary.value.request.targetQuantity - summary.value.totals.committedQuantity, 0)
+    : 0,
+)
 const canOffer = computed(() => {
   const value = summary.value
   if (!value) return false
   return (
     value.pool.intakeOpen &&
     !value.pool.closedAt &&
-    (value.request.status === 'open' || value.request.status === 'partially_fulfilled')
+    ['open', 'partially_fulfilled'].includes(value.request.status)
   )
+})
+const region = computed(() => {
+  const request = summary.value?.request
+  return [
+    { label: 'Provinsi', value: request?.provinceName },
+    { label: 'Kabupaten/Kota', value: request?.regencyName },
+    { label: 'Kecamatan', value: request?.districtName },
+  ]
 })
 
 async function load() {
+  loadError.value = ''
   try {
-    const result = await apiFetch<{ data: Summary }>(`/pools/requests/${requestId.value}`)
-    summary.value = result.data
+    const [detail, offers] = await Promise.all([
+      apiFetch<{ data: Summary }>(`/pools/requests/${requestId.value}`),
+      apiFetch<{ data: MyOffer[] }>('/offers/my'),
+    ])
+    summary.value = detail.data
+    myOffer.value = offers.data.find((row) => row.requestId === requestId.value) ?? null
   } catch (caught) {
-    error.value = caught instanceof ApiError ? caught.message : 'Detail request gagal dimuat.'
+    loadError.value = caught instanceof ApiError ? caught.message : 'Detail permintaan gagal dimuat.'
   } finally {
     loading.value = false
   }
-  try {
-    const result = await apiFetch<{ data: MyOffer[] }>('/offers/my')
-    myOffer.value = result.data.find((row) => row.requestId === requestId.value) ?? null
-  } catch {
-    myOffer.value = null
-  }
 }
 
-async function submitOffer() {
+const dirty = () =>
+  !active.value && Boolean(quantity.value || availabilityDate.value || price.value || notes.value.trim())
+
+async function submit() {
   if (!summary.value) return
-  submitting.value = true
   error.value = ''
-  success.value = ''
+  if (!price.value) {
+    error.value = 'Harga per kg wajib diisi.'
+    return
+  }
+  submitting.value = true
   try {
-    await apiFetch(`/pools/${summary.value.pool.id}/offers`, {
+    const result = await apiFetch<{ data: { id: string } }>(`/pools/${summary.value.pool.id}/offers`, {
       method: 'POST',
       body: JSON.stringify({
-        offeredQuantity: offeredQuantity.value,
-        proposedPrice: proposedPrice.value,
+        offeredQuantity: Number(quantity.value),
+        proposedPrice: price.value,
         availabilityDate: availabilityDate.value || undefined,
         notes: notes.value,
       }),
     })
-    success.value = 'Penawaran berhasil dikirim.'
+    const title = summary.value.request.title
+    quantity.value = ''
+    price.value = undefined
+    availabilityDate.value = ''
+    notes.value = ''
     await load()
+    successDialog.value = {
+      title: 'Kontribusi diajukan',
+      message: `Buyer akan meninjau kontribusi Anda untuk "${title}".`,
+      primary: { label: 'Lihat kontribusi', to: `/app/supplier/contributions/${result.data.id}` },
+      secondary: { label: 'Ke dashboard', to: '/app/supplier' },
+    }
   } catch (caught) {
-    error.value = caught instanceof ApiError ? caught.message : 'Penawaran gagal dikirim.'
+    error.value = caught instanceof ApiError ? caught.message : 'Kontribusi gagal diajukan.'
   } finally {
     submitting.value = false
   }
 }
 
 onMounted(load)
+useUnsavedGuard(dirty)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <p v-if="loading" class="app-panel p-5 text-sm text-muted-strong">Memuat detail...</p>
-    <AppAlert v-else-if="error && !summary" tone="danger" title="Permintaan tidak dapat dimuat">
-      {{ error }}
-    </AppAlert>
+  <section class="space-y-4">
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="loadError" :message="loadError" @retry="load" />
 
     <template v-else-if="summary">
-      <PageHeader
-        back-to="/app/supplier/requests"
-        back-label="Kembali ke daftar permintaan"
-        eyebrow="Permintaan terbuka"
-        :title="summary.request.title"
-        :description="`${summary.request.commodity} · ${formatNumber(summary.request.targetQuantity)} ${summary.request.unit} menuju ${summary.request.destination}.`"
-      >
+      <PageHeader :title="summary.request.title">
         <template #meta>
           <StatusBadge v-bind="statusMeta('rfq', summary.request.status)" />
-          <StatusBadge v-bind="statusMeta('pool', summary.pool.status)" />
-          <DemoTag label="Demo data" />
         </template>
       </PageHeader>
 
-      <div class="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-        <div class="space-y-4">
-          <SectionCard title="Kebutuhan buyer">
-            <dl class="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      <p class="-mt-2 text-sm text-muted">Dipublikasikan {{ formatAge(summary.request.createdAt) }}</p>
+
+      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="card divide-y divide-border">
+          <div class="space-y-4 p-5">
+            <TargetBar
+              :value="summary.totals.committedQuantity"
+              :target="summary.request.targetQuantity"
+              label="terkumpul"
+            />
+            <dl class="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <div>
-                <dt class="text-xs text-muted-strong">Komoditas</dt>
-                <dd class="mt-0.5 font-semibold">{{ summary.request.commodity }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-muted-strong">Target</dt>
-                <dd class="mt-0.5 font-semibold">
-                  {{ formatNumber(summary.request.targetQuantity) }} {{ summary.request.unit }}
+                <dt class="text-sm text-muted">Masih dibutuhkan</dt>
+                <dd class="font-display text-xl font-bold text-primary tabular-nums">
+                  {{ formatNumber(remaining) }} kg
                 </dd>
               </div>
               <div>
-                <dt class="text-xs text-muted-strong">Minimum offer</dt>
-                <dd class="mt-0.5 font-semibold">
-                  {{ formatNumber(summary.request.minRequestQuantity ?? 0) }} {{ summary.request.unit }}
+                <dt class="text-sm text-muted">Minimum kontribusi</dt>
+                <dd class="font-display text-xl font-bold tabular-nums">
+                  {{ formatNumber(summary.request.minRequestQuantity ?? 0) }} kg
                 </dd>
               </div>
               <div>
-                <dt class="text-xs text-muted-strong">Sisa kebutuhan</dt>
-                <dd class="mt-0.5 font-semibold">
-                  {{ formatNumber(remainingQuantity) }} {{ summary.request.unit }}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-xs text-muted-strong">Wilayah target</dt>
-                <dd class="mt-0.5 font-semibold">{{ regionLabel }}</dd>
-              </div>
-              <div>
-                <dt class="text-xs text-muted-strong">Deadline</dt>
-                <dd class="mt-0.5 font-semibold">{{ formatDate(summary.request.deadline) }}</dd>
-              </div>
-              <div class="sm:col-span-2 lg:col-span-3">
-                <dt class="text-xs text-muted-strong">Tujuan pengiriman</dt>
-                <dd class="mt-0.5 font-semibold">{{ summary.request.destination }}</dd>
+                <dt class="text-sm text-muted">tenggat</dt>
+                <dd class="font-display text-xl font-bold">{{ formatDate(summary.request.deadline) }}</dd>
               </div>
             </dl>
-          </SectionCard>
+          </div>
 
-          <SectionCard
-            title="Service Provider yang dipilih Buyer"
-            description="Layanan pendukung pada transaksi ini."
-          >
-            <div v-if="summary.serviceAssignments.length" class="grid gap-2">
-              <div
-                v-for="assignment in summary.serviceAssignments"
-                :key="assignment.serviceType"
-                class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3"
-              >
-                <div>
-                  <p class="text-sm font-semibold">{{ assignment.serviceType }}</p>
-                  <p class="text-sm text-muted-strong">{{ assignment.companyName }}</p>
-                </div>
-                <StatusBadge v-bind="statusMeta('serviceAssignment', assignment.status)" />
+          <div class="p-5">
+            <h2 class="font-display text-base font-bold">Wilayah pemasok</h2>
+            <dl class="mt-3 grid gap-4 text-sm sm:grid-cols-3">
+              <div v-for="item in region" :key="item.label">
+                <dt class="text-muted">{{ item.label }}</dt>
+                <dd class="font-semibold">{{ item.value || 'Semua' }}</dd>
               </div>
-            </div>
-            <p v-else class="text-sm text-muted-strong">
-              Request ini tidak menggunakan Service Provider.
-            </p>
-            <p
-              v-if="summary.request.useServiceProvider"
-              class="mt-3 rounded-md bg-primary-soft/40 p-3 text-sm text-primary"
-            >
-              <strong>Penanggung biaya layanan: Buyer.</strong>
-              Biaya Service Provider/logistik dicatat terpisah dari harga hasil panen.
-            </p>
-          </SectionCard>
+            </dl>
+          </div>
 
-          <SectionCard
-            v-if="myOffer"
-            title="Penawaran Anda pada permintaan ini"
-            description="Terhubung ke kontribusi dan batch Anda."
-          >
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <StatusBadge v-bind="statusMeta('offer', myOffer.status)" />
-                <span class="text-sm text-muted-strong">
-                  {{ formatNumber(myOffer.offeredQuantity) }} {{ myOffer.unit }} ditawarkan · harga
-                  {{ formatOfferPrice(myOffer.proposedPrice, myOffer.unit, 'belum diisi') }}
+          <div class="p-5 text-sm">
+            <h2 class="font-display text-base font-bold">Tujuan pengiriman</h2>
+            <DeliveryAddressText v-if="summary.deliveryAddress" class="mt-2" :address="summary.deliveryAddress" />
+            <template v-else>
+              <p class="mt-2 font-semibold">{{ summary.request.destination }}</p>
+              <p class="text-muted">Alamat lengkap tampil setelah kontribusi Anda dikonfirmasi.</p>
+            </template>
+          </div>
+
+          <div class="p-5 text-sm">
+            <h2 class="font-display text-base font-bold">Buyer</h2>
+            <ProfilePreviewCard v-if="summary.request.buyerProfile" class="mt-2" :profile="summary.request.buyerProfile" />
+            <p v-else class="mt-2 text-muted">Profil buyer tidak tersedia.</p>
+          </div>
+
+          <div v-if="summary.serviceAssignments.length" class="p-5 text-sm">
+            <h2 class="font-display text-base font-bold">Mitra layanan</h2>
+            <p class="text-muted">Biaya layanan dibayar buyer.</p>
+            <ul class="mt-2 divide-y divide-border">
+              <li
+                v-for="item in summary.serviceAssignments"
+                :key="item.serviceType"
+                class="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <span>
+                  <span class="font-semibold">{{ item.companyName }}</span>
+                  <span class="text-muted">, {{ item.serviceType }}</span>
                 </span>
-              </div>
-              <RouterLink
-                :to="`/app/supplier/contributions/${myOffer.id}`"
-                class="text-sm font-semibold text-primary hover:underline"
-              >
-                Buka detail kontribusi
-              </RouterLink>
-            </div>
-            <p
-              v-if="myOffer.status === 'rejected' && myOffer.rejectionReason"
-              class="mt-3 rounded-md bg-danger-soft/40 p-2.5 text-sm text-danger"
-            >
-              <span class="font-semibold">Pesan penolakan buyer:</span>
-              {{ myOffer.rejectionReason }}
-            </p>
-          </SectionCard>
+                <StatusBadge v-bind="statusMeta('serviceAssignment', item.status)" />
+              </li>
+            </ul>
+          </div>
         </div>
 
-        <div class="space-y-4">
-          <SectionCard title="Profil Buyer" description="Reputasi buyer sebelum Anda mengirim penawaran.">
-            <ProfilePreviewCard v-if="summary.request.buyerProfile" :profile="summary.request.buyerProfile" />
-            <p v-else class="text-sm text-muted-strong">Profil buyer tidak tersedia.</p>
-          </SectionCard>
-
-          <SectionCard title="Kirim penawaran" description="Penawaran terhubung ke PanenPool ini.">
-            <AppAlert v-if="success" tone="success" title="Penawaran terkirim">
-              {{ success }}
-              <RouterLink to="/app/supplier/contributions" class="ml-1 font-semibold underline">
-                Lihat Kontribusi saya
-              </RouterLink>
-            </AppAlert>
-            <AppAlert v-if="error" tone="danger" title="Penawaran gagal">{{ error }}</AppAlert>
-            <p
-              v-if="!canOffer"
-              class="rounded-lg border border-border bg-surface-muted p-4 text-sm text-muted-strong"
-            >
-              Permintaan ini sudah tidak menerima penawaran baru. Lihat kontribusi Anda yang sudah
-              ada untuk status terbaru.
+        <div class="card p-5">
+          <template v-if="active">
+            <div class="flex items-start justify-between gap-2">
+              <h2 class="font-display text-base font-bold">Kontribusi Anda</h2>
+              <StatusBadge v-bind="statusMeta('offer', active.status)" />
+            </div>
+            <p class="mt-3 font-display text-2xl font-bold tabular-nums">
+              {{ formatNumber(active.offeredQuantity) }} kg
             </p>
-            <form v-else class="grid gap-3" @submit.prevent="submitOffer">
-              <label class="space-y-1">
-                <span class="field-label">Quantity penawaran ({{ summary.request.unit }})</span>
+            <p class="text-sm text-muted-strong">{{ formatOfferPrice(active.proposedPrice, 'kg', 'Harga belum diisi') }}</p>
+            <RouterLink :to="`/app/supplier/contributions/${active.id}`" class="btn btn-primary mt-4 w-full">
+              Lihat dan ubah
+            </RouterLink>
+          </template>
+
+          <p v-else-if="!canOffer" class="text-sm text-muted-strong">
+            Permintaan ini sudah tidak menerima kontribusi.
+          </p>
+
+          <template v-else>
+            <h2 class="font-display text-base font-bold">Ajukan kontribusi</h2>
+            <p v-if="myOffer?.status === 'rejected'" class="mt-2 text-sm text-danger">
+              Pengajuan sebelumnya ditolak{{ myOffer.rejectionReason ? `: ${myOffer.rejectionReason}` : '.' }}
+            </p>
+            <form class="mt-3 space-y-3" @submit.prevent="submit">
+              <label class="block">
+                <span class="field-label">Jumlah (kg)</span>
                 <input
-                  v-model.number="offeredQuantity"
+                  v-model="quantity"
                   type="number"
-                  min="0.01"
+                  :min="summary.request.minRequestQuantity ?? 0.01"
+                  :max="remaining"
                   step="0.01"
                   required
-                  autocomplete="off" class="field-input"
+                  class="field-input"
+                  placeholder="Contoh: 500"
                 />
-                <span class="field-hint">
-                  Minimal {{ formatNumber(summary.request.minRequestQuantity ?? 0) }}
-                  {{ summary.request.unit }} · sisa kebutuhan
-                  {{ formatNumber(remainingQuantity) }} {{ summary.request.unit }}
+                <span class="field-hint block">
+                  {{ formatNumber(summary.request.minRequestQuantity ?? 0) }} sampai {{ formatNumber(remaining) }} kg
                 </span>
               </label>
-              <label class="space-y-1">
-                <span class="field-label">Harga per unit (opsional)</span>
-                <input
-                  v-model.number="proposedPrice"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  autocomplete="off" class="field-input"
-                />
+              <div>
+                <label class="field-label" for="offer-price">Harga per kg</label>
+                <MoneyInput id="offer-price" v-model="price" placeholder="Contoh: 28.000" />
+              </div>
+              <label class="block">
+                <span class="field-label">Tanggal tersedia <span class="font-normal text-muted">opsional</span></span>
+                <DateInput v-model="availabilityDate" />
               </label>
-              <label class="space-y-1">
-                <span class="field-label">Tanggal tersedia</span>
-                <input v-model="availabilityDate" type="date" autocomplete="off" class="field-input" />
+              <label class="block">
+                <span class="field-label">Catatan <span class="font-normal text-muted">opsional</span></span>
+                <textarea v-model="notes" class="field-textarea" placeholder="Contoh: panen pagi, dikemas karung 25 kg" />
               </label>
-              <label class="space-y-1">
-                <span class="field-label">Catatan</span>
-                <input v-model="notes" autocomplete="off" class="field-input" placeholder="Opsional" />
-              </label>
-              <button
-                type="submit"
-                :disabled="submitting"
-                class="mt-1 inline-flex h-11 items-center justify-center rounded-md bg-primary px-5 text-sm font-semibold text-on-primary disabled:opacity-50"
-              >
-                {{ submitting ? 'Mengirim...' : 'Kirim offer' }}
+              <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
+              <button type="submit" class="btn btn-primary w-full" :disabled="submitting">
+                {{ submitting ? 'Mengirim...' : 'Ajukan kontribusi' }}
               </button>
             </form>
-          </SectionCard>
+          </template>
         </div>
       </div>
     </template>

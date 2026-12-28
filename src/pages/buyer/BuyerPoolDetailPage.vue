@@ -3,8 +3,11 @@ import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatNumber, formatOfferPrice } from '../../lib/format'
-import DemoTag from '../../components/ui/DemoTag.vue'
-import EmptyState from '../../components/ui/EmptyState.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
+import TargetBar from '../../components/ui/TargetBar.vue'
+import { TONE_CARD } from '../../lib/tone'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import { statusMeta } from '../../../shared/status'
 
@@ -28,7 +31,9 @@ const route = useRoute()
 const data = ref<Summary | null>(null)
 const loading = ref(true)
 const error = ref('')
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = ''
   try {
     const result = await apiFetch<{ data: Summary }>(`/pools/${String(route.params.id)}`)
     data.value = result.data
@@ -37,44 +42,43 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div><p class="text-sm font-semibold text-primary">PanenPool</p><h1 class="mt-1 font-display text-2xl font-bold">{{ data?.request.title || 'Detail pool' }}</h1></div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <StatusBadge v-if="data" v-bind="statusMeta('rfq', data.request.status)" />
-        <StatusBadge v-if="data" v-bind="statusMeta('pool', data.pool.status)" />
-        <DemoTag label="Demo data" />
+  <section class="space-y-4">
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error || !data" :message="error" @retry="load" />
+
+    <template v-else>
+      <PageHeader title="Kontribusi pemasok" :description="data.request.title">
+        <template #actions>
+          <RouterLink :to="`/app/buyer/proof/${String(route.params.id)}`" class="btn btn-primary">Bukti mutu</RouterLink>
+        </template>
+      </PageHeader>
+
+      <div class="card grid gap-4 p-5 sm:grid-cols-3">
+        <TargetBar :value="data.totals.committedQuantity" :target="data.request.targetQuantity" label="terkumpul" />
+        <TargetBar :value="data.totals.receivedQuantity" :target="data.request.targetQuantity" label="diterima" />
+        <TargetBar :value="data.totals.passedQuantity" :target="data.request.targetQuantity" label="lolos mutu" />
       </div>
-    </header>
-    <p v-if="loading" class="rounded-lg border border-border bg-surface p-5 text-sm text-muted-strong">Memuat PanenPool...</p>
-    <p v-else-if="error" class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger">{{ error }}</p>
-    <EmptyState v-else-if="!data" title="PanenPool tidak ditemukan" description="Pool yang Anda cari tidak tersedia pada data demo ini." />
-    <template v-else-if="data">
-      <p class="text-sm text-muted-strong">Wilayah target: {{ [data.request.districtName, data.request.regencyName, data.request.provinceName].filter(Boolean).join(', ') || '-' }}</p>
-      <div class="grid gap-3 sm:grid-cols-3">
-        <article class="rounded-lg border border-border bg-surface p-4"><p class="text-sm text-muted-strong">Committed</p><p class="mt-2 font-display text-2xl font-bold">{{ data.totals.committedQuantity }} kg</p><p class="mt-1 text-xs">{{ data.totals.commitmentProgress }}%</p></article>
-        <article class="rounded-lg border border-border bg-surface p-4"><p class="text-sm text-muted-strong">Received</p><p class="mt-2 font-display text-2xl font-bold">{{ data.totals.receivedQuantity }} kg</p><p class="mt-1 text-xs">{{ data.totals.receivedProgress }}%</p></article>
-        <article class="rounded-lg border border-border bg-surface p-4"><p class="text-sm text-muted-strong">QC-Passed</p><p class="mt-2 font-display text-2xl font-bold">{{ data.totals.passedQuantity }} kg</p><p class="mt-1 text-xs">{{ data.totals.passRate }}% pass rate</p></article>
-      </div>
-      <div class="rounded-lg border border-border bg-surface p-4">
-        <h2 class="font-display font-bold">Kontribusi supplier</h2>
-        <div v-for="offer in data.offers" :key="offer.id" class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
-          <span>
-            {{ offer.supplierName }}
-            <span class="text-xs text-muted-strong">
-              · harga {{ formatOfferPrice(offer.proposedPrice, data.request.unit) }}
-            </span>
-          </span>
-          <span class="flex items-center gap-2">{{ formatNumber(offer.committedQuantity) }} kg <StatusBadge v-bind="statusMeta('offer', offer.status)" /></span>
-        </div>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <RouterLink :to="`/app/buyer/proof/${String(route.params.id)}`" class="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary">Lihat PanenProof</RouterLink>
-        <RouterLink :to="`/app/buyer/requests/${data.request.id}`" class="rounded-md border border-border px-4 py-2.5 text-sm font-semibold hover:border-primary">Lihat permintaan (RFQ)</RouterLink>
+
+      <EmptyState v-if="data.offers.length === 0" title="Belum ada kontribusi" />
+      <div v-else class="grid gap-3 md:grid-cols-2">
+        <article
+          v-for="offer in data.offers"
+          :key="offer.id"
+          class="rounded-xl border p-4"
+          :class="TONE_CARD[statusMeta('offer', offer.status).tone]"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <h2 class="font-semibold">{{ offer.supplierName }}</h2>
+            <StatusBadge v-bind="statusMeta('offer', offer.status)" />
+          </div>
+          <p class="mt-2 font-display text-xl font-bold tabular-nums">{{ formatNumber(offer.offeredQuantity) }} kg</p>
+          <p class="text-sm text-muted-strong">{{ formatOfferPrice(offer.proposedPrice, 'kg', 'Harga belum diisi') }}</p>
+        </article>
       </div>
     </template>
   </section>

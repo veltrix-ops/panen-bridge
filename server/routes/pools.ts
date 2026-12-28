@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { and, eq, inArray, like, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
 import { requireAuth, requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
@@ -9,7 +9,6 @@ import { db } from '../db/client'
 import {
   buyerProfiles,
   buyerRequests,
-  commodities,
   panenPools,
   regions,
   requestServiceAssignments,
@@ -20,6 +19,7 @@ import {
   supplierProfiles,
 } from '../db/schema'
 import { getPanenProof } from '../repositories/panenProof'
+import { committedDeliveryAddress } from '../repositories/deliveryAccess'
 import { getPoolSummary } from '../repositories/poolSummary'
 import { isPositiveQuantity, sumCommitted } from '../../shared/quantities'
 import { closePoolSchema } from '../../shared/schemas'
@@ -88,11 +88,9 @@ async function submitOffer(c: Context<AppEnv>) {
   if (availabilityDate && !/^\d{4}-\d{2}-\d{2}$/.test(availabilityDate)) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Tanggal ketersediaan tidak valid.' } }, 400)
   }
-  if (body.proposedPrice !== undefined && body.proposedPrice !== null) {
-    const price = Number(body.proposedPrice)
-    if (!Number.isFinite(price) || price < 0) {
-      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Harga penawaran tidak valid.' } }, 400)
-    }
+  const proposedPrice = Number(body.proposedPrice)
+  if (!Number.isFinite(proposedPrice) || proposedPrice <= 0) {
+    return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Harga per kg wajib diisi.' } }, 400)
   }
 
   const user = c.get('user')!
@@ -141,7 +139,7 @@ async function submitOffer(c: Context<AppEnv>) {
         throw new PoolHttpError(
           400,
           'VALIDATION_ERROR',
-          `Offer minimal ${request.minRequestQuantity} ${request.unit}.`,
+          `Kontribusi minimal ${request.minRequestQuantity} ${request.unit}.`,
         )
       }
 
@@ -169,23 +167,49 @@ async function submitOffer(c: Context<AppEnv>) {
         throw new PoolHttpError(
           400,
           'VALIDATION_ERROR',
-          `Offer maksimal ${remaining} ${request.unit}.`,
+          `Kontribusi maksimal ${remaining} ${request.unit}.`,
         )
       }
 
-      const inserted = await tx
-        .insert(supplierOffers)
-        .values({
-          panenPoolId: poolId,
-          supplierProfileId: supplierProfileRows[0].id,
-          offeredQuantity,
-          proposedPrice: body.proposedPrice,
-          availabilityDate,
-          notes: body.notes,
-          status: 'submitted',
-        })
-        .$returningId()
-      return { id: inserted[0]?.id ?? null, remainingAfterOffer: remaining - offeredQuantity }
+      // Satu kontribusi per pemasok pada satu permintaan; yang sudah gugur boleh diajukan ulang.
+      const own = poolOffers.find((offer) => offer.supplierProfileId === supplierProfileRows[0]!.id)
+      if (own && !['rejected', 'cancelled', 'failed'].includes(own.status)) {
+        throw new PoolHttpError(
+          409,
+          'ALREADY_SUBMITTED',
+          'Anda sudah mengajukan kontribusi. Ubah jumlahnya di Kontribusi saya.',
+        )
+      }
+      const values = {
+        offeredQuantity,
+        initialQuantity: offeredQuantity,
+        proposedPrice,
+        availabilityDate,
+        notes: body.notes,
+        status: 'submitted' as const,
+      }
+      let id: string | null = own?.id ?? null
+      if (own) {
+        await tx
+          .update(supplierOffers)
+          .set({
+            ...values,
+            acceptedQuantity: null,
+            committedQuantity: 0,
+            rejectionReason: null,
+            pendingQuantity: null,
+            pendingPrice: null,
+            changeDecision: null,
+          })
+          .where(eq(supplierOffers.id, own.id))
+      } else {
+        const inserted = await tx
+          .insert(supplierOffers)
+          .values({ panenPoolId: poolId, supplierProfileId: supplierProfileRows[0].id, ...values })
+          .$returningId()
+        id = inserted[0]?.id ?? null
+      }
+      return { id, remainingAfterOffer: remaining - offeredQuantity }
     })
     return c.json({ data: { ok: true, ...result } }, 201)
   } catch (error) {
@@ -210,7 +234,7 @@ poolRoutes.get('/requests', requireRole('supplier'), async (c) => {
   if (province) conditions.push(eq(buyerRequests.regionProvinceCode, province))
   if (regency) conditions.push(eq(buyerRequests.regionRegencyCode, regency))
   if (district) conditions.push(eq(buyerRequests.regionDistrictCode, district))
-  if (search) conditions.push(or(like(buyerRequests.title, `%${search}%`), like(commodities.name, `%${search}%`))!)
+  if (search) conditions.push(like(buyerRequests.title, `%${search}%`))
   if (minTarget !== null) conditions.push(sql`${buyerRequests.targetQuantity} >= ${minTarget}`)
   if (maxTarget !== null) conditions.push(sql`${buyerRequests.targetQuantity} <= ${maxTarget}`)
   if (minOffer !== null) conditions.push(sql`${buyerRequests.minRequestQuantity} >= ${minOffer}`)
@@ -220,7 +244,6 @@ poolRoutes.get('/requests', requireRole('supplier'), async (c) => {
     .select({
       id: buyerRequests.id,
       title: buyerRequests.title,
-      commodity: commodities.name,
       targetQuantity: buyerRequests.targetQuantity,
       minRequestQuantity: buyerRequests.minRequestQuantity,
       unit: buyerRequests.unit,
@@ -237,9 +260,9 @@ poolRoutes.get('/requests', requireRole('supplier'), async (c) => {
       poolId: panenPools.id,
       poolStatus: panenPools.status,
       intakeOpen: panenPools.intakeOpen,
+      createdAt: buyerRequests.createdAt,
     })
     .from(buyerRequests)
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .innerJoin(panenPools, eq(panenPools.buyerRequestId, buyerRequests.id))
     .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
     .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
@@ -259,7 +282,11 @@ poolRoutes.get('/requests/:id', async (c) => {
   const poolRows = await db.select().from(panenPools).where(eq(panenPools.buyerRequestId, requestId)).limit(1)
   if (!poolRows[0]) return c.json({ error: { code: 'NOT_FOUND', message: 'PanenPool tidak ditemukan.' } }, 404)
   const summary = await getPoolSummary(poolRows[0].id)
-  return c.json({ data: summary })
+  const user = c.get('user')!
+  // Alamat penuh hanya untuk pemasok yang penawarannya sudah diterima pada pool ini.
+  const deliveryAddress =
+    user.role === 'supplier' ? await committedDeliveryAddress(user.id, poolRows[0].id) : null
+  return c.json({ data: summary && { ...summary, deliveryAddress } })
 })
 
 poolRoutes.get('/:id', async (c) => {

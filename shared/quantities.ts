@@ -171,3 +171,9 @@ export function deriveBatchStatus(
   if (result === 'passed' && receivedQuantity <= 0) return 'inspection_pending'
   return result
 }
+
+/** Batas bawah minimum penawaran: 5% dari target, dibulatkan ke atas 2 desimal. */
+export function minimumOfferFloor(targetQuantity: number): number {
+  if (!(targetQuantity > 0)) return 0
+  return Math.ceil(targetQuantity * 5 - 1e-9) / 100
+}

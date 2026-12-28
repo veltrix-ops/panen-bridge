@@ -2,20 +2,23 @@
 import { content } from '../../content/landing'
 import AudienceTabs from '../interactive/AudienceTabs.vue'
 import AppContainer from '../ui/AppContainer.vue'
-import SectionHeading from '../ui/SectionHeading.vue'
 </script>
 
 <template>
-  <section id="audiences" class="border-b border-border py-16 md:py-24">
+  <section id="audiences" class="py-8">
     <AppContainer>
-      <SectionHeading
-        :eyebrow="content.audiences.eyebrow"
-        :title="content.audiences.h2"
-        :lead="content.audiences.lead"
-      />
-
-      <div class="mt-8">
-        <AudienceTabs />
+      <div class="mx-auto max-w-[1120px]">
+        <div data-reveal>
+          <h2 class="mx-auto max-w-3xl text-center font-display text-3xl leading-tight font-semibold text-balance md:text-4xl">
+            {{ content.audiences.h2 }}
+          </h2>
+          <p class="mx-auto mt-4 max-w-2xl text-center text-base leading-relaxed text-muted-strong md:text-lg">
+            {{ content.audiences.lead }}
+          </p>
+        </div>
+        <div class="mt-8" data-reveal>
+          <AudienceTabs />
+        </div>
       </div>
     </AppContainer>
   </section>

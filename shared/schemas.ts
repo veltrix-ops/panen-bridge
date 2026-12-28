@@ -9,7 +9,6 @@ export type LoginInput = z.infer<typeof loginSchema>
 
 export const createRequestSchema = z.object({
   title: z.string().trim().min(3).max(160),
-  commodityId: z.string().trim().min(1),
   targetQuantity: z.number().positive('Target kuantitas harus lebih dari 0'),
   unit: z.string().trim().min(1).max(16).default('kg'),
   qualitySpecification: z.record(z.string(), z.string()),

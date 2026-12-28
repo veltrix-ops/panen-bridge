@@ -115,7 +115,7 @@ check(
 )
 const searchFilter = await request('GET', '/history?q=Batam', { cookie: buyer })
 check(
-  'pencarian riwayat judul/komoditas bekerja',
+  'pencarian riwayat judul bekerja',
   searchFilter.body?.data?.pools?.length === 1 &&
     searchFilter.body.data.pools[0].title.includes('Batam'),
 )

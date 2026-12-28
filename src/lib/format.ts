@@ -45,6 +45,19 @@ export function formatDateTime(value: string | null | undefined): string {
   }).format(parsed)
 }
 
+/** Umur publikasi: detik, menit, jam, hari, minggu, bulan; setahun lebih memakai tanggal. */
+export function formatAge(value: string, now = Date.now()): string {
+  const seconds = Math.max(0, Math.floor((now - new Date(value).getTime()) / 1000))
+  const days = Math.floor(seconds / 86_400)
+  if (seconds < 60) return `${seconds} detik lalu`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} menit lalu`
+  if (days < 1) return `${Math.floor(seconds / 3600)} jam lalu`
+  if (days < 7) return `${days} hari lalu`
+  if (days < 30) return `${Math.floor(days / 7)} minggu lalu`
+  if (days < 365) return `${Math.floor(days / 30)} bulan lalu`
+  return formatDate(value)
+}
+
 export function formatMoney(value: number | null | undefined, currency = 'IDR'): string {
   if (value === null || value === undefined) return '-'
   return new Intl.NumberFormat('id-ID', {

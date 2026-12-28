@@ -209,12 +209,11 @@ let createdChatHref = ''
       formText.includes('permintaan layanan langsung di dalam transaksi ini'),
   )
   await page.locator('label:has-text("Judul") input').fill(newTitle)
-  await page.locator('label:has-text("Komoditas") select').selectOption({ label: 'Cabai Merah' })
   await page.locator('label:has-text("Tujuan pengiriman") input').fill('Singapura')
   await page.locator('label:has-text("Target quantity") input').fill('1000')
   await page.locator('label:has-text("Minimum offer quantity") input').fill('500')
   await page.locator('label:has-text("Unit") input').fill('kg')
-  await page.locator('label:has-text("Deadline") input').fill('2026-12-31')
+  await page.locator('label:has-text("tenggat") input').fill('2026-12-31')
   await page.locator('label:has-text("Provinsi target") select').selectOption({ label: 'DI Yogyakarta' })
   await page.locator('label:has-text("Kabupaten/Kota") select').selectOption({ label: 'Kabupaten Sleman' })
   await page.locator('label:has-text("Kecamatan") select').selectOption({ label: 'Kecamatan Depok' })

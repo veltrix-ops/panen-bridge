@@ -5,12 +5,16 @@ import type { ServiceRequestDetailDto } from '../../../shared/dto'
 import { statusMeta } from '../../../shared/status'
 import { canSubmitQuotationForStatus } from '../../../shared/workflow'
 import { apiFetch, ApiError } from '../../lib/http'
-import { formatDate, formatMoney } from '../../lib/format'
-import AppAlert from '../../components/ui/AppAlert.vue'
-import DemoTag from '../../components/ui/DemoTag.vue'
+import { formatDate, formatMoney, formatNumber } from '../../lib/format'
+import { buildWorkItems } from '../../lib/providerWork'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
-import SectionCard from '../../components/ui/SectionCard.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
+import { useUnsavedGuard } from '../../lib/unsaved'
+import DateInput from '../../components/ui/DateInput.vue'
+import { toast } from '../../lib/feedback'
 
 const route = useRoute()
 const detail = ref<ServiceRequestDetailDto | null>(null)
@@ -27,15 +31,9 @@ const form = ref({
 })
 
 const requestId = computed(() => String(route.params.id))
-const activeQuotation = computed(
-  () =>
-    detail.value?.quotations.find(
-      (quotation) => quotation.status === 'submitted' || quotation.status === 'accepted',
-    ) ?? null,
-)
 const canQuote = computed(() => {
   if (!detail.value) return false
-  return canSubmitQuotationForStatus(detail.value.request.status) && !activeQuotation.value
+  return stage.value?.stage === 'action' && canSubmitQuotationForStatus(detail.value.request.status)
 })
 const regionLabel = computed(() => {
   const request = detail.value?.request
@@ -45,6 +43,28 @@ const regionLabel = computed(() => {
     'Wilayah belum diisi'
   )
 })
+const stage = computed(() =>
+  detail.value ? buildWorkItems([detail.value.request], [])[0]! : null,
+)
+const rejectOpen = ref(false)
+const rejecting = ref(false)
+
+async function reject() {
+  const id = detail.value?.assignment?.id
+  if (!id) return
+  rejecting.value = true
+  submitError.value = ''
+  try {
+    await apiFetch(`/providers/assignments/${id}/reject`, { method: 'POST' })
+    toast('Penugasan ditolak')
+    await load()
+  } catch (caught) {
+    submitError.value = caught instanceof ApiError ? caught.message : 'Penugasan gagal ditolak.'
+  } finally {
+    rejecting.value = false
+    rejectOpen.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -65,7 +85,7 @@ async function load() {
 async function submitQuotation() {
   const price = Number(form.value.price)
   if (!Number.isFinite(price) || price < 0) {
-    submitError.value = 'Harga quotation tidak valid.'
+    submitError.value = 'Harga penawaran tidak valid.'
     return
   }
   submitError.value = ''
@@ -83,9 +103,10 @@ async function submitQuotation() {
       }),
     })
     form.value = { price: '', scopeOfWork: '', proposedSchedule: '', validUntil: '', notes: '' }
+    toast('Penawaran harga terkirim')
     await load()
   } catch (caught) {
-    submitError.value = caught instanceof ApiError ? caught.message : 'Quotation gagal dikirim.'
+    submitError.value = caught instanceof ApiError ? caught.message : 'Penawaran gagal dikirim.'
   } finally {
     submitting.value = false
   }
@@ -93,255 +114,127 @@ async function submitQuotation() {
 
 watch(requestId, load)
 onMounted(load)
+
+useUnsavedGuard(() => Object.values(form.value).some((value) => String(value ?? '').trim() !== ''))
 </script>
 
 <template>
-  <section class="space-y-5">
-    <p v-if="loading" class="app-panel p-5 text-sm text-muted-strong">
-      Memuat permintaan layanan...
-    </p>
-    <AppAlert v-else-if="error" tone="danger" title="Permintaan layanan tidak dapat dimuat">
-      {{ error }}
-    </AppAlert>
+  <section class="space-y-4">
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error || !detail || !stage" :message="error" @retry="load" />
 
-    <template v-else-if="detail">
-      <PageHeader
-        back-to="/app/provider/requests"
-        back-label="Kembali ke permintaan layanan"
-        eyebrow="Permintaan layanan"
-        :title="detail.request.requestTitle"
-        :description="`${detail.request.serviceType} · Buyer ${detail.request.buyerCompanyName}. Kebutuhan ini berasal dari RFQ dan penugasan pada transaksi yang sama.`"
-      >
+    <template v-else>
+      <PageHeader :title="detail.request.requestTitle">
         <template #meta>
-          <StatusBadge v-bind="statusMeta('serviceRequest', detail.request.status)" />
-          <StatusBadge v-if="detail.assignment" v-bind="statusMeta('serviceAssignment', detail.assignment.status)" />
-          <DemoTag label="Demo data" />
+          <StatusBadge v-bind="stage.meta" />
         </template>
-        <template #actions>
-          <RouterLink
-            v-if="detail.assignment"
-            :to="`/app/provider/assignments/${detail.assignment.id}`"
-            class="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-semibold hover:border-primary"
-          >
-            Buka penugasan
+        <template v-if="detail.booking" #actions>
+          <RouterLink :to="`/app/provider/bookings/${detail.booking.id}`" class="btn btn-primary">
+            Lihat booking
           </RouterLink>
         </template>
       </PageHeader>
 
-      <AppAlert v-if="activeQuotation" tone="info" title="Quotation aktif sudah terkirim">
-        Perusahaan Anda memiliki quotation berstatus
-        {{ statusMeta('quotation', activeQuotation.status).label.toLowerCase() }} untuk permintaan
-        ini. Buyer akan meninjau dan membuat booking jika disetujui.
-        <template #actions>
-          <RouterLink
-            v-if="detail.booking"
-            :to="`/app/provider/bookings/${detail.booking.id}`"
-            class="text-xs font-semibold text-primary hover:underline"
-          >
-            Buka booking
-          </RouterLink>
-        </template>
-      </AppAlert>
+      <dl class="card grid gap-4 p-5 text-sm sm:grid-cols-2">
+        <div>
+          <dt class="text-muted">Layanan</dt>
+          <dd class="font-semibold">{{ detail.request.serviceType }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted">Pembeli</dt>
+          <dd class="font-semibold">{{ detail.request.buyerCompanyName }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted">Jumlah dan tujuan</dt>
+          <dd class="font-semibold">
+            {{ formatNumber(detail.request.targetQuantity) }} {{ detail.request.unit }} ke {{ detail.request.destination }}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-muted">Jadwal layanan</dt>
+          <dd class="font-semibold">{{ formatDate(detail.request.requiredSchedule) }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted">Lokasi</dt>
+          <dd class="font-semibold">{{ detail.request.location }}</dd>
+          <dd v-if="regionLabel !== detail.request.location" class="text-muted-strong">{{ regionLabel }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted">tenggat</dt>
+          <dd class="font-semibold">{{ formatDate(detail.request.deadline) }}</dd>
+        </div>
+        <div v-if="detail.request.scope" class="sm:col-span-2">
+          <dt class="text-muted">Ruang lingkup</dt>
+          <dd>{{ detail.request.scope }}</dd>
+        </div>
+      </dl>
 
-      <div class="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <SectionCard title="Kebutuhan layanan">
-          <template #actions>
-            <StatusBadge v-bind="statusMeta('rfq', detail.request.requestStatus)" />
-            <StatusBadge v-bind="statusMeta('pool', detail.request.poolStatus)" />
-          </template>
-          <dl class="grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt class="text-xs text-muted-strong">Kategori layanan</dt>
-              <dd class="mt-0.5 font-semibold">{{ detail.request.serviceType }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Kebutuhan request</dt>
-              <dd class="mt-0.5 font-semibold">
-                {{ detail.request.commodity }} · {{ detail.request.targetQuantity }}
-                {{ detail.request.unit }} · Tujuan {{ detail.request.destination }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Wilayah target</dt>
-              <dd class="mt-0.5 font-semibold">{{ regionLabel }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Lokasi layanan</dt>
-              <dd class="mt-0.5 font-semibold">{{ detail.request.location }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Jadwal kebutuhan</dt>
-              <dd class="mt-0.5 font-semibold">{{ formatDate(detail.request.requiredSchedule) }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Deadline RFQ</dt>
-              <dd class="mt-0.5 font-semibold">{{ formatDate(detail.request.deadline) }}</dd>
-            </div>
-            <div class="sm:col-span-2">
-              <dt class="text-xs text-muted-strong">Ruang lingkup</dt>
-              <dd class="mt-0.5 leading-relaxed">{{ detail.request.scope || '-' }}</dd>
+      <template v-if="detail.quotations.length">
+        <h2 class="pt-2 font-display text-lg font-bold">Penawaran Anda</h2>
+        <article v-for="quotation in detail.quotations" :key="quotation.id" class="card p-4 text-sm">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <p class="font-display text-lg font-bold tabular-nums">
+              {{ formatMoney(quotation.price, quotation.currency) }}
+            </p>
+            <StatusBadge v-bind="statusMeta('quotation', quotation.status)" />
+          </div>
+          <p class="mt-1">{{ quotation.scopeOfWork }}</p>
+          <p class="mt-1 text-muted">
+            Jadwal {{ formatDate(quotation.proposedSchedule) }}, berlaku sampai {{ formatDate(quotation.validUntil) }}
+          </p>
+          <dl v-if="quotation.costBreakdown" class="mt-3 space-y-1 border-t border-border pt-3">
+            <div v-for="(amount, label) in quotation.costBreakdown" :key="label" class="flex justify-between gap-3">
+              <dt class="text-muted-strong first-letter:uppercase">{{ label }}</dt>
+              <dd class="tabular-nums">{{ formatMoney(amount, quotation.currency) }}</dd>
             </div>
           </dl>
-          <template #footer>
-            <p class="text-xs text-muted-strong">
-              Service Provider bersifat opsional dan biaya layanan dicatat terpisah dari harga hasil
-              panen.
-            </p>
-          </template>
-        </SectionCard>
+          <p v-if="quotation.notes" class="mt-2 text-muted">Catatan: {{ quotation.notes }}</p>
+        </article>
+      </template>
 
-        <SectionCard
-          v-if="detail.booking"
-          title="Booking terkait"
-          description="Booking dibuat otomatis setelah Buyer menerima quotation."
-        >
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p class="text-sm font-semibold">{{ detail.booking.serviceType }}</p>
-              <p class="mt-1 text-sm text-muted-strong">
-                {{ detail.booking.buyerCompanyName }} · jadwal
-                {{ formatDate(detail.booking.schedule) }} ·
-                {{ formatMoney(detail.booking.quotationPrice, detail.booking.currency) }}
-              </p>
-            </div>
-            <StatusBadge v-bind="statusMeta('booking', detail.booking.status)" />
-          </div>
-          <RouterLink
-            :to="`/app/provider/bookings/${detail.booking.id}`"
-            class="mt-3 inline-flex text-sm font-semibold text-primary hover:underline"
-          >
-            Buka detail booking
-          </RouterLink>
-        </SectionCard>
-
-        <SectionCard
-          v-else
-          title="Belum ada booking"
-          description="Booking muncul setelah Buyer menerima quotation Anda."
-        >
-          <p class="text-sm text-muted-strong">
-            Kirim quotation yang lengkap agar Buyer dapat menilai ruang lingkup, harga, dan jadwal.
-          </p>
-        </SectionCard>
-      </div>
-
-      <SectionCard title="Quotation" description="Harga layanan dibayar Buyer dan terpisah dari harga hasil panen.">
-        <div v-if="detail.quotations.length" class="grid gap-3">
-          <article
-            v-for="quotation in detail.quotations"
-            :key="quotation.id"
-            class="rounded-lg border border-border p-3"
-          >
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p class="font-semibold">{{ formatMoney(quotation.price, quotation.currency) }}</p>
-                <p class="text-xs text-muted-strong">
-                  Diajukan {{ formatDate(quotation.createdAt) }}
-                </p>
-              </div>
-              <StatusBadge v-bind="statusMeta('quotation', quotation.status)" />
-            </div>
-            <p class="mt-2 text-sm leading-relaxed">{{ quotation.scopeOfWork }}</p>
-            <p class="mt-2 text-xs text-muted-strong">
-              Jadwal usulan: {{ formatDate(quotation.proposedSchedule) }} · Berlaku hingga:
-              {{ formatDate(quotation.validUntil) }}
-            </p>
-            <ul v-if="quotation.costBreakdown" class="mt-2 list-disc pl-5 text-xs text-muted-strong">
-              <li v-for="(amount, label) in quotation.costBreakdown" :key="label">
-                {{ label }}: {{ formatMoney(amount, quotation.currency) }}
-              </li>
-            </ul>
-            <p v-if="quotation.notes" class="mt-1 text-xs text-muted-strong">
-              Catatan: {{ quotation.notes }}
-            </p>
-          </article>
+      <form v-if="canQuote" class="card grid gap-4 p-5 md:grid-cols-3" @submit.prevent="submitQuotation">
+        <h2 class="font-display text-lg font-bold md:col-span-3">Kirim penawaran harga</h2>
+        <label>
+          <span class="field-label">Harga layanan (Rp)</span>
+          <input v-model="form.price" type="number" min="0" step="1000" required autocomplete="off" class="field-input" placeholder="1500000" />
+        </label>
+        <label>
+          <span class="field-label">Jadwal usulan</span>
+          <DateInput v-model="form.proposedSchedule" required />
+        </label>
+        <label>
+          <span class="field-label">Berlaku hingga</span>
+          <DateInput v-model="form.validUntil" required :min="form.proposedSchedule || undefined" />
+        </label>
+        <label class="md:col-span-3">
+          <span class="field-label">Ruang lingkup pekerjaan</span>
+          <textarea v-model="form.scopeOfWork" rows="2" required minlength="3" maxlength="2000" class="field-textarea" placeholder="Cakupan pekerjaan dan hasil yang diserahkan" />
+        </label>
+        <label class="md:col-span-3">
+          <span class="field-label">Catatan (opsional)</span>
+          <textarea v-model="form.notes" rows="2" maxlength="2000" class="field-textarea" />
+        </label>
+        <p v-if="submitError" class="text-sm text-danger md:col-span-3" role="alert">{{ submitError }}</p>
+        <div class="flex flex-wrap justify-end gap-2 md:col-span-3">
+          <button v-if="detail.assignment?.status === 'assigned'" type="button" class="btn btn-danger-quiet mr-auto" @click="rejectOpen = true">
+            Tolak penugasan
+          </button>
+          <button type="submit" :disabled="submitting" class="btn btn-primary">
+            {{ submitting ? 'Mengirim...' : 'Kirim penawaran' }}
+          </button>
         </div>
-        <p v-else class="text-sm text-muted-strong">
-          Belum ada quotation dari perusahaan Anda.
-        </p>
+      </form>
 
-        <div v-if="activeQuotation" class="mt-3 rounded-lg bg-warning-soft/50 p-3 text-sm">
-          Perusahaan Anda sudah memiliki quotation aktif
-          ({{ statusMeta('quotation', activeQuotation.status).label }}).
-        </div>
-
-        <form
-          v-else-if="canQuote"
-          class="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-2"
-          @submit.prevent="submitQuotation"
-        >
-          <h3 class="font-display font-bold md:col-span-2">Kirim quotation</h3>
-          <p class="text-xs leading-relaxed text-muted-strong md:col-span-2">
-            Mengirim quotation otomatis menandai penugasan sebagai diterima provider. Buyer dapat
-            menyetujui booking setelah quotation lengkap.
-          </p>
-          <label class="space-y-1">
-            <span class="field-label">Harga layanan (IDR)</span>
-            <input
-              v-model="form.price"
-              type="number"
-              min="0"
-              step="1000"
-              required
-              autocomplete="off" class="field-input"
-              placeholder="1500000"
-            />
-          </label>
-          <label class="space-y-1">
-            <span class="field-label">Jadwal usulan</span>
-            <input v-model="form.proposedSchedule" type="date" required autocomplete="off" class="field-input" />
-          </label>
-          <label class="space-y-1">
-            <span class="field-label">Berlaku hingga</span>
-            <input
-              v-model="form.validUntil"
-              type="date"
-              required
-              :min="form.proposedSchedule || undefined"
-              autocomplete="off" class="field-input"
-            />
-          </label>
-          <label class="space-y-1 md:col-span-2">
-            <span class="field-label">Ruang lingkup pekerjaan (scope)</span>
-            <textarea
-              v-model="form.scopeOfWork"
-              rows="2"
-              required
-              minlength="3"
-              maxlength="2000"
-              class="field-textarea"
-              placeholder="Jelaskan cakupan pekerjaan dan hasil yang akan diserahkan"
-            />
-          </label>
-          <label class="space-y-1 md:col-span-2">
-            <span class="field-label">Catatan</span>
-            <textarea
-              v-model="form.notes"
-              rows="2"
-              maxlength="2000"
-              class="field-textarea"
-              placeholder="Catatan tambahan untuk Buyer"
-            />
-          </label>
-          <AppAlert v-if="submitError" tone="danger" class="md:col-span-2" title="Quotation gagal">
-            {{ submitError }}
-          </AppAlert>
-          <div class="md:col-span-2">
-            <button
-              type="submit"
-              :disabled="submitting"
-              class="h-11 rounded-md bg-primary px-5 text-sm font-semibold text-on-primary disabled:opacity-50"
-            >
-              {{ submitting ? 'Mengirim...' : 'Kirim quotation' }}
-            </button>
-          </div>
-        </form>
-        <p v-else-if="!activeQuotation" class="mt-3 text-sm text-muted-strong">
-          Service request berstatus
-          {{ statusMeta('serviceRequest', detail.request.status).label }} sehingga belum/tidak dapat
-          diberi quotation baru.
-        </p>
-      </SectionCard>
+      <ConfirmDialog
+        :open="rejectOpen"
+        title="Tolak penugasan?"
+        message="Permintaan layanan ini ditandai ditolak dan tidak bisa Anda beri penawaran lagi."
+        confirm-label="Tolak"
+        danger
+        :busy="rejecting"
+        @confirm="reject"
+        @cancel="rejectOpen = false"
+      />
     </template>
   </section>
 </template>

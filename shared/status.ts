@@ -28,13 +28,13 @@ export const POOL_STATUS = {
 export const OFFER_STATUS = {
   submitted: { label: 'Diajukan', tone: 'neutral' },
   pending_approval: { label: 'Menunggu persetujuan', tone: 'warning' },
-  accepted: { label: 'Diterima', tone: 'success' },
+  accepted: { label: 'Disetujui buyer', tone: 'success' },
   rejected: { label: 'Ditolak', tone: 'danger' },
   committed: { label: 'Berkomitmen', tone: 'success' },
   harvesting: { label: 'Masa panen', tone: 'warning' },
   ready_for_pickup: { label: 'Siap dijemput', tone: 'warning' },
   partially_received: { label: 'Diterima sebagian', tone: 'warning' },
-  received: { label: 'Diterima', tone: 'success' },
+  received: { label: 'Pasokan diterima', tone: 'success' },
   cancelled: { label: 'Dibatalkan', tone: 'neutral' },
   failed: { label: 'Gagal', tone: 'danger' },
 } as const satisfies Record<string, StatusMeta>
@@ -141,6 +141,16 @@ export const COMMITTED_OFFER_STATUSES = [
   'ready_for_pickup',
   'partially_received',
   'received',
+] as const
+
+/** Pengajuan yang jumlah atau harganya masih boleh diubah pemasok (selama belum ada batch). */
+export const EDITABLE_OFFER_STATUSES = [
+  'submitted',
+  'pending_approval',
+  'accepted',
+  'committed',
+  'harvesting',
+  'ready_for_pickup',
 ] as const
 
 /** Status offer yang membuat supplier berhak menjadi anggota Group Chat request. */

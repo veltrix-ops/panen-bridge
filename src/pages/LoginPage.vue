@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { KeyRound, LogIn, ShieldCheck } from '@lucide/vue'
+import { LogIn } from '@lucide/vue'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthLayout from '../layouts/AuthLayout.vue'
 import AppInput from '../components/ui/AppInput.vue'
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, ROLE_HOME, ROLE_LABELS } from '../../shared/roles'
 import { useAuthStore } from '../stores/auth'
-import DemoTag from '../components/ui/DemoTag.vue'
 import { ApiError } from '../lib/http'
+import { confirmDiscard, useUnsavedGuard } from '../lib/unsaved'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -19,7 +19,15 @@ const error = ref('')
 const fields = ref<Record<string, string>>({})
 const submitting = ref(false)
 
-function pickAccount(accountEmail: string) {
+/** Akun demo yang terakhir dipilih; isian dianggap milik pengguna bila berbeda darinya. */
+const picked = ref(email.value)
+const loggedIn = ref(false)
+const typed = () => !loggedIn.value && (email.value !== picked.value || password.value !== DEMO_PASSWORD)
+useUnsavedGuard(typed)
+
+async function pickAccount(accountEmail: string) {
+  if (typed() && !(await confirmDiscard())) return
+  picked.value = accountEmail
   email.value = accountEmail
   password.value = DEMO_PASSWORD
   error.value = ''
@@ -36,6 +44,7 @@ async function submit() {
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/app')
       ? route.query.redirect
       : ROLE_HOME[user.role]
+    loggedIn.value = true
     await router.push(redirect)
   } catch (err) {
     if (err instanceof ApiError) {
@@ -52,53 +61,48 @@ async function submit() {
 
 <template>
   <AuthLayout>
-    <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-      <section>
-        <div class="flex items-center gap-2">
-          <DemoTag label="Login demo" />
-        </div>
-        <h1 class="mt-4 font-display text-3xl font-bold md:text-4xl">Masuk ke area demo</h1>
-        <p class="mt-3 max-w-xl text-sm leading-relaxed text-muted-strong md:text-base">
-          Pilih salah satu akun demo di bawah untuk melihat dashboard sesuai peran. Autentikasi ini
-          memakai sesi nyata di server lokal, tetapi akun dan datanya adalah data demo — bukan akun produksi.
+    <div class="grid gap-6 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:grid-rows-[minmax(0,1fr)]">
+      <section class="flex min-h-0 flex-col">
+        <h1 class="font-display text-2xl font-bold md:text-3xl">Masuk ke area demo</h1>
+        <p class="mt-1 text-sm text-muted-strong">Pilih akun sesuai peran yang ingin dilihat.</p>
+        <p class="mt-3 rounded-lg bg-primary-soft/60 px-4 py-2.5 text-sm text-primary">
+          Password semua akun demo: <span class="font-mono font-semibold">{{ DEMO_PASSWORD }}</span>
         </p>
 
-        <div class="mt-6 rounded-lg border border-border bg-surface">
-          <div class="flex items-center gap-2 border-b border-border px-4 py-3">
-            <KeyRound class="size-4 text-primary" aria-hidden="true" />
-            <p class="text-sm font-semibold">Akun demo tersedia</p>
-          </div>
-          <ul class="divide-y divide-border">
-            <li v-for="account in DEMO_ACCOUNTS" :key="account.email">
-              <button
-                type="button"
-                class="flex w-full flex-col gap-0.5 px-4 py-3 text-left transition-colors duration-150 hover:bg-primary-soft/40"
-                @click="pickAccount(account.email)"
-              >
-                <span class="flex flex-wrap items-center gap-2">
-                  <span class="text-sm font-semibold">{{ account.actor }}</span>
-                  <span class="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
-                    {{ ROLE_LABELS[account.role] }}
-                  </span>
+        <ul
+          class="card mt-3 max-h-96 divide-y divide-border overflow-y-auto lg:max-h-none lg:min-h-0"
+          aria-label="Akun demo"
+          tabindex="0"
+        >
+          <li v-for="account in DEMO_ACCOUNTS" :key="account.email">
+            <button
+              type="button"
+              class="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-primary-soft/40"
+              :class="email === account.email ? 'bg-primary-soft/60' : ''"
+              :aria-pressed="email === account.email"
+              @click="pickAccount(account.email)"
+            >
+              <span class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold">{{ account.actor }}</span>
+                <span class="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
+                  {{ ROLE_LABELS[account.role] }}
                 </span>
-                <span class="text-xs text-muted-strong">{{ account.description }}</span>
-                <span class="mt-0.5 font-mono text-xs text-muted-strong">{{ account.email }}</span>
-              </button>
-            </li>
-          </ul>
-          <p class="border-t border-border px-4 py-2.5 text-xs text-muted-strong">
-            Password semua akun demo: <span class="font-mono font-semibold text-text">{{ DEMO_PASSWORD }}</span>
-          </p>
-        </div>
+              </span>
+              <span class="block text-sm text-muted-strong">{{ account.description }}</span>
+              <span class="block text-xs text-muted">{{ account.email }}</span>
+            </button>
+          </li>
+        </ul>
       </section>
 
-      <section class="rounded-lg border border-border bg-surface p-6 shadow-card md:p-8">
+      <section class="card self-start p-6 md:p-8">
         <h2 class="font-display text-xl font-bold">Masuk</h2>
         <p class="mt-1 text-sm text-muted-strong">Gunakan email demo atau ketik sendiri.</p>
 
         <form class="mt-5 space-y-4" novalidate @submit.prevent="submit">
           <AppInput
             id="login-email"
+          placeholder="Contoh: buyer@demo.panenbridge.id"
             v-model="email"
             label="Email"
             type="email"
@@ -108,6 +112,7 @@ async function submit() {
 
           <AppInput
             id="login-password"
+          placeholder="Masukkan password"
             v-model="password"
             label="Password"
             type="password"
@@ -123,20 +128,11 @@ async function submit() {
             {{ error }}
           </p>
 
-          <button
-            type="submit"
-            class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
-            :disabled="submitting"
-          >
+          <button type="submit" class="btn btn-primary !h-11 w-full" :disabled="submitting">
             <LogIn class="size-4" aria-hidden="true" />
             {{ submitting ? 'Memproses…' : 'Masuk' }}
           </button>
         </form>
-
-        <p class="mt-5 flex gap-2 rounded-md border border-border bg-bg p-3 text-xs leading-relaxed text-muted-strong">
-          <ShieldCheck class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-          Sesi disimpan di cookie httpOnly. Tidak ada data produksi; seluruh aktor bersifat fiktif.
-        </p>
       </section>
     </div>
   </AuthLayout>

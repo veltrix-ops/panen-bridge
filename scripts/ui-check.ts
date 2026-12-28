@@ -100,7 +100,7 @@ for (const viewport of viewports) {
   await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' })
   check(
     `${viewport.name}: hero landing tampil`,
-    (await page.locator('h1').innerText()).includes('Gabungkan pasokan'),
+    (await page.locator('h1').innerText()).includes('Menjembatani Panen Lokal'),
   )
   await checkNoOverflow(page, `${viewport.name} landing`)
 

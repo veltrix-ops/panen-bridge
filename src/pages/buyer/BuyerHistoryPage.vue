@@ -1,35 +1,40 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { CircleAlert } from '@lucide/vue'
 import type {
   HistoryBookingItemDto,
   HistoryPoolItemDto,
   HistoryResponseDto,
   PendingReviewDto,
 } from '../../../shared/dto'
-import { ROLE_LABELS } from '../../../shared/roles'
 import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatMoney, formatNumber, formatPercent } from '../../lib/format'
-import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
+import AppTabs from '../../components/ui/AppTabs.vue'
+import SearchInput from '../../components/ui/SearchInput.vue'
+import { TONE_CARD } from '../../lib/tone'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import RatingSummary from '../../components/rating/RatingSummary.vue'
 import RatingStars from '../../components/rating/RatingStars.vue'
-import ReviewQueue from '../../components/rating/ReviewQueue.vue'
-import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
 
 const tab = ref<'pools' | 'bookings'>('pools')
 const status = ref('')
 const search = ref('')
-const searchInput = ref('')
 const pools = ref<HistoryPoolItemDto[]>([])
 const bookings = ref<HistoryBookingItemDto[]>([])
 const pending = ref<PendingReviewDto[]>([])
 const loading = ref(true)
 const error = ref('')
 
+let latest = 0
+
 async function load() {
+  const request = ++latest
   loading.value = true
   error.value = ''
   try {
@@ -41,255 +46,163 @@ async function load() {
       apiFetch<{ data: HistoryResponseDto }>(`/history${query}`),
       apiFetch<{ data: PendingReviewDto[] }>('/reviews/pending'),
     ])
+    if (request !== latest) return
     pools.value = historyResult.data.pools ?? []
     bookings.value = historyResult.data.bookings ?? []
     pending.value = pendingResult.data
   } catch (caught) {
+    if (request !== latest) return
     error.value = caught instanceof ApiError ? caught.message : 'Riwayat gagal dimuat.'
   } finally {
-    loading.value = false
+    if (request === latest) loading.value = false
   }
 }
 
-function applySearch() {
-  search.value = searchInput.value.trim()
-  load()
-}
-
-async function refreshAfterRating() {
-  await load()
-}
-
+watch(search, load)
 onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="text-sm font-semibold text-primary">Riwayat transaksi</p>
-        <h1 class="mt-1 font-display text-2xl font-bold">Riwayat Pembeli</h1>
-        <p class="mt-1 max-w-2xl text-sm text-muted-strong">
-          Transaksi tertutup (selesai atau dibatalkan) beserta hasil akhir dan rating opsional.
-        </p>
-      </div>
-      <DemoTag label="Demo data" />
-    </header>
+  <section class="space-y-4">
+    <PageHeader title="Riwayat" />
 
-    <ReviewQueue :items="pending" @rated="refreshAfterRating" />
-
-    <div class="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4">
-      <label class="space-y-1 text-sm">
-        <span class="block font-semibold">Status</span>
-        <select
-          v-model="status"
-          class="h-11 rounded-md border border-border px-3 text-sm"
-          @change="load"
-        >
-          <option value="">Semua</option>
-          <option value="completed">Selesai</option>
-          <option value="cancelled">Dibatalkan</option>
-        </select>
-      </label>
-      <form class="flex flex-1 flex-wrap items-end gap-2" @submit.prevent="applySearch">
-        <label class="min-w-48 flex-1 space-y-1 text-sm">
-          <span class="block font-semibold">Cari judul/komoditas</span>
-          <input
-            v-model="searchInput"
-            type="search"
-            placeholder="Cabai merah..."
-            class="h-11 w-full rounded-md border border-border px-3 text-sm"
-          />
-        </label>
-        <button
-          type="submit"
-          class="h-11 rounded-md border border-primary px-4 text-sm font-semibold text-primary"
-        >
-          Cari
-        </button>
-      </form>
-    </div>
-
-    <div class="flex gap-2 border-b border-border">
-      <button
-        type="button"
-        class="px-4 py-2 text-sm font-semibold"
-        :class="tab === 'pools' ? 'border-b-2 border-primary text-primary' : 'text-muted-strong'"
-        @click="tab = 'pools'"
-      >
-        PanenPool ({{ pools.length }})
-      </button>
-      <button
-        type="button"
-        class="px-4 py-2 text-sm font-semibold"
-        :class="tab === 'bookings' ? 'border-b-2 border-primary text-primary' : 'text-muted-strong'"
-        @click="tab = 'bookings'"
-      >
-        Layanan ({{ bookings.length }})
-      </button>
-    </div>
-
-    <p v-if="loading" class="rounded-lg border border-border bg-surface p-5 text-sm text-muted-strong">
-      Memuat riwayat...
-    </p>
-    <p
-      v-else-if="error"
-      class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger"
+    <RouterLink
+      v-if="pending.length"
+      to="/app/buyer/history/reviews"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-warning-soft/60 px-4 py-3 text-sm text-harvest hover:border-warning"
     >
-      {{ error }}
-    </p>
-    <template v-else>
-      <div v-if="tab === 'pools'" class="grid gap-4">
+      <span class="flex items-center gap-2 font-semibold">
+        <CircleAlert class="size-4 shrink-0" aria-hidden="true" />
+        Anda memiliki {{ pending.length }} riwayat yang perlu diulas
+      </span>
+      <span class="font-semibold underline underline-offset-4">Tinjau ulasan</span>
+    </RouterLink>
+
+    <form role="search" class="flex flex-wrap gap-2" @submit.prevent>
+      <SearchInput v-model="search" label="Cari judul" placeholder="Cari judul" class="min-w-52 flex-1" />
+      <select v-model="status" aria-label="Status" class="field-select !w-auto" @change="load">
+        <option value="">Semua status</option>
+        <option value="completed">Selesai</option>
+        <option value="cancelled">Dibatalkan</option>
+      </select>
+    </form>
+
+    <AppTabs
+      :model-value="tab"
+      :tabs="[
+        { id: 'pools', label: 'Permintaan', count: pools.length },
+        { id: 'bookings', label: 'Layanan', count: bookings.length },
+      ]"
+      label="Jenis riwayat"
+      id-base="buyer-history"
+      @update:model-value="tab = $event as 'pools' | 'bookings'"
+    />
+
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :message="error" @retry="load" />
+    <div
+      v-else
+      :id="`buyer-history-panel-${tab}`"
+      role="tabpanel"
+      :aria-labelledby="`buyer-history-tab-${tab}`"
+      class="space-y-3"
+    >
+      <template v-if="tab === 'pools'">
         <EmptyState
           v-if="pools.length === 0"
-          title="Belum ada riwayat PanenPool"
-          description="Riwayat muncul setelah transaksi ditutup sebagai selesai atau dibatalkan."
+          title="Belum ada riwayat"
+          description="Transaksi yang selesai atau dibatalkan akan tampil di sini."
         />
         <article
           v-for="pool in pools"
           :key="pool.id"
-          class="rounded-lg border border-border bg-surface p-4 md:p-5"
+          class="rounded-xl border p-4"
+          :class="TONE_CARD[statusMeta('pool', pool.status).tone]"
         >
-          <header class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h2 class="font-display text-lg font-bold">{{ pool.title }}</h2>
-              <p class="mt-1 text-sm text-muted-strong">
-                {{ pool.commodity }} · {{ formatNumber(pool.targetQuantity) }} {{ pool.unit }} ·
-                Ditutup {{ formatDate(pool.closedAt) }}
-              </p>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="font-display text-base font-bold">
+                <RouterLink :to="`/app/buyer/requests/${pool.requestId}`" class="hover:text-primary hover:underline">
+                  {{ pool.title }}
+                </RouterLink>
+              </h2>
+              <p class="text-sm text-muted-strong">Ditutup {{ formatDate(pool.closedAt) }}</p>
             </div>
             <StatusBadge v-bind="statusMeta('pool', pool.status)" />
-          </header>
+          </div>
 
-          <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
-            <div class="rounded-md border border-border p-3">
-              <dt class="text-xs text-muted-strong">Committed</dt>
-              <dd class="mt-1 font-semibold">{{ formatNumber(pool.totals.committedQuantity) }} {{ pool.unit }}</dd>
+          <dl class="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+            <div>
+              <dt class="text-muted">Lolos mutu</dt>
+              <dd class="font-semibold tabular-nums">
+                {{ formatNumber(pool.totals.passedQuantity) }} / {{ formatNumber(pool.targetQuantity) }} kg
+              </dd>
             </div>
-            <div class="rounded-md border border-border p-3">
-              <dt class="text-xs text-muted-strong">Diterima</dt>
-              <dd class="mt-1 font-semibold">{{ formatNumber(pool.totals.receivedQuantity) }} {{ pool.unit }}</dd>
+            <div>
+              <dt class="text-muted">Ditolak</dt>
+              <dd class="font-semibold tabular-nums">{{ formatNumber(pool.totals.rejectedQuantity) }} kg</dd>
             </div>
-            <div class="rounded-md border border-border p-3">
-              <dt class="text-xs text-muted-strong">QC lolos</dt>
-              <dd class="mt-1 font-semibold text-primary">{{ formatNumber(pool.totals.passedQuantity) }} {{ pool.unit }}</dd>
-            </div>
-            <div class="rounded-md border border-border p-3">
-              <dt class="text-xs text-muted-strong">Ditolak</dt>
-              <dd class="mt-1 font-semibold text-danger">{{ formatNumber(pool.totals.rejectedQuantity) }} {{ pool.unit }}</dd>
-            </div>
-            <div class="rounded-md border border-border p-3">
-              <dt class="text-xs text-muted-strong">Pass rate</dt>
-              <dd class="mt-1 font-semibold">{{ formatPercent(pool.totals.passRate) }}</dd>
+            <div>
+              <dt class="text-muted">Tingkat lolos</dt>
+              <dd class="font-semibold tabular-nums">{{ formatPercent(pool.totals.passRate) }}</dd>
             </div>
           </dl>
 
-          <div v-if="pool.counterparties.length" class="mt-4">
-            <p class="text-xs font-semibold tracking-wide text-muted-strong uppercase">
-              Counterparty
-            </p>
-            <div class="mt-2 grid gap-3 md:grid-cols-2">
-              <div v-for="counterparty in pool.counterparties" :key="`${counterparty.userId}-${counterparty.role}`" class="space-y-2">
-                <ProfilePreviewCard
-                  :profile="{
-                    userId: counterparty.userId,
-                    name: counterparty.name,
-                    role: counterparty.role,
-                    verificationStatus: 'unverified',
-                    rating: counterparty.rating,
-                    subtitle: ROLE_LABELS[counterparty.role],
-                  }"
-                  compact
-                />
-                <div v-if="pool.status === 'completed'" class="flex flex-wrap items-center gap-2 px-1 text-xs">
-                  <span v-if="counterparty.myRating" class="inline-flex items-center gap-1 text-primary">
-                    <RatingStars :score="counterparty.myRating.score" />
-                    Sudah dinilai ({{ counterparty.myRating.score }}/5)
-                  </span>
-                  <span v-else class="text-muted-strong">Belum dinilai</span>
-                </div>
-              </div>
-            </div>
-            <p v-if="pool.status === 'completed'" class="mt-2 text-xs text-muted-strong">
-              Progres rating: {{ pool.ratingProgress.ratedCount }}/{{ pool.ratingProgress.counterpartyCount }}
-              counterparty dinilai, {{ pool.ratingProgress.pendingCount }} opsional belum dinilai.
-            </p>
-            <p v-else class="mt-2 text-xs text-muted-strong">
-              Transaksi dibatalkan bersifat read-only dan tidak dapat dinilai.
-            </p>
-          </div>
-
-          <RouterLink
-            :to="`/app/buyer/requests/${pool.requestId}`"
-            class="mt-4 inline-flex text-sm font-semibold text-primary hover:underline"
-          >
-            Lihat permintaan
-          </RouterLink>
+          <ul v-if="pool.counterparties.length" class="mt-3 divide-y divide-text/10 border-t border-text/10 text-sm">
+            <li
+              v-for="counterparty in pool.counterparties"
+              :key="`${counterparty.userId}-${counterparty.role}`"
+              class="flex flex-wrap items-center justify-between gap-2 py-2 last:pb-0"
+            >
+              <span class="flex flex-wrap items-center gap-2">
+                <RouterLink
+                  :to="`/app/profile/${counterparty.userId}`"
+                  class="font-semibold hover:text-primary hover:underline"
+                >
+                  {{ counterparty.name }}
+                </RouterLink>
+                <RatingSummary :rating="counterparty.rating" />
+              </span>
+              <span v-if="pool.status === 'completed'" class="text-muted-strong">
+                {{ counterparty.myRating ? `Nilai Anda ${counterparty.myRating.score}/5` : 'Belum dinilai' }}
+              </span>
+            </li>
+          </ul>
         </article>
-      </div>
+      </template>
 
-      <div v-else class="grid gap-4">
-        <EmptyState
-          v-if="bookings.length === 0"
-          title="Belum ada riwayat layanan"
-          description="Booking layanan yang selesai atau dibatalkan akan tampil di sini."
-        />
+      <template v-else>
+        <EmptyState v-if="bookings.length === 0" title="Belum ada riwayat layanan" />
         <article
           v-for="booking in bookings"
           :key="booking.id"
-          class="rounded-lg border border-border bg-surface p-4 md:p-5"
+          class="rounded-xl border p-4"
+          :class="TONE_CARD[statusMeta('booking', booking.status).tone]"
         >
-          <header class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-start justify-between gap-3">
             <div>
-              <p class="text-xs font-semibold tracking-wide text-primary uppercase">
-                {{ booking.serviceType }}
-              </p>
-              <h2 class="mt-1 font-display text-lg font-bold">{{ booking.providerName }}</h2>
-              <p class="mt-1 text-sm text-muted-strong">
-                {{ booking.requestTitle }} · {{ booking.commodity }} · Ditutup
-                {{ formatDate(booking.closedAt) }}
-              </p>
+              <h2 class="flex flex-wrap items-center gap-2 font-display text-base font-bold">
+                <RouterLink :to="`/app/profile/${booking.providerUserId}`" class="hover:text-primary hover:underline">
+                  {{ booking.providerName }}
+                </RouterLink>
+                <RatingSummary :rating="booking.providerRating" />
+              </h2>
+              <p class="text-sm text-muted-strong">{{ booking.serviceType }}, {{ formatDate(booking.schedule) }}</p>
             </div>
             <StatusBadge v-bind="statusMeta('booking', booking.status)" />
-          </header>
-
-          <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-            <div>
-              <dt class="text-xs text-muted-strong">Jadwal</dt>
-              <dd class="font-semibold">{{ formatDate(booking.schedule) }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Nilai layanan</dt>
-              <dd class="font-semibold">{{ formatMoney(booking.quotationPrice, booking.currency) }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Laporan</dt>
-              <dd class="font-semibold">{{ booking.reportStatus ?? '-' }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Rating Provider</dt>
-              <dd><RatingSummary :rating="booking.providerRating" /></dd>
-            </div>
-          </dl>
-
-          <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
-            <RouterLink
-              :to="`/app/profile/${booking.providerUserId}`"
-              class="font-semibold text-primary hover:underline"
-            >
-              Lihat profil provider
-            </RouterLink>
-            <span v-if="booking.status === 'completed' && booking.myRating" class="inline-flex items-center gap-1 text-primary">
-              <RatingStars :score="booking.myRating.score" />
-              Rating Anda: {{ booking.myRating.score }}/5
-            </span>
-            <span v-else-if="booking.status === 'completed'" class="text-muted-strong">
-              Belum dinilai (opsional)
-            </span>
-            <span v-else class="text-muted-strong">Dibatalkan — read-only</span>
           </div>
+          <p class="mt-3 font-display text-lg font-bold tabular-nums">
+            {{ formatMoney(booking.quotationPrice, booking.currency) }}
+          </p>
+          <p class="text-sm text-muted">{{ booking.requestTitle }}</p>
+          <p v-if="booking.status === 'completed'" class="mt-1 flex items-center gap-1.5 text-sm text-muted-strong">
+            <template v-if="booking.myRating">
+              Nilai Anda <RatingStars :score="booking.myRating.score" />
+            </template>
+            <template v-else>Belum dinilai</template>
+          </p>
         </article>
-      </div>
-    </template>
+      </template>
+    </div>
   </section>
 </template>

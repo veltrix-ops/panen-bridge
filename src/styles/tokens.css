@@ -33,3 +33,16 @@
   --shadow-lift: 0 4px 12px rgb(15 23 42 / 0.08);
   --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
 }
+
+/* Landing scope: warm paper ramp, the world of the harvest. App screens keep the default tokens. */
+.landing {
+  background-color: var(--color-bg);
+  --color-bg: #fafafa;
+  --color-surface: #ffffff;
+  --color-text: #1f1b16;
+  --color-muted: #7b7266;
+  --color-muted-strong: #5e5649;
+  --color-border: #e2d9c8;
+  --color-primary-soft: #e4eedf;
+  --color-on-primary: #fffdf8;
+}

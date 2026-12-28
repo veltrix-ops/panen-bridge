@@ -51,7 +51,6 @@ equals('jumlah user per role', overview.counts.usersByRole, {
   admin: 1,
 })
 equals('jumlah wilayah referensi', overview.counts.regions, 9)
-equals('jumlah komoditas', overview.counts.commodities, 1)
 equals('jumlah request', overview.counts.requests, 3)
 equals('jumlah pool', overview.counts.pools, 3)
 equals('jumlah offer', overview.counts.offers, 6)

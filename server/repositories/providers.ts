@@ -13,7 +13,6 @@ import type {
 import { db } from '../db/client'
 import {
   buyerRequests,
-  commodities,
   panenPools,
   regions,
   requestServiceAssignments,
@@ -105,7 +104,6 @@ async function loadProviderAggregates(rows: ProviderBaseRow[]): Promise<{
       serviceType: row.serviceType,
       name: row.name,
       description: row.description ?? null,
-      supportedCommodities: row.supportedCommodities ?? [],
       capacity: row.capacity ?? null,
       capacityUnit: row.capacityUnit ?? null,
       coverageAreas: row.coverageAreas ?? null,
@@ -160,9 +158,6 @@ function buildDirectoryItem(
     rating,
     serviceTypes: uniqueStrings(offerings.map((offering) => offering.serviceType)),
     coverageAreas,
-    supportedCommodities: uniqueStrings(
-      offerings.flatMap((offering) => offering.supportedCommodities),
-    ),
     offerings,
     locations: locations.map((location) => ({
       ...location,
@@ -176,7 +171,6 @@ function buildDirectoryItem(
 export interface ProviderDirectoryFilters {
   serviceType?: string
   area?: string
-  commodity?: string
   q?: string
 }
 
@@ -202,15 +196,6 @@ function matchesFilters(
     ].map((value) => value.toLowerCase())
     if (!haystack.some((value) => value.includes(area))) return false
   }
-
-  const commodity = filters.commodity?.trim().toLowerCase()
-  if (
-    commodity &&
-    !item.supportedCommodities.some((name) => name.toLowerCase() === commodity)
-  ) {
-    return false
-  }
-
   const q = filters.q?.trim().toLowerCase()
   if (q) {
     const haystack = [
@@ -218,7 +203,6 @@ function matchesFilters(
       item.description ?? '',
       ...item.serviceTypes,
       ...item.coverageAreas,
-      ...item.supportedCommodities,
       ...item.offerings.flatMap((offering) => [
         offering.name,
         offering.description ?? '',
@@ -239,9 +223,6 @@ function buildMeta(items: ProviderDirectoryItemDto[]): ProviderDirectoryMetaDto 
       a.localeCompare(b),
     ),
     areas: [...new Set(items.flatMap((item) => item.coverageAreas))].sort((a, b) =>
-      a.localeCompare(b),
-    ),
-    commodities: [...new Set(items.flatMap((item) => item.supportedCommodities))].sort((a, b) =>
       a.localeCompare(b),
     ),
   }
@@ -322,7 +303,6 @@ function assignmentBaseQuery() {
       createdAt: requestServiceAssignments.createdAt,
       requestId: buyerRequests.id,
       title: buyerRequests.title,
-      commodity: commodities.name,
       targetQuantity: buyerRequests.targetQuantity,
       unit: buyerRequests.unit,
       destination: buyerRequests.destination,
@@ -339,7 +319,6 @@ function assignmentBaseQuery() {
     })
     .from(requestServiceAssignments)
     .innerJoin(buyerRequests, eq(requestServiceAssignments.buyerRequestId, buyerRequests.id))
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .innerJoin(
       serviceProviderProfiles,
       eq(requestServiceAssignments.providerProfileId, serviceProviderProfiles.id),
@@ -359,7 +338,6 @@ function mapAssignment(row: AssignmentRow): ProviderAssignmentDto {
     status: row.status,
     requestId: row.requestId,
     title: row.title,
-    commodity: row.commodity,
     targetQuantity: row.targetQuantity,
     unit: row.unit,
     destination: row.destination,

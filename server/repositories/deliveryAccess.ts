@@ -1,0 +1,22 @@
+import { and, eq, inArray } from 'drizzle-orm'
+import { db } from '../db/client'
+import { buyerRequests, panenPools, supplierOffers, supplierProfiles } from '../db/schema'
+import { COMMITTED_OFFER_STATUSES } from '../../shared/status'
+
+export async function committedDeliveryAddress(supplierUserId: string, poolId: string) {
+  const rows = await db
+    .select({ deliveryAddress: buyerRequests.deliveryAddress })
+    .from(supplierOffers)
+    .innerJoin(supplierProfiles, eq(supplierOffers.supplierProfileId, supplierProfiles.id))
+    .innerJoin(panenPools, eq(supplierOffers.panenPoolId, panenPools.id))
+    .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
+    .where(
+      and(
+        eq(supplierProfiles.userId, supplierUserId),
+        eq(supplierOffers.panenPoolId, poolId),
+        inArray(supplierOffers.status, [...COMMITTED_OFFER_STATUSES]),
+      ),
+    )
+    .limit(1)
+  return rows[0]?.deliveryAddress ?? null
+}

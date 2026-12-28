@@ -1,3 +1,4 @@
+import type { DeliveryAddress } from './address'
 import type { PoolTotals } from './quantities'
 import type { Role } from './roles'
 
@@ -28,8 +29,8 @@ export interface ProfilePreviewDto {
 
 export interface PoolRequestDto {
   id: string
+  createdAt: string
   title: string
-  commodity: string
   targetQuantity: number
   unit: string
   destination: string
@@ -83,7 +84,6 @@ export interface ProviderAssignmentDto {
   status: string
   requestId: string
   title: string
-  commodity: string
   targetQuantity: number
   unit: string
   destination: string
@@ -122,6 +122,9 @@ export interface OfferBreakdownDto {
   rejectedQuantity: number
   proposedPrice: number | null
   rejectionReason: string | null
+  initialQuantity: number | null
+  pendingQuantity: number | null
+  pendingPrice: number | null
 }
 
 export interface BatchBreakdownDto {
@@ -149,7 +152,6 @@ export interface PoolSummaryDto {
 export interface DemoCountsDto {
   usersByRole: Record<string, number>
   regions: number
-  commodities: number
   requests: number
   pools: number
   offers: number
@@ -251,7 +253,6 @@ export interface ProviderOfferingDto {
   serviceType: string
   name: string
   description: string | null
-  supportedCommodities: string[]
   capacity: number | null
   capacityUnit: string | null
   coverageAreas: string | null
@@ -281,7 +282,6 @@ export interface ProviderDirectoryItemDto {
   rating: RatingSummaryDto
   serviceTypes: string[]
   coverageAreas: string[]
-  supportedCommodities: string[]
   offerings: ProviderOfferingDto[]
   locations: ProviderLocationDto[]
   indicativePriceMin: number | null
@@ -297,7 +297,6 @@ export interface ProviderDetailDto extends ProviderDirectoryItemDto {
 export interface ProviderDirectoryMetaDto {
   serviceTypes: string[]
   areas: string[]
-  commodities: string[]
 }
 
 export interface ServiceRequestAssignmentDto {
@@ -331,7 +330,6 @@ export interface ServiceBookingSummaryDto {
   currency: string
   requestId: string
   requestTitle: string
-  commodity: string
   targetQuantity: number
   unit: string
   destination: string
@@ -352,6 +350,7 @@ export interface ServiceReportDto {
 }
 
 export interface ServiceBookingDetailDto extends ServiceBookingSummaryDto {
+  deliveryAddress: DeliveryAddress | null
   requiredSchedule: string | null
   requestScope: string | null
   scopeOfWork: string | null
@@ -386,7 +385,6 @@ export interface ServiceRequestSummaryDto {
   poolStatus: string
   requestId: string
   requestTitle: string
-  commodity: string
   targetQuantity: number
   unit: string
   destination: string
@@ -433,7 +431,6 @@ export interface HistoryPoolItemDto {
   id: string
   requestId: string
   title: string
-  commodity: string
   status: string
   closedAt: string
   unit: string
@@ -448,7 +445,6 @@ export interface HistoryBookingItemDto {
   serviceType: string
   requestId: string
   requestTitle: string
-  commodity: string
   providerUserId: string
   providerName: string
   providerRating: RatingSummaryDto
@@ -480,7 +476,6 @@ export interface HistoryContributionItemDto {
   poolId: string
   requestId: string
   title: string
-  commodity: string
   poolStatus: string
   closedAt: string
   unit: string
@@ -521,7 +516,17 @@ export interface PendingReviewDto {
   closedAt: string
 }
 
+export interface OfferChangeDto {
+  offerId: string
+  supplierName: string
+  initialQuantity: number
+  currentQuantity: number
+  pendingQuantity: number
+}
+
 export interface BuyerRequestCountsDto {
+  /** Perubahan jumlah/harga dari pemasok yang menunggu keputusan. */
+  offerChanges: OfferChangeDto[]
   offerCount: number
   pendingOfferCount: number
   serviceAssignmentCount: number
@@ -541,7 +546,6 @@ export interface AdminRequestItemDto {
   id: string
   title: string
   buyerCompanyName: string
-  commodity: string
   status: string
   poolStatus: string | null
   offerCount: number

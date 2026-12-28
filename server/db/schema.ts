@@ -18,6 +18,7 @@ import {
   varchar,
 } from 'drizzle-orm/mysql-core'
 import { sql } from 'drizzle-orm'
+import type { DeliveryAddress } from '../../shared/address'
 
 const uuidPk = () =>
   char('id', { length: 36 })
@@ -103,16 +104,6 @@ export const serviceProviderProfiles = mysqlTable('service_provider_profiles', {
   ...timestamps,
 })
 
-export const commodities = mysqlTable('commodities', {
-  id: uuidPk(),
-  name: varchar('name', { length: 120 }).notNull(),
-  category: varchar('category', { length: 80 }).notNull(),
-  description: text('description'),
-  imageUrl: varchar('image_url', { length: 255 }),
-  isActive: boolean('is_active').notNull().default(true),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-})
-
 export const regions = mysqlTable(
   'regions',
   {
@@ -133,9 +124,6 @@ export const buyerRequests = mysqlTable(
       .notNull()
       .references(() => buyerProfiles.id),
     title: varchar('title', { length: 160 }).notNull(),
-    commodityId: char('commodity_id', { length: 36 })
-      .notNull()
-      .references(() => commodities.id),
     targetQuantity: decimal('target_quantity', { precision: 12, scale: 2, mode: 'number' }).notNull(),
     minRequestQuantity: decimal('min_request_quantity', { precision: 12, scale: 2, mode: 'number' }),
     unit: varchar('unit', { length: 16 }).notNull().default('kg'),
@@ -144,6 +132,8 @@ export const buyerRequests = mysqlTable(
     qualitySpecification: json('quality_specification').$type<Record<string, string>>().notNull(),
     qualitySpecificationSnapshot: json('quality_specification_snapshot').$type<Record<string, string>>(),
     destination: varchar('destination', { length: 160 }).notNull(),
+    /** Alamat penuh; `destination` hanya ringkasan publik. Null pada data lama. */
+    deliveryAddress: json('delivery_address').$type<DeliveryAddress>(),
     regionProvinceCode: varchar('region_province_code', { length: 10 }).references(() => regions.code),
     regionRegencyCode: varchar('region_regency_code', { length: 10 }).references(() => regions.code),
     regionDistrictCode: varchar('region_district_code', { length: 10 }).references(() => regions.code),
@@ -165,6 +155,21 @@ export const buyerRequests = mysqlTable(
       table.regionDistrictCode,
     ),
   ],
+)
+
+export const buyerAddresses = mysqlTable(
+  'buyer_addresses',
+  {
+    id: uuidPk(),
+    buyerProfileId: char('buyer_profile_id', { length: 36 })
+      .notNull()
+      .references(() => buyerProfiles.id, { onDelete: 'cascade' }),
+    label: varchar('label', { length: 60 }).notNull(),
+    address: json('address').$type<DeliveryAddress>().notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    ...timestamps,
+  },
+  (table) => [index('idx_buyer_addresses_buyer').on(table.buyerProfileId)],
 )
 
 export const panenPools = mysqlTable(
@@ -235,6 +240,12 @@ export const supplierOffers = mysqlTable(
       .default(0),
     proposedPrice: decimal('proposed_price', { precision: 12, scale: 2, mode: 'number' }),
     availabilityDate: date('availability_date', { mode: 'string' }),
+    /** Jumlah saat pertama diajukan; pembanding untuk perubahan berikutnya. */
+    initialQuantity: decimal('initial_quantity', { precision: 12, scale: 2, mode: 'number' }),
+    /** Perubahan dari pemasok yang menunggu keputusan buyer. */
+    pendingQuantity: decimal('pending_quantity', { precision: 12, scale: 2, mode: 'number' }),
+    pendingPrice: decimal('pending_price', { precision: 12, scale: 2, mode: 'number' }),
+    changeDecision: mysqlEnum('change_decision', ['accepted', 'rejected']),
     notes: text('notes'),
     rejectionReason: text('rejection_reason'),
     status: mysqlEnum('status', [
@@ -255,6 +266,7 @@ export const supplierOffers = mysqlTable(
     ...timestamps,
   },
   (table) => [
+    uniqueIndex('uniq_supplier_offers_pool_supplier').on(table.panenPoolId, table.supplierProfileId),
     index('idx_supplier_offers_pool').on(table.panenPoolId),
     index('idx_supplier_offers_supplier').on(table.supplierProfileId),
     index('idx_supplier_offers_status').on(table.status),
@@ -313,7 +325,6 @@ export const serviceOfferings = mysqlTable(
     serviceType: varchar('service_type', { length: 80 }).notNull(),
     name: varchar('name', { length: 160 }).notNull(),
     description: text('description'),
-    supportedCommodities: json('supported_commodities').$type<string[]>(),
     capacity: decimal('capacity', { precision: 12, scale: 2, mode: 'number' }),
     capacityUnit: varchar('capacity_unit', { length: 40 }),
     coverageAreas: varchar('coverage_areas', { length: 255 }),

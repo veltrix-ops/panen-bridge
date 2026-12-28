@@ -600,7 +600,7 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role, termasuk data w
 - [x] P4.1 Buat Buyer Dashboard.
 - [x] P4.2 Buat halaman My Requests.
 - [x] P4.3 Buat form Create Request. Form harus memuat field v1.1 (minimum quantity, wilayah, pilihan Service Provider) sesuai P4.25-P4.50.
-- [x] P4.4 Validasi komoditas, target quantity, unit, deadline, destination, quality specification, minimum quantity, dan wilayah target.
+- [x] P4.4 Validasi komoditas, target quantity, unit, tenggat, destination, quality specification, minimum quantity, dan wilayah target.
 - [x] P4.5 Saat RFQ dibuat, buat satu PanenPool terkait.
 - [x] P4.6 Buat Request Detail.
 - [x] P4.7 Tampilkan daftar offer dari Supplier.

@@ -68,19 +68,19 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'requests/:id',
           name: 'buyer-request-detail',
           component: () => import('../pages/buyer/BuyerRequestDetailPage.vue'),
-          meta: appMeta(['buyer'], 'Detail permintaan'),
+          meta: { ...appMeta(['buyer'], 'Detail permintaan'), focus: true },
         },
         {
           path: 'pools/:id',
           name: 'buyer-pool-detail',
           component: () => import('../pages/buyer/BuyerPoolDetailPage.vue'),
-          meta: appMeta(['buyer'], 'Detail PanenPool'),
+          meta: { ...appMeta(['buyer'], 'Detail PanenPool'), focus: true },
         },
         {
           path: 'proof/:id',
           name: 'buyer-proof-detail',
           component: () => import('../pages/buyer/BuyerProofDetailPage.vue'),
-          meta: appMeta(['buyer'], 'Detail PanenProof'),
+          meta: { ...appMeta(['buyer'], 'Detail PanenProof'), focus: true },
         },
         {
           path: 'partners',
@@ -92,7 +92,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'partners/:id',
           name: 'buyer-partner-detail',
           component: () => import('../pages/buyer/BuyerPartnerDetailPage.vue'),
-          meta: appMeta(['buyer'], 'Detail mitra layanan'),
+          meta: { ...appMeta(['buyer'], 'Detail mitra layanan'), focus: true },
         },
         {
           path: 'bookings',
@@ -104,7 +104,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'bookings/:id',
           name: 'buyer-booking-detail',
           component: () => import('../pages/buyer/BuyerBookingDetailPage.vue'),
-          meta: appMeta(['buyer'], 'Detail booking'),
+          meta: { ...appMeta(['buyer'], 'Detail booking'), focus: true },
         },
         {
           path: 'chats',
@@ -116,13 +116,19 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'chats/:id',
           name: 'buyer-chat-detail',
           component: () => import('../pages/chat/ChatDetailPage.vue'),
-          meta: appMeta(['buyer'], 'Percakapan'),
+          meta: { ...appMeta(['buyer'], 'Percakapan'), focus: true },
         },
         {
           path: 'history',
           name: 'buyer-history',
           component: () => import('../pages/buyer/BuyerHistoryPage.vue'),
           meta: appMeta(['buyer'], 'Riwayat pembeli'),
+        },
+        {
+          path: 'history/reviews',
+          name: 'buyer-reviews',
+          component: () => import('../pages/buyer/BuyerReviewsPage.vue'),
+          meta: { ...appMeta(['buyer'], 'Tinjau ulasan'), focus: true },
         },
       ],
     },
@@ -147,7 +153,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'requests/:id',
           name: 'supplier-request-detail',
           component: () => import('../pages/supplier/SupplierRequestDetailPage.vue'),
-          meta: appMeta(['supplier'], 'Detail permintaan'),
+          meta: { ...appMeta(['supplier'], 'Detail permintaan'), focus: true },
         },
         {
           path: 'contributions',
@@ -159,7 +165,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'contributions/:id',
           name: 'supplier-contribution-detail',
           component: () => import('../pages/supplier/SupplierContributionDetailPage.vue'),
-          meta: appMeta(['supplier'], 'Detail kontribusi'),
+          meta: { ...appMeta(['supplier'], 'Detail kontribusi'), focus: true },
         },
         {
           path: 'batches',
@@ -171,7 +177,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'batches/:id',
           name: 'supplier-batch-detail',
           component: () => import('../pages/supplier/SupplierBatchDetailPage.vue'),
-          meta: appMeta(['supplier'], 'Detail batch'),
+          meta: { ...appMeta(['supplier'], 'Detail batch'), focus: true },
         },
         {
           path: 'chats',
@@ -183,7 +189,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'chats/:id',
           name: 'supplier-chat-detail',
           component: () => import('../pages/chat/ChatDetailPage.vue'),
-          meta: appMeta(['supplier'], 'Percakapan'),
+          meta: { ...appMeta(['supplier'], 'Percakapan'), focus: true },
         },
         {
           path: 'history',
@@ -207,14 +213,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         {
           path: 'assignments',
           name: 'provider-assignments',
-          component: () => import('../pages/provider/ProviderAssignmentsPage.vue'),
-          meta: appMeta(['service_provider'], 'Penugasan layanan'),
+          redirect: '/app/provider/requests',
         },
         {
           path: 'assignments/:id',
           name: 'provider-assignment-detail',
           component: () => import('../pages/provider/ProviderAssignmentDetailPage.vue'),
-          meta: appMeta(['service_provider'], 'Detail penugasan'),
+          meta: { ...appMeta(['service_provider'], 'Detail penugasan'), focus: true },
         },
         {
           path: 'requests',
@@ -226,7 +231,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'requests/:id',
           name: 'provider-request-detail',
           component: () => import('../pages/provider/ProviderRequestDetailPage.vue'),
-          meta: appMeta(['service_provider'], 'Detail permintaan layanan'),
+          meta: { ...appMeta(['service_provider'], 'Detail permintaan layanan'), focus: true },
         },
         {
           path: 'bookings',
@@ -238,7 +243,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'bookings/:id',
           name: 'provider-booking-detail',
           component: () => import('../pages/provider/ProviderBookingDetailPage.vue'),
-          meta: appMeta(['service_provider'], 'Detail booking'),
+          meta: { ...appMeta(['service_provider'], 'Detail booking'), focus: true },
         },
         {
           path: 'chats',
@@ -250,7 +255,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'chats/:id',
           name: 'provider-chat-detail',
           component: () => import('../pages/chat/ChatDetailPage.vue'),
-          meta: appMeta(['service_provider'], 'Percakapan'),
+          meta: { ...appMeta(['service_provider'], 'Percakapan'), focus: true },
         },
         {
           path: 'history',
@@ -281,10 +286,10 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: ':userId',
           name: 'profile-detail',
           component: () => import('../pages/profile/UserProfilePage.vue'),
-          meta: appMeta(
+          meta: { ...appMeta(
             ['buyer', 'supplier', 'service_provider', 'admin'],
             'Profil pengguna',
-          ),
+          ), focus: true },
         },
       ],
     },

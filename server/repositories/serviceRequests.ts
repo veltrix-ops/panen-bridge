@@ -11,7 +11,6 @@ import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status'
 import {
   buyerProfiles,
   buyerRequests,
-  commodities,
   panenPools,
   regions,
   requestServiceAssignments,
@@ -43,7 +42,6 @@ function serviceRequestBaseQuery() {
       poolStatus: panenPools.status,
       requestId: buyerRequests.id,
       requestTitle: buyerRequests.title,
-      commodity: commodities.name,
       targetQuantity: buyerRequests.targetQuantity,
       unit: buyerRequests.unit,
       destination: buyerRequests.destination,
@@ -62,7 +60,6 @@ function serviceRequestBaseQuery() {
     .innerJoin(panenPools, eq(serviceRequests.panenPoolId, panenPools.id))
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
     .innerJoin(buyerProfiles, eq(serviceRequests.buyerProfileId, buyerProfiles.id))
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
     .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
     .leftJoin(districtRegion, eq(buyerRequests.regionDistrictCode, districtRegion.code))
@@ -180,7 +177,6 @@ async function buildSummaries(
       poolStatus: row.poolStatus,
       requestId: row.requestId,
       requestTitle: row.requestTitle,
-      commodity: row.commodity,
       targetQuantity: row.targetQuantity,
       unit: row.unit,
       destination: row.destination,

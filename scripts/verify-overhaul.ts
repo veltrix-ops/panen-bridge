@@ -69,7 +69,6 @@ async function login(email: string): Promise<string> {
   return response.cookie
 }
 
-const COMMODITY_ID = '33333333-3333-4333-8333-333333333301'
 const QC_PROFILE_ID = '22222222-2222-4222-8222-222222222205'
 const LOGISTICS_PROFILE_ID = '22222222-2222-4222-8222-222222222207'
 const title = `Overhaul E2E ${Date.now()}`
@@ -99,17 +98,21 @@ const create = await request('POST', '/buyer/requests', {
   cookie: buyer,
   body: {
     title,
-    commodityId: COMMODITY_ID,
     targetQuantity: 1000,
     minRequestQuantity: 500,
     unit: 'kg',
     qualitySpecification: { grade: 'A' },
-    destination: 'Singapura',
+    deliveryAddress: {
+      countryCode: 'SG',
+      cityName: 'Singapore',
+      streetAddress: '10 Pasir Panjang Road',
+      postalCode: '117438',
+    },
     provinceCode: '34',
     regencyCode: '3404',
     districtCode: '3404070',
     useServiceProvider: true,
-    deadline: '2026-12-31',
+    deadline: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
     requiredServices: [],
     notes: 'Uji konsolidasi alur end-to-end.',
     assignments: [
@@ -134,7 +137,7 @@ check(
     autoRequests.some((row: any) => row.serviceType === 'Transportasi & Logistik'),
 )
 check(
-  'permintaan otomatis membawa lokasi wilayah dan jadwal deadline',
+  'permintaan otomatis membawa lokasi wilayah dan jadwal tenggat',
   autoRequests.every(
     (row: any) =>
       typeof row.location === 'string' &&

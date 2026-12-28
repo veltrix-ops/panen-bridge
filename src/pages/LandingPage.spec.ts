@@ -19,7 +19,7 @@ describe('landing page smoke test', () => {
     const headings = wrapper.findAll('h1')
 
     expect(headings).toHaveLength(1)
-    expect(headings[0]?.text()).toContain('Gabungkan pasokan dari banyak pemasok lokal')
+    expect(headings[0]?.text()).toContain('Menjembatani Panen Lokal')
   })
 
   it('renders all landing sections', () => {
@@ -29,10 +29,7 @@ describe('landing page smoke test', () => {
       'problem',
       'ecosystem',
       'how-it-works',
-      'preview',
       'audiences',
-      'trust',
-      'commodities',
       'faq',
       'join',
       'contact',
@@ -44,26 +41,15 @@ describe('landing page smoke test', () => {
     expect(wrapper.find('header').exists()).toBe(true)
   })
 
-  it('keeps committed, received and QC-passed as separate labels', () => {
+  it('mentions demo data in the page copy', () => {
     const wrapper = mountPage()
-    const text = wrapper.text()
-
-    expect(text).toContain('Committed')
-    expect(text).toContain('Received')
-    expect(text).toContain('QC-Passed')
-    expect(text).toContain('2.000 kg')
-    expect(text).toContain('1.820 kg')
-  })
-
-  it('labels demo data everywhere it appears', () => {
-    const wrapper = mountPage()
-    expect(wrapper.text()).toContain('Pratinjau ilustratif — data demo')
+    expect(wrapper.text()).toContain('data demo')
   })
 
   it('renders the FAQ accordion and the join form', () => {
     const wrapper = mountPage()
 
-    expect(wrapper.findAll('[aria-controls^="faq-panel-"]')).toHaveLength(9)
+    expect(wrapper.findAll('[aria-controls^="faq-panel-"]')).toHaveLength(5)
     expect(wrapper.find('form[aria-label]').exists()).toBe(true)
     expect(wrapper.findAll('input[name]').length).toBeGreaterThanOrEqual(5)
     expect(wrapper.find('button[type="submit"]').exists()).toBe(true)

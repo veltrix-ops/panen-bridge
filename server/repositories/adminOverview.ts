@@ -8,7 +8,6 @@ import { db } from '../db/client'
 import {
   buyerProfiles,
   buyerRequests,
-  commodities,
   panenPools,
   serviceBookings,
   serviceProviderProfiles,
@@ -68,7 +67,6 @@ async function getRecentRequests(): Promise<AdminRequestItemDto[]> {
       id: buyerRequests.id,
       title: buyerRequests.title,
       buyerCompanyName: buyerProfiles.companyName,
-      commodity: commodities.name,
       status: buyerRequests.status,
       poolId: panenPools.id,
       poolStatus: panenPools.status,
@@ -77,7 +75,6 @@ async function getRecentRequests(): Promise<AdminRequestItemDto[]> {
     })
     .from(buyerRequests)
     .innerJoin(buyerProfiles, eq(buyerRequests.buyerProfileId, buyerProfiles.id))
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .leftJoin(panenPools, eq(panenPools.buyerRequestId, buyerRequests.id))
     .orderBy(desc(buyerRequests.createdAt))
     .limit(10)
@@ -101,7 +98,6 @@ async function getRecentRequests(): Promise<AdminRequestItemDto[]> {
     id: row.id,
     title: row.title,
     buyerCompanyName: row.buyerCompanyName,
-    commodity: row.commodity,
     status: row.status,
     poolStatus: row.poolStatus ?? null,
     deadline: row.deadline,

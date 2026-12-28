@@ -9,7 +9,6 @@ import { canViewContact } from './profiles'
 import {
   buyerProfiles,
   buyerRequests,
-  commodities,
   panenPools,
   serviceBookings,
   serviceProviderProfiles,
@@ -46,7 +45,6 @@ function bookingSummaryQuery() {
       currency: serviceQuotations.currency,
       requestId: buyerRequests.id,
       requestTitle: buyerRequests.title,
-      commodity: commodities.name,
       targetQuantity: buyerRequests.targetQuantity,
       unit: buyerRequests.unit,
       destination: buyerRequests.destination,
@@ -63,7 +61,6 @@ function bookingSummaryQuery() {
     .innerJoin(buyerProfiles, eq(serviceBookings.buyerProfileId, buyerProfiles.id))
     .innerJoin(panenPools, eq(serviceBookings.panenPoolId, panenPools.id))
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
 }
 
 function mapBookingSummary(row: Awaited<ReturnType<typeof bookingSummaryQuery>>[number]): ServiceBookingSummaryDto {
@@ -90,7 +87,6 @@ function mapBookingSummary(row: Awaited<ReturnType<typeof bookingSummaryQuery>>[
     currency: row.currency,
     requestId: row.requestId,
     requestTitle: row.requestTitle,
-    commodity: row.commodity,
     targetQuantity: row.targetQuantity,
     unit: row.unit,
     destination: row.destination,
@@ -199,9 +195,12 @@ export async function getBookingDetail(
       buyerCompanyName: buyerProfiles.companyName,
       buyerContactPerson: buyerProfiles.contactPerson,
       buyerPhone: buyerProfiles.phone,
+      deliveryAddress: buyerRequests.deliveryAddress,
     })
     .from(serviceBookings)
     .innerJoin(serviceRequests, eq(serviceBookings.serviceRequestId, serviceRequests.id))
+    .innerJoin(panenPools, eq(serviceBookings.panenPoolId, panenPools.id))
+    .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
     .innerJoin(serviceQuotations, eq(serviceBookings.serviceQuotationId, serviceQuotations.id))
     .innerJoin(
       serviceProviderProfiles,
@@ -224,6 +223,7 @@ export async function getBookingDetail(
 
   return {
     ...summary,
+    deliveryAddress: extra?.deliveryAddress ?? null,
     requiredSchedule: extra.requiredSchedule ?? null,
     requestScope: extra.requestScope ?? null,
     scopeOfWork: extra.scopeOfWork ?? null,

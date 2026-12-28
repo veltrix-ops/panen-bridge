@@ -1,357 +1,215 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, PackageCheck, Search, Truck } from '@lucide/vue'
-import type { SupplyBatchDetailDto } from '../../../shared/dto'
-import { statusMeta } from '../../../shared/status'
-import { apiFetch } from '../../lib/http'
-import { formatDate, formatNumber } from '../../lib/format'
-import { useAuthStore } from '../../stores/auth'
-import AppAlert from '../../components/ui/AppAlert.vue'
-import DemoTag from '../../components/ui/DemoTag.vue'
+import type { PendingReviewDto, SupplyBatchDetailDto } from '../../../shared/dto'
+import { apiFetch, ApiError } from '../../lib/http'
+import { formatAge, formatDate, formatNumber } from '../../lib/format'
+import { daysUntil } from '../../lib/deadline'
+import { contributionStatus, hasPendingChange, type MyContribution } from '../../lib/contribution'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
-import SectionCard from '../../components/ui/SectionCard.vue'
-import StatTile from '../../components/ui/StatTile.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
+import ScheduleCalendar from '../../components/ui/ScheduleCalendar.vue'
+import { scheduleEvents } from '../../lib/schedule'
 
-interface AvailableRequest {
+interface OpenRequest {
   id: string
-  poolId: string
   title: string
-  commodity: string
   targetQuantity: number
   minRequestQuantity: number | null
-  unit: string
-  destination: string
   deadline: string
-  status: string
-  poolStatus: string
-  intakeOpen: boolean
-  districtName: string | null
+  createdAt: string
   regencyName: string | null
   provinceName: string | null
-  useServiceProvider: boolean
 }
 
-interface MyOffer {
-  id: string
-  status: string
-  offeredQuantity: number
-  acceptedQuantity: number | null
-  committedQuantity: number
-  availabilityDate: string | null
-  poolId: string
-  requestId: string
-  poolStatus: string
-  intakeOpen: boolean
-  requestStatus: string
-  title: string
-  commodity: string
-  unit: string
-}
-
-interface AttentionItem {
-  id: string
-  title: string
-  description: string
-  to: string
-  action: string
-  tone: 'warning' | 'info'
-}
-
-const auth = useAuthStore()
-const requests = ref<AvailableRequest[]>([])
-const offers = ref<MyOffer[]>([])
+const requests = ref<OpenRequest[]>([])
+const offers = ref<MyContribution[]>([])
 const batches = ref<SupplyBatchDetailDto[]>([])
+const reviews = ref<PendingReviewDto[]>([])
 const loading = ref(true)
-const errors = ref<string[]>([])
+const error = ref('')
 
-const activeOffers = computed(() =>
-  offers.value.filter((offer) =>
-    ['submitted', 'pending_approval', 'accepted', 'committed', 'harvesting', 'ready_for_pickup', 'partially_received'].includes(
-      offer.status,
-    ),
-  ),
-)
-const acceptedOffers = computed(() => offers.value.filter((offer) => offer.status === 'accepted'))
-const pendingBatches = computed(() =>
-  batches.value.filter((batch) => ['expected', 'received', 'inspection_pending', 'reinspection_required'].includes(batch.status)),
-)
-const nearestRequest = computed(() =>
-  [...requests.value].sort((a, b) => a.deadline.localeCompare(b.deadline))[0] ?? null,
-)
-
-const attentionItems = computed<AttentionItem[]>(() => {
-  const items: AttentionItem[] = []
-  if (acceptedOffers.value.length > 0) {
-    items.push({
-      id: 'accepted-offers',
-      title: `${acceptedOffers.value.length} penawaran diterima menunggu konfirmasi komitmen`,
-      description:
-        'Konfirmasi komitmen agar kuantitas Anda dihitung pada PanenPool dan batch dapat disiapkan.',
-      to: '/app/supplier/contributions',
-      action: 'Konfirmasi komitmen',
-      tone: 'warning',
-    })
-  }
-  const waiting = offers.value.filter((offer) =>
-    ['submitted', 'pending_approval'].includes(offer.status),
-  )
-  if (waiting.length > 0) {
-    items.push({
-      id: 'waiting-offers',
-      title: `${waiting.length} penawaran menunggu keputusan buyer`,
-      description:
-        'Pantau status penawaran Anda; gunakan chat transaksi bila perlu klarifikasi.',
-      to: '/app/supplier/contributions',
-      action: 'Lihat status',
-      tone: 'info',
-    })
-  }
-  if (pendingBatches.value.length > 0) {
-    items.push({
-      id: 'pending-batches',
-      title: `${pendingBatches.value.length} batch perlu perhatian`,
-      description: 'Periksa kuantitas diterima dan hasil pemeriksaan mutu terbaru.',
-      to: '/app/supplier/batches',
-      action: 'Buka batch & QC',
-      tone: 'warning',
-    })
-  }
-  if (requests.value.length > 0) {
-    items.push({
-      id: 'opportunities',
-      title: `${requests.value.length} permintaan terbuka dapat ditawar`,
-      description: nearestRequest.value
-        ? `Deadline terdekat ${formatDate(nearestRequest.value.deadline)} pada “${nearestRequest.value.title}”.`
-        : 'Temukan RFQ yang sesuai kapasitas Anda.',
-      to: '/app/supplier/requests',
-      action: 'Cari permintaan',
-      tone: 'info',
-    })
-  }
-  return items.slice(0, 4)
+const LIVE = ['submitted', 'pending_approval', 'accepted', 'committed', 'harvesting', 'ready_for_pickup', 'partially_received']
+const active = computed(() => offers.value.filter((row) => LIVE.includes(row.status)))
+const committed = computed(() => offers.value.reduce((total, row) => total + row.committedQuantity, 0))
+/** Permintaan yang belum Anda beri kontribusi, tenggat terdekat dulu. */
+const opportunities = computed(() => {
+  const offered = new Set(offers.value.map((row) => row.requestId))
+  return requests.value
+    .filter((row) => !offered.has(row.id))
+    .sort((a, b) => a.deadline.localeCompare(b.deadline))
 })
 
-function regionLabel(row: AvailableRequest): string {
-  return (
-    [row.districtName, row.regencyName, row.provinceName].filter(Boolean).join(', ') ||
-    'Wilayah belum diisi'
-  )
-}
+const agenda = computed(() =>
+  scheduleEvents([
+    ...opportunities.value.map((row) => ({
+      date: row.deadline,
+      kind: 'deadline' as const,
+      title: row.title,
+      to: `/app/supplier/requests/${row.id}`,
+    })),
+    ...active.value.flatMap((row) => {
+      const to = `/app/supplier/contributions/${row.id}`
+      return [
+        { date: row.deadline, kind: 'deadline' as const, title: row.title, to },
+        { date: row.availabilityDate, kind: 'supply' as const, title: row.title, to },
+      ]
+    }),
+  ]),
+)
+
+const stats = computed(() => [
+  { label: 'Permintaan terbuka', value: formatNumber(opportunities.value.length), to: '/app/supplier/requests' },
+  { label: 'Kontribusi aktif', value: formatNumber(active.value.length), to: '/app/supplier/contributions' },
+  { label: 'Kg terkonfirmasi', value: formatNumber(committed.value), to: '/app/supplier/contributions' },
+  { label: 'Batch', value: formatNumber(batches.value.length), to: '/app/supplier/batches' },
+])
+
+/** Merah: harus Anda kerjakan. Kuning: perlu dipantau. */
+const todos = computed(() => [
+  ...offers.value
+    .filter((row) => row.status === 'accepted')
+    .map((row) => ({
+      id: row.id,
+      title: 'Konfirmasi komitmen',
+      body: row.title,
+      to: `/app/supplier/contributions/${row.id}`,
+      urgent: true,
+    })),
+  ...(reviews.value.length
+    ? [{
+        id: 'reviews',
+        title: `${reviews.value.length} riwayat perlu diulas`,
+        body: reviews.value[0]!.title,
+        to: '/app/supplier/history',
+        urgent: false,
+      }]
+    : []),
+  ...offers.value.filter(hasPendingChange).map((row) => ({
+    id: `change-${row.id}`,
+    title: 'Perubahan menunggu buyer',
+    body: row.title,
+    to: `/app/supplier/contributions/${row.id}`,
+    urgent: false,
+  })),
+])
 
 async function load() {
   loading.value = true
-  errors.value = []
-  const [requestResult, offerResult, batchResult] = await Promise.allSettled([
-    apiFetch<{ data: AvailableRequest[] }>('/pools/requests'),
-    apiFetch<{ data: MyOffer[] }>('/offers/my'),
-    apiFetch<{ data: SupplyBatchDetailDto[] }>('/batches/my'),
-  ])
-  if (requestResult.status === 'fulfilled') requests.value = requestResult.value.data
-  else errors.value.push('Peluang permintaan tidak dapat dimuat.')
-  if (offerResult.status === 'fulfilled') offers.value = offerResult.value.data
-  else errors.value.push('Penawaran Anda tidak dapat dimuat.')
-  if (batchResult.status === 'fulfilled') batches.value = batchResult.value.data
-  else errors.value.push('Batch Anda tidak dapat dimuat.')
-  loading.value = false
+  error.value = ''
+  try {
+    const [requestResult, offerResult, batchResult, reviewResult] = await Promise.all([
+      apiFetch<{ data: OpenRequest[] }>('/pools/requests'),
+      apiFetch<{ data: MyContribution[] }>('/offers/my'),
+      apiFetch<{ data: SupplyBatchDetailDto[] }>('/batches/my'),
+      apiFetch<{ data: PendingReviewDto[] }>('/reviews/pending'),
+    ])
+    requests.value = requestResult.data
+    offers.value = offerResult.data
+    batches.value = batchResult.data
+    reviews.value = reviewResult.data
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Dashboard gagal dimuat.'
+  } finally {
+    loading.value = false
+  }
 }
-
 onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-6">
-    <PageHeader
-      eyebrow="Area supplier"
-      title="Dashboard Supplier"
-      :description="`Halo${auth.user ? `, ${auth.user.name}` : ''}. Lihat peluang yang sesuai, status penawaran, dan pekerjaan yang perlu ditindaklanjuti.`"
-    >
-      <template #meta>
-        <DemoTag label="Demo data" />
-      </template>
+  <section class="space-y-4">
+    <PageHeader title="Dashboard">
       <template #actions>
-        <RouterLink
-          to="/app/supplier/requests"
-          class="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
-        >
-          Cari permintaan
-        </RouterLink>
-        <RouterLink
-          to="/app/supplier/contributions"
-          class="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-semibold hover:border-primary"
-        >
-          Kontribusi saya
-        </RouterLink>
+        <RouterLink to="/app/supplier/requests" class="btn btn-primary">Cari permintaan</RouterLink>
       </template>
     </PageHeader>
 
-    <div v-if="errors.length" class="space-y-2">
-      <AppAlert v-for="message in errors" :key="message" tone="warning" :title="message">
-        Sebagian data tidak tersedia. Muat ulang halaman untuk mencoba lagi.
-      </AppAlert>
-    </div>
-
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <StatTile
-        label="Peluang terbuka"
-        :value="requests.length"
-        hint="RFQ yang masih menerima penawaran"
-        :icon="Search"
-        to="/app/supplier/requests"
-      />
-      <StatTile
-        label="Penawaran aktif"
-        :value="activeOffers.length"
-        hint="Dari seluruh kontribusi Anda"
-        :icon="Truck"
-        to="/app/supplier/contributions"
-      />
-      <StatTile
-        label="Perlu konfirmasi komitmen"
-        :value="acceptedOffers.length"
-        hint="Penawaran diterima buyer"
-        :icon="PackageCheck"
-        :tone="acceptedOffers.length > 0 ? 'warning' : 'neutral'"
-        to="/app/supplier/contributions"
-      />
-      <StatTile
-        label="Batch perlu perhatian"
-        :value="pendingBatches.length"
-        hint="Menunggu penerimaan atau QC"
-        :icon="PackageCheck"
-        :tone="pendingBatches.length > 0 ? 'warning' : 'neutral'"
-        to="/app/supplier/batches"
-      />
-    </div>
-
-    <div class="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
-      <SectionCard
-        title="Perlu tindakan Anda"
-        description="Hal yang paling berdampak pada penawaran dan pengiriman."
-      >
-        <div v-if="loading" class="text-sm text-muted-strong">Memuat tindakan...</div>
-        <div
-          v-else-if="attentionItems.length === 0"
-          class="rounded-lg border border-dashed border-border p-5 text-sm text-muted-strong"
-        >
-          Belum ada tindakan. Cari permintaan terbuka untuk mengirim penawaran.
-        </div>
-        <ul v-else class="space-y-2.5">
-          <li v-for="item in attentionItems" :key="item.id">
-            <RouterLink
-              :to="item.to"
-              class="group block rounded-lg border border-border p-3.5 transition-colors hover:border-primary"
-            >
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="text-sm font-semibold">{{ item.title }}</p>
-                  <p class="mt-1 text-sm leading-relaxed text-muted-strong">
-                    {{ item.description }}
-                  </p>
-                </div>
-                <span
-                  class="mt-0.5 inline-flex shrink-0 items-center gap-1 text-sm font-semibold"
-                  :class="item.tone === 'warning' ? 'text-harvest' : 'text-primary'"
-                >
-                  {{ item.action }}
-                  <ArrowRight class="size-4" aria-hidden="true" />
-                </span>
-              </div>
-            </RouterLink>
-          </li>
-        </ul>
-      </SectionCard>
-
-      <SectionCard
-        title="Penawaran saya"
-        description="Status terbaru kontribusi Anda."
-        padding="none"
-      >
-        <template #actions>
-          <RouterLink to="/app/supplier/contributions" class="text-sm font-semibold text-primary hover:underline">
-            Semua kontribusi
-          </RouterLink>
-        </template>
-        <div v-if="loading" class="p-4 text-sm text-muted-strong">Memuat penawaran...</div>
-        <EmptyState
-          v-else-if="offers.length === 0"
-          class="m-4"
-          title="Belum ada penawaran"
-          description="Kirim offer dari permintaan terbuka yang sesuai kapasitas Anda."
-        >
-          <RouterLink
-            to="/app/supplier/requests"
-            class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary"
-          >
-            Cari permintaan
-          </RouterLink>
-        </EmptyState>
-        <ul v-else class="divide-y divide-border">
-          <li v-for="offer in offers.slice(0, 4)" :key="offer.id">
-            <RouterLink
-              :to="`/app/supplier/contributions/${offer.id}`"
-              class="block p-4 transition-colors hover:bg-bg"
-            >
-              <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="text-sm font-semibold">{{ offer.title }}</p>
-                  <p class="mt-1 text-xs text-muted-strong">
-                    {{ offer.commodity }} · {{ formatNumber(offer.offeredQuantity) }} {{ offer.unit }}
-                    · committed {{ formatNumber(offer.committedQuantity) }} {{ offer.unit }}
-                  </p>
-                </div>
-                <StatusBadge v-bind="statusMeta('offer', offer.status)" />
-              </div>
-            </RouterLink>
-          </li>
-        </ul>
-      </SectionCard>
-    </div>
-
-    <SectionCard
-      title="Peluang permintaan terbaru"
-      description="RFQ terbuka yang dapat Anda tawar."
-      padding="none"
-    >
-      <template #actions>
-        <RouterLink to="/app/supplier/requests" class="text-sm font-semibold text-primary hover:underline">
-          Semua permintaan
-        </RouterLink>
-      </template>
-      <div v-if="loading" class="p-4 text-sm text-muted-strong">Memuat peluang...</div>
-      <EmptyState
-        v-else-if="requests.length === 0"
-        class="m-4"
-        title="Belum ada permintaan terbuka"
-        description="Permintaan baru akan tampil saat buyer membuka RFQ."
-      />
-      <ul v-else class="divide-y divide-border">
-        <li v-for="row in requests.slice(0, 4)" :key="row.id">
-          <RouterLink
-            :to="`/app/supplier/requests/${row.id}`"
-            class="flex flex-wrap items-start justify-between gap-3 p-4 transition-colors hover:bg-bg"
-          >
-            <div class="min-w-0">
-              <p class="font-semibold">{{ row.title }}</p>
-              <p class="mt-1 text-sm text-muted-strong">
-                {{ row.commodity }} · {{ formatNumber(row.targetQuantity) }} {{ row.unit }} ·
-                {{ row.destination }}
-              </p>
-              <p class="mt-1 text-xs text-muted-strong">
-                Minimum offer {{ row.minRequestQuantity ?? '-' }} {{ row.unit }} · {{ regionLabel(row) }}
-              </p>
-            </div>
-            <div class="flex shrink-0 flex-col items-end gap-1">
-              <StatusBadge v-bind="statusMeta('rfq', row.status)" />
-              <span class="text-xs text-muted-strong">
-                Deadline {{ formatDate(row.deadline) }}
-              </span>
-            </div>
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :message="error" @retry="load" />
+    <template v-else>
+      <ul class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <li v-for="stat in stats" :key="stat.label">
+          <RouterLink :to="stat.to" class="card block p-4 transition-colors hover:border-primary active:bg-surface-muted">
+            <span class="block font-display text-3xl font-bold text-primary tabular-nums">{{ stat.value }}</span>
+            <span class="text-sm text-muted-strong">{{ stat.label }}</span>
           </RouterLink>
         </li>
       </ul>
-    </SectionCard>
+
+      <div v-if="todos.length" class="space-y-2">
+        <h2 class="font-display text-lg font-bold">Perlu tindakan Anda</h2>
+        <ul class="grid gap-3 md:grid-cols-2">
+          <li v-for="todo in todos" :key="todo.id">
+            <RouterLink
+              :to="todo.to"
+              class="block rounded-xl border border-l-4 px-4 py-3 text-sm"
+              :class="
+                todo.urgent
+                  ? 'border-danger/30 border-l-danger bg-danger-soft/50 hover:bg-danger-soft'
+                  : 'border-warning/40 border-l-warning bg-warning-soft/50 hover:bg-warning-soft'
+              "
+            >
+              <span class="block font-semibold" :class="todo.urgent ? 'text-danger' : 'text-harvest'">
+                {{ todo.title }}
+              </span>
+              <span class="block truncate text-muted-strong">{{ todo.body }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+      </div>
+
+      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="min-w-0 space-y-3">
+          <h2 class="font-display text-lg font-bold">Peluang untuk Anda</h2>
+          <EmptyState v-if="!opportunities.length" title="Belum ada permintaan baru" />
+          <ul v-else class="space-y-3">
+            <li v-for="row in opportunities.slice(0, 4)" :key="row.id">
+              <RouterLink
+                :to="`/app/supplier/requests/${row.id}`"
+                class="block rounded-xl border p-4 transition-colors hover:border-primary"
+                :class="daysUntil(row.deadline) <= 7 ? 'border-danger/30 bg-danger-soft/30' : 'border-border bg-surface'"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <h3 class="min-w-0 font-display text-base font-bold">{{ row.title }}</h3>
+                  <StatusBadge v-if="daysUntil(row.deadline) <= 7" tone="danger" label="Segera ditutup" />
+                </div>
+                <p class="mt-1 text-sm text-muted-strong">
+                  <span class="font-semibold text-text">{{ formatNumber(row.targetQuantity) }} kg</span>,
+                  tenggat {{ formatDate(row.deadline) }}
+                </p>
+                <p class="text-xs text-muted">Dipublikasikan {{ formatAge(row.createdAt) }}</p>
+                <p class="text-sm text-muted">
+                  {{ [row.regencyName, row.provinceName].filter(Boolean).join(', ') }}
+                </p>
+              </RouterLink>
+            </li>
+          </ul>
+        </div>
+
+        <div class="space-y-3">
+          <ScheduleCalendar :events="agenda" />
+          <h2 class="pt-1 font-display text-lg font-bold">Kontribusi terbaru</h2>
+          <EmptyState v-if="!offers.length" title="Belum ada kontribusi" />
+          <ul v-else class="card divide-y divide-border overflow-hidden text-sm">
+            <li v-for="row in offers.slice(0, 5)" :key="row.id">
+              <RouterLink
+                :to="`/app/supplier/contributions/${row.id}`"
+                class="block px-4 py-3 hover:bg-surface-muted active:bg-border"
+              >
+                <span class="block truncate font-semibold">{{ row.title }}</span>
+                <span class="mt-1 flex items-center justify-between gap-2">
+                  <span class="text-muted tabular-nums">{{ formatNumber(row.offeredQuantity) }} kg</span>
+                  <StatusBadge v-bind="contributionStatus(row)" />
+                </span>
+              </RouterLink>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </template>
   </section>
 </template>

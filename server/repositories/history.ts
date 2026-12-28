@@ -1,4 +1,4 @@
-﻿import { and, desc, eq, inArray, isNotNull, like, or } from 'drizzle-orm'
+﻿import { and, desc, eq, inArray, isNotNull, like } from 'drizzle-orm'
 import type {
   HistoryBookingItemDto,
   HistoryContributionItemDto,
@@ -14,7 +14,6 @@ import { db } from '../db/client'
 import {
   buyerProfiles,
   buyerRequests,
-  commodities,
   panenPools,
   qualityInspections,
   serviceProviderProfiles,
@@ -44,7 +43,7 @@ function textFilter(q: string | undefined) {
   const value = q?.trim()
   if (!value) return undefined
   const pattern = `%${value}%`
-  return or(like(buyerRequests.title, pattern), like(commodities.name, pattern))
+  return like(buyerRequests.title, pattern)
 }
 
 function ratingProgress(
@@ -82,7 +81,6 @@ async function buyerHistory(
     })
     .from(panenPools)
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .where(
       and(
         eq(buyerRequests.buyerProfileId, profile.id),
@@ -103,10 +101,7 @@ async function buyerHistory(
     if (status && booking.status !== status) return false
     if (filters.q?.trim()) {
       const needle = filters.q.trim().toLowerCase()
-      return (
-        booking.requestTitle.toLowerCase().includes(needle) ||
-        booking.commodity.toLowerCase().includes(needle)
-      )
+      return booking.requestTitle.toLowerCase().includes(needle)
     }
     return true
   })
@@ -202,7 +197,6 @@ async function buyerHistory(
       id: row.poolId,
       requestId: summary.request.id,
       title: summary.request.title,
-      commodity: summary.request.commodity,
       status: row.status,
       closedAt: iso(row.closedAt),
       unit: summary.request.unit,
@@ -245,7 +239,6 @@ async function buyerHistory(
       serviceType: booking.serviceType,
       requestId: booking.requestId,
       requestTitle: booking.requestTitle,
-      commodity: booking.commodity,
       providerUserId: booking.providerUserId,
       providerName: booking.providerName,
       providerRating: providerRatings.get(booking.providerUserId) ?? {
@@ -308,7 +301,6 @@ async function supplierHistory(
       closedAt: panenPools.closedAt,
       requestId: buyerRequests.id,
       title: buyerRequests.title,
-      commodity: commodities.name,
       unit: buyerRequests.unit,
       buyerUserId: buyerProfiles.userId,
       buyerName: buyerProfiles.companyName,
@@ -316,7 +308,6 @@ async function supplierHistory(
     .from(supplierOffers)
     .innerJoin(panenPools, eq(supplierOffers.panenPoolId, panenPools.id))
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .innerJoin(buyerProfiles, eq(buyerRequests.buyerProfileId, buyerProfiles.id))
     .where(
       and(
@@ -404,7 +395,6 @@ async function supplierHistory(
       poolId: row.poolId,
       requestId: row.requestId,
       title: row.title,
-      commodity: row.commodity,
       poolStatus: row.poolStatus,
       closedAt: iso(row.closedAt!),
       unit: row.unit,
@@ -474,10 +464,7 @@ async function providerHistory(
       if (status && booking.status !== status) return false
       if (filters.q?.trim()) {
         const needle = filters.q.trim().toLowerCase()
-        return (
-          booking.requestTitle.toLowerCase().includes(needle) ||
-          booking.commodity.toLowerCase().includes(needle)
-        )
+        return booking.requestTitle.toLowerCase().includes(needle)
       }
       return true
     },
@@ -524,7 +511,6 @@ async function providerHistory(
       serviceType: booking.serviceType,
       requestId: booking.requestId,
       requestTitle: booking.requestTitle,
-      commodity: booking.commodity,
       providerUserId: booking.providerUserId,
       providerName: booking.providerName,
       providerRating: { average: null, count: 0 },

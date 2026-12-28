@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildAutoServiceRequestDraft, deriveServiceLocation } from './serviceRequests'
+import { defaultServiceSchedule } from './serviceRequests'
+import { minimumOfferFloor } from './quantities'
 
 describe('auto service request draft', () => {
   it('uses the target region as the service location', () => {
@@ -12,7 +14,7 @@ describe('auto service request draft', () => {
     expect(deriveServiceLocation([null, '', undefined], 'Singapura')).toBe('Singapura')
   })
 
-  it('builds a readable scope and reuses RFQ deadline', () => {
+  it('builds a readable scope and reuses RFQ tenggat', () => {
     const draft = buildAutoServiceRequestDraft({
       title: 'Cabai merah 2.000 kg untuk Singapura',
       serviceType: 'Quality Inspection',
@@ -46,5 +48,19 @@ describe('auto service request draft', () => {
     })
     expect(draft.location).toBe('Batam')
     expect(draft.scope).toBe('Layanan Transportasi & Logistik untuk RFQ "RFQ uji" (500,5 kg).')
+  })
+})
+
+describe('jadwal default layanan', () => {
+  it('mundur sesuai urutan kerja dan tidak melewati batas awal', () => {
+    expect(defaultServiceSchedule('2027-01-24', 'Collection Hub')).toBe('2027-01-19')
+    expect(defaultServiceSchedule('2027-01-24', 'Packing House')).toBe('2027-01-21')
+    expect(defaultServiceSchedule('2027-01-02', 'Drying Service', '2026-12-30')).toBe('2026-12-30')
+  })
+
+  it('membulatkan minimum 5% ke atas', () => {
+    expect(minimumOfferFloor(2000)).toBe(100)
+    expect(minimumOfferFloor(1001)).toBe(50.05)
+    expect(minimumOfferFloor(0.3)).toBe(0.02)
   })
 })

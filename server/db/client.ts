@@ -29,4 +29,9 @@ export const pool = mysql.createPool({
   timezone: 'Z',
 })
 
+// Sesi MySQL harus UTC agar cocok dengan `timezone: 'Z'`; tanpa ini kolom TIMESTAMP meleset sebesar offset server.
+pool.on('connection', (connection) => {
+  connection.query("SET time_zone = '+00:00'")
+})
+
 export const db = drizzle(pool, { schema, mode: 'default' })

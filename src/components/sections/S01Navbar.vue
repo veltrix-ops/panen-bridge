@@ -1,12 +1,27 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Menu, Sprout, X } from '@lucide/vue'
+import { Menu, X } from '@lucide/vue'
 import { content } from '../../content/landing'
 import AppButton from '../ui/AppButton.vue'
-import AppContainer from '../ui/AppContainer.vue'
 
 const isOpen = ref(false)
+const scrolled = ref(false)
+const active = ref('#top')
+
+// Solid setelah digulir; indikator mengikuti section menu terakhir yang melewati sepertiga atas layar.
+// Section tanpa menu (audiens, percakapan) ikut menu sebelumnya, yaitu Cara Kerja.
+function onScroll() {
+  scrolled.value = window.scrollY > 8
+  const line = window.innerHeight * 0.35
+  let current = '#top'
+  for (const section of document.querySelectorAll<HTMLElement>('main > section[id]')) {
+    const href = `#${section.id}`
+    const inMenu = content.nav.items.some((item) => item.href === href)
+    if (inMenu && section.getBoundingClientRect().top <= line) current = href
+  }
+  active.value = current
+}
 const menuButton = ref<HTMLButtonElement | null>(null)
 
 function closeMenu() {
@@ -24,44 +39,54 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('scroll', onScroll, { passive: true })
+  onScroll()
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('scroll', onScroll)
+})
 </script>
 
 <template>
-  <header class="sticky top-0 z-50 border-b border-border bg-surface/95 backdrop-blur">
-    <AppContainer>
-      <div class="flex h-16 items-center justify-between gap-4">
+  <!-- Di puncak selebar layar; setelah digulir menyusut menjadi pil mengambang. -->
+  <header
+    class="fixed inset-x-0 top-0 z-50 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+    :class="scrolled ? 'px-3 pt-3' : 'px-0 pt-0'"
+  >
+    <div
+      class="mx-auto border transition-[max-width,border-radius,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+      :class="[
+        scrolled ? 'max-w-[1040px] rounded-[2rem] shadow-lift' : 'max-w-full rounded-none shadow-none',
+        scrolled || isOpen ? 'border-border bg-surface/95 backdrop-blur-md' : 'border-transparent bg-transparent',
+      ]"
+    >
+    <div class="mx-auto max-w-[1200px] px-4 md:px-6" :class="scrolled ? '' : 'lg:px-8'">
+      <div
+        class="flex items-center justify-between gap-6 transition-[height] duration-500"
+        :class="scrolled ? 'h-16' : 'h-18'"
+      >
         <a href="#top" class="flex items-center gap-2.5" @click="closeMenu">
-          <span
-            class="flex size-9 items-center justify-center rounded-md bg-primary-soft text-primary"
-          >
-            <Sprout class="size-5" aria-hidden="true" />
-          </span>
-          <span class="font-display text-lg font-bold tracking-tight text-text">
-            {{ content.brand.name }}
-          </span>
+          <img src="/images/logo.webp" alt="PanenBridge" width="144" height="32" class="h-8 w-auto" />
         </a>
 
-        <nav
-          class="hidden items-center gap-7 text-sm font-medium lg:flex"
-          :aria-label="content.nav.ariaLabel"
-        >
+        <nav class="hidden items-center gap-7 text-sm text-muted-strong lg:flex" :aria-label="content.nav.ariaLabel">
           <a
             v-for="item in content.nav.items"
             :key="item.href"
             :href="item.href"
-            class="text-muted-strong transition-colors duration-150 hover:text-primary"
+            class="border-b-[3px] py-2 transition-colors duration-150 hover:text-primary"
+            :class="active === item.href ? 'border-primary font-bold text-primary' : 'border-transparent'"
+            :aria-current="active === item.href ? 'location' : undefined"
           >
             {{ item.label }}
           </a>
         </nav>
 
-        <div class="hidden items-center gap-4 lg:flex">
-          <RouterLink
-            to="/login"
-            class="text-sm font-medium text-muted-strong transition-colors duration-150 hover:text-primary"
-          >
+        <div class="hidden items-center gap-5 lg:flex">
+          <RouterLink to="/login" class="text-sm text-muted-strong transition-colors duration-150 hover:text-text">
             {{ content.nav.login }}
           </RouterLink>
           <AppButton href="#join">{{ content.nav.cta }}</AppButton>
@@ -70,7 +95,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <button
           ref="menuButton"
           type="button"
-          class="inline-flex size-11 items-center justify-center rounded-md border border-border text-text lg:hidden"
+          class="inline-flex size-11 items-center justify-center rounded-xl text-text lg:hidden"
           :aria-expanded="isOpen"
           aria-controls="mobile-navigation"
           :aria-label="isOpen ? content.nav.menuClose : content.nav.menuOpen"
@@ -81,32 +106,34 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </button>
       </div>
 
-      <div v-if="isOpen" id="mobile-navigation" class="border-t border-border py-4 lg:hidden">
-        <nav
-          class="flex flex-col gap-1 text-base font-medium"
-          :aria-label="content.nav.ariaLabel"
-        >
+      <div
+        id="mobile-navigation"
+        class="grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden"
+        :class="isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+        :inert="!isOpen"
+      >
+      <div class="min-h-0 overflow-hidden">
+      <div class="border-t border-border py-4">
+        <nav class="flex flex-col gap-1 text-base" :aria-label="content.nav.ariaLabel">
           <a
             v-for="item in content.nav.items"
             :key="item.href"
             :href="item.href"
-            class="rounded-md px-2 py-2.5 text-text hover:bg-primary-soft/60"
+            class="rounded-xl px-3 py-2.5 hover:bg-primary-soft/60"
+            :class="active === item.href ? 'bg-primary-soft font-semibold text-primary' : 'text-text'"
             @click="closeMenu"
           >
             {{ item.label }}
           </a>
         </nav>
-        <AppButton href="#join" class="mt-3 w-full" @click="closeMenu">
-          {{ content.nav.cta }}
-        </AppButton>
-        <RouterLink
-          to="/login"
-          class="mt-2 flex h-11 w-full items-center justify-center rounded-md border border-border text-sm font-medium text-text"
-          @click="closeMenu"
-        >
+        <AppButton href="#join" class="mt-3 w-full" @click="closeMenu">{{ content.nav.cta }}</AppButton>
+        <RouterLink to="/login" class="mt-2 flex h-11 w-full items-center justify-center text-sm text-muted-strong" @click="closeMenu">
           {{ content.nav.login }}
         </RouterLink>
       </div>
-    </AppContainer>
+      </div>
+      </div>
+    </div>
+    </div>
   </header>
 </template>

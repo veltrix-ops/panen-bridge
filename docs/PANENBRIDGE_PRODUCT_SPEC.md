@@ -314,7 +314,7 @@ tujuan pengiriman Singapura.
 
 Buyer mengisi: - Commodity: Red Chili / Cabai Merah. - Quantity: 2.000
 kg. - Target price: opsional. - Quality specification / grade. -
-Deadline pemenuhan. - Destination: Singapore. - Delivery/collection
+tenggat pemenuhan. - Destination: Singapore. - Delivery/collection
 preference. - Required services: QC, collection hub, packing, dan/atau
 layanan lain. - Notes dan dokumen pendukung jika ada.
 
@@ -671,7 +671,7 @@ Form: - Request title. - Commodity selector. - Target quantity. - Unit
 (kg, ton, pieces, box, dan lain-lain sesuai dukungan). - Target price /
 price range (optional). - Quality specification. - Grade/size/variety
 jika relevan. - Packaging requirement. - Harvest/availability date. -
-Fulfillment deadline. - Destination country/city. - Collection/delivery
+Fulfillment tenggat. - Destination country/city. - Collection/delivery
 preference. - Required services multi-select. - Additional notes. -
 Attachment upload jika didukung.
 
@@ -686,9 +686,9 @@ spesifikasi kualitas untuk acuan inspeksi.
 -   Tabel/list seluruh request milik buyer.
 -   Search berdasarkan nama/komoditas.
 -   Filter status, komoditas, dan tanggal.
--   Sort terbaru, deadline, atau progress.
+-   Sort terbaru, tenggat, atau progress.
 -   Kolom: Request ID, commodity, target quantity, committed, received,
-    QC passed, deadline, status.
+    QC passed, tenggat, status.
 -   Action: view detail, edit jika masih draft/open dan diizinkan,
     close/cancel sesuai aturan.
 -   Pagination jika data banyak.
@@ -698,7 +698,7 @@ spesifikasi kualitas untuk acuan inspeksi.
 
 -   Ringkasan RFQ.
 -   Spesifikasi kualitas yang dikunci.
--   Destination dan deadline.
+-   Destination dan tenggat.
 -   Status request.
 -   Ringkasan PanenPool.
 -   Supplier offers list.
@@ -713,7 +713,7 @@ spesifikasi kualitas untuk acuan inspeksi.
 
 Ini adalah salah satu halaman demo terpenting.
 
-Bagian: - Pool header: ID, komoditas, target, deadline, status. - Three
+Bagian: - Pool header: ID, komoditas, target, tenggat, status. - Three
 separate progress cards/bars: 1. Committed Quantity. 2. Received
 Quantity. 3. QC Passed Quantity. - Supplier contribution table: -
 Supplier. - Offered quantity. - Accepted quantity. - Confirmed
@@ -866,10 +866,10 @@ ketiga metrik. - Pending offer tidak masuk committed total.
 
 -   List RFQ berstatus open dan relevan.
 -   Search commodity/title.
--   Filter location/destination, quantity range, deadline, required
+-   Filter location/destination, quantity range, tenggat, required
     services.
 -   Card/detail summary: buyer/company (sesuai privacy), commodity,
-    target quantity, quality requirements, destination, deadline,
+    target quantity, quality requirements, destination, tenggat,
     current committed progress.
 -   CTA View Request / Submit Offer.
 -   Supplier tidak dapat membuat RFQ atas nama buyer.
@@ -880,7 +880,7 @@ ketiga metrik. - Pending offer tidak masuk committed total.
 -   Target quantity dan unit.
 -   Quality specifications.
 -   Destination.
--   Deadline.
+-   tenggat.
 -   Current pool progress (informasi yang boleh dibagikan).
 -   Form submit offer:
     -   Offered quantity.
@@ -1448,7 +1448,7 @@ diperlukan oleh tahap MVP.
 -   `quality_specification` (structured JSON or normalized fields)
 -   `quality_specification_snapshot`
 -   `destination`
--   `deadline`
+-   `tenggat`
 -   `required_services`
 -   `notes`
 -   `status`
@@ -1804,7 +1804,7 @@ status. - Availability.
 
 ## 13.2 RFQ discovery
 
-Filter: - Commodity. - Quantity range. - Destination. - Deadline. -
+Filter: - Commodity. - Quantity range. - Destination. - tenggat. -
 Required service. - Status.
 
 ## 13.3 Service provider matching
@@ -1864,7 +1864,7 @@ Nama di atas adalah data fiktif untuk demo.
 -   Commodity: Red Chili.
 -   Target: 2.000 kg.
 -   Destination: Singapore.
--   Deadline: tanggal demo yang ditentukan.
+-   tenggat: tanggal demo yang ditentukan.
 -   Required services: QC Inspection, Collection Hub, Packing.
 -   Quality specification: gunakan spesifikasi contoh yang jelas diberi
     label demo.

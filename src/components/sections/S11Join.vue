@@ -2,22 +2,30 @@
 import { content } from '../../content/landing'
 import JoinForm from '../interactive/JoinForm.vue'
 import AppContainer from '../ui/AppContainer.vue'
-import SectionHeading from '../ui/SectionHeading.vue'
 </script>
 
 <template>
-  <section id="join" class="border-b border-border bg-primary-soft/30 py-16 md:py-24">
+  <section id="join" class="py-8">
     <AppContainer>
-      <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
-        <div>
-          <SectionHeading
-            :eyebrow="content.join.eyebrow"
-            :title="content.join.h2"
-            :lead="content.join.lead"
+      <div class="grid items-start gap-14 md:grid-cols-2 md:gap-20">
+        <div data-reveal>
+          <h2 class="font-display text-3xl leading-tight font-semibold text-balance md:text-4xl">
+            {{ content.join.h2 }}
+          </h2>
+          <p class="mt-4 max-w-md text-base leading-relaxed text-muted-strong md:text-lg">
+            {{ content.join.lead }}
+          </p>
+          <img
+            src="/landing/harvest-farmers.webp"
+            alt="Dua petani memetik cabai merah ke dalam keranjang anyaman"
+            width="1152"
+            height="864"
+            loading="lazy"
+            class="mt-10 h-auto w-full max-w-md"
           />
         </div>
 
-        <div class="rounded-lg border border-border bg-surface p-6 shadow-card md:p-8">
+        <div class="rounded-2xl bg-surface p-6 md:p-8" data-reveal>
           <JoinForm />
         </div>
       </div>

@@ -1,31 +1,22 @@
 <script setup lang="ts">
-import { ClipboardCheck, Network, Truck } from '@lucide/vue'
 import { content } from '../../content/landing'
-import AppCard from '../ui/AppCard.vue'
 import AppContainer from '../ui/AppContainer.vue'
 import SectionHeading from '../ui/SectionHeading.vue'
-
-const icons = [Network, ClipboardCheck, Truck]
 </script>
 
 <template>
-  <section id="problem" class="border-b border-border py-16 md:py-24">
+  <section id="problem" class="py-8">
     <AppContainer>
-      <SectionHeading
-        :eyebrow="content.problem.eyebrow"
-        :title="content.problem.h2"
-        :lead="content.problem.lead"
-      />
-
-      <ul class="mt-10 grid gap-5 md:grid-cols-3">
-        <AppCard v-for="(card, index) in content.problem.cards" :key="card.title" as="li" padding="lg">
-          <span class="flex size-10 items-center justify-center rounded-md bg-primary-soft text-primary">
-            <component :is="icons[index]" class="size-5" aria-hidden="true" />
-          </span>
-          <h3 class="mt-4 text-lg font-semibold">{{ card.title }}</h3>
-          <p class="mt-2 text-sm leading-relaxed text-muted-strong">{{ card.body }}</p>
-        </AppCard>
-      </ul>
+      <div data-reveal>
+        <SectionHeading :title="content.problem.h2" :lead="content.problem.lead" />
+      </div>
+      <ol class="mx-auto mt-16 grid max-w-4xl gap-12 text-center md:grid-cols-3 md:gap-10" data-reveal-group>
+        <li v-for="(card, index) in content.problem.cards" :key="card.title" class="space-y-3">
+          <p class="font-mono text-sm text-muted">0{{ index + 1 }}</p>
+          <h3 class="font-display text-xl font-semibold">{{ card.title }}</h3>
+          <p class="text-base leading-relaxed text-muted-strong">{{ card.body }}</p>
+        </li>
+      </ol>
     </AppContainer>
   </section>
 </template>

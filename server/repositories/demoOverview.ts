@@ -3,7 +3,6 @@ import type { DemoCountsDto, DemoSummaryDto } from '../../shared/dto'
 import { db } from '../db/client'
 import {
   buyerRequests,
-  commodities,
   groupChatMembers,
   groupChatMessages,
   groupChats,
@@ -48,7 +47,6 @@ export async function getDemoOverview(): Promise<DemoSummaryDto> {
   const counts: DemoCountsDto = {
     usersByRole,
     regions: await countRows(db.select({ value: count() }).from(regions)),
-    commodities: await countRows(db.select({ value: count() }).from(commodities)),
     requests: await countRows(db.select({ value: count() }).from(buyerRequests)),
     pools: await countRows(db.select({ value: count() }).from(panenPools)),
     offers: await countRows(db.select({ value: count() }).from(supplierOffers)),

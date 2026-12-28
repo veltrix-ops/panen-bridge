@@ -73,14 +73,17 @@ const BUYER_PROFILE_ID = '22222222-2222-4222-8222-222222222201'
 const QC_PROFILE_ID = '22222222-2222-4222-8222-222222222205'
 const LOGISTICS_PROFILE_ID = '22222222-2222-4222-8222-222222222207'
 const UNRELATED_PROVIDER_USER_ID = '11111111-1111-4111-8111-111111111109'
-const COMMODITY_ID = '33333333-3333-4333-8333-333333333301'
 
 const baseRequest = {
-  commodityId: COMMODITY_ID,
   unit: 'kg',
   qualitySpecification: { grade: 'A' },
-  destination: 'Singapura',
-  deadline: '2026-12-31',
+  deliveryAddress: {
+    countryCode: 'SG',
+    cityName: 'Singapore',
+    streetAddress: '10 Pasir Panjang Road',
+    postalCode: '117438',
+  },
+  deadline: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
   provinceCode: '34',
   regencyCode: '3404',
   districtCode: '3404070',
@@ -168,9 +171,8 @@ async function main() {
   const options = await request('GET', '/buyer/requests/options', { cookie: buyer })
   equals('opsi form buyer 200', options.status, 200)
   check(
-    'opsi form memuat komoditas, wilayah 3 tingkat, dan kategori layanan',
-    options.body?.data?.commodities?.length >= 1 &&
-      options.body?.data?.provinces?.length >= 1 &&
+    'opsi form memuat wilayah 3 tingkat, dan kategori layanan',
+    options.body?.data?.provinces?.length >= 1 &&
       options.body?.data?.regencies?.length >= 1 &&
       options.body?.data?.districts?.length >= 1 &&
       options.body?.data?.categories?.some(
@@ -261,7 +263,7 @@ async function main() {
     400,
   )
   equals(
-    'create request: deadline tidak valid ditolak',
+    'create request: tenggat tidak valid ditolak',
     (
       await request('POST', '/buyer/requests', {
         cookie: buyer,

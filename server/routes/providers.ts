@@ -232,7 +232,6 @@ providerRoutes.get('/', async (c) => {
   const result = await listProviderDirectory({
     serviceType: c.req.query('serviceType'),
     area: c.req.query('area'),
-    commodity: c.req.query('commodity'),
     q: c.req.query('q'),
   })
   return c.json({ data: result.items, meta: result.meta })

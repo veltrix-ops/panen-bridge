@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth'
 import { batchRoutes } from './routes/batches'
 import { bookingRoutes } from './routes/bookings'
 import { groupChatRoutes } from './routes/groupChats'
+import { buyerAddressRoutes } from './routes/buyerAddresses'
 import { buyerRequestRoutes } from './routes/buyerRequests'
 import { demoRoutes } from './routes/demo'
 import { historyRoutes } from './routes/history'
@@ -15,6 +16,7 @@ import { poolRoutes } from './routes/pools'
 import { profileRoutes } from './routes/profiles'
 import { providerRoutes } from './routes/providers'
 import { reviewRoutes } from './routes/reviews'
+import { wilayahRoutes } from './routes/wilayah'
 import { quotationRoutes, serviceRequestRoutes } from './routes/serviceRequests'
 import type { AppEnv } from './types'
 
@@ -54,6 +56,7 @@ app.route('/api', authRoutes)
 app.route('/api/admin', adminRoutes)
 app.route('/api/demo', demoRoutes)
 app.route('/api/buyer/requests', buyerRequestRoutes)
+app.route('/api/buyer/addresses', buyerAddressRoutes)
 app.route('/api/requests', buyerRequestRoutes)
 app.route('/api/pools', poolRoutes)
 app.route('/api/offers', offerRoutes)
@@ -64,6 +67,7 @@ app.route('/api/quotations', quotationRoutes)
 app.route('/api/bookings', bookingRoutes)
 app.route('/api/group-chats', groupChatRoutes)
 app.route('/api/history', historyRoutes)
+app.route('/api/wilayah', wilayahRoutes)
 app.route('/api', reviewRoutes)
 app.route('/api', profileRoutes)
 

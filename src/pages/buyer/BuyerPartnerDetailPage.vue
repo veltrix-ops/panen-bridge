@@ -2,18 +2,24 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import type { ProviderDetailDto, ServiceRequestDetailDto } from '../../../shared/dto'
-import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
-import { formatMoney, formatNumber } from '../../lib/format'
-import DemoTag from '../../components/ui/DemoTag.vue'
+import { formatDate, formatMoney, formatNumber } from '../../lib/format'
+import AppAlert from '../../components/ui/AppAlert.vue'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
+import AvatarInitials from '../../components/ui/AvatarInitials.vue'
+import VerifiedIcon from '../../components/ui/VerifiedIcon.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
+import RatingSummary from '../../components/rating/RatingSummary.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
-import StatusBadge from '../../components/ui/StatusBadge.vue'
-import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
+import { useUnsavedGuard } from '../../lib/unsaved'
+import DateInput from '../../components/ui/DateInput.vue'
+import { successDialog } from '../../lib/feedback'
 
 interface BuyerRequestOption {
   id: string
   title: string
-  commodity: string
   targetQuantity: number
   unit: string
   destination: string
@@ -32,6 +38,7 @@ const submitError = ref('')
 const submitting = ref(false)
 const created = ref<ServiceRequestDetailDto | null>(null)
 const serviceFormRef = ref<HTMLElement | null>(null)
+const confirming = ref(false)
 
 const selectedOfferingId = ref('')
 const form = ref({
@@ -87,6 +94,7 @@ function selectOffering(offeringId: string) {
 
 async function submitRequest() {
   if (!provider.value || !selectedOffering.value) return
+  confirming.value = false
   submitError.value = ''
   submitting.value = true
   try {
@@ -102,6 +110,12 @@ async function submitRequest() {
       }),
     })
     created.value = result.data
+    successDialog.value = {
+      title: 'Permintaan harga terkirim',
+      message: `${provider.value.companyName} akan mengirim harganya.`,
+      primary: { label: 'Lihat permintaan', to: `/app/buyer/requests/${result.data.request.requestId}?tab=services` },
+      secondary: { label: 'Ke dashboard', to: '/app/buyer' },
+    }
   } catch (caught) {
     submitError.value = caught instanceof ApiError ? caught.message : 'Permintaan layanan gagal dibuat.'
   } finally {
@@ -121,354 +135,159 @@ watch(providerId, () => {
   load()
 })
 onMounted(load)
+
+useUnsavedGuard(
+  () =>
+    !created.value &&
+    Boolean(
+      form.value.scope.trim() ||
+        form.value.requiredSchedule ||
+        (form.value.location && form.value.location !== defaultLocation()),
+    ),
+)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="text-sm font-semibold text-primary">Mitra layanan</p>
-        <h1 class="mt-1 font-display text-2xl font-bold">
-          {{ provider?.companyName || 'Detail provider' }}
-        </h1>
-        <p v-if="provider" class="mt-1 max-w-2xl text-sm text-muted-strong">
-          {{ provider.description || 'Profil perusahaan mitra layanan.' }}
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <StatusBadge
-          v-if="provider"
-          v-bind="statusMeta('verification', provider.verificationStatus)"
-        />
-        <DemoTag label="Demo data" />
-      </div>
-    </header>
+  <section class="space-y-4">
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error || !provider" :message="error" @retry="load" />
 
-    <p
-      v-if="loading"
-      class="rounded-lg border border-border bg-surface p-5 text-sm text-muted-strong"
-    >
-      Memuat detail provider...
-    </p>
-    <p
-      v-else-if="error"
-      class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger"
-    >
-      {{ error }}
-    </p>
-    <template v-else-if="provider">
-      <ProfilePreviewCard
-        :profile="{
-          userId: provider.userId,
-          name: provider.companyName,
-          role: 'service_provider',
-          verificationStatus: provider.verificationStatus,
-          rating: provider.rating,
-          subtitle: provider.description,
-        }"
-      />
-
-      <div class="rounded-lg border border-border bg-surface p-4">
-        <h2 class="font-display font-bold">Profil perusahaan</h2>
-        <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <p>
-            <span class="text-muted-strong">Jenis layanan:</span>
-            <span class="font-semibold">{{ provider.serviceTypes.join(', ') || '-' }}</span>
-          </p>
-          <p>
-            <span class="text-muted-strong">Coverage area:</span>
-            <span class="font-semibold">{{ provider.coverageAreas.join(', ') || '-' }}</span>
-          </p>
-          <p>
-            <span class="text-muted-strong">Komoditas:</span>
-            <span class="font-semibold">{{ provider.supportedCommodities.join(', ') || '-' }}</span>
-          </p>
-          <p>
-            <span class="text-muted-strong">Status verifikasi (demo):</span>
-            <span class="font-semibold">{{ statusMeta('verification', provider.verificationStatus).label }}</span>
-          </p>
-          <template v-if="provider.contactVisible">
-            <p>
-              <span class="text-muted-strong">Kontak:</span>
-              <span class="font-semibold">{{ provider.contactPerson }}</span>
-            </p>
-            <p>
-              <span class="text-muted-strong">Telepon:</span>
-              <span class="font-semibold">{{ provider.phone }}</span>
-            </p>
-          </template>
-        </div>
-        <p
-          v-if="!provider.contactVisible"
-          class="mt-3 rounded-md border border-border bg-bg/40 p-3 text-xs text-muted-strong"
-        >
-          Kontak dan alamat detail hanya tersedia untuk diri sendiri atau counterparty dengan
-          hubungan transaksi (booking/penugasan).
-        </p>
-        <p class="mt-3 rounded-md bg-warning-soft/50 p-3 text-xs">
-          Status verifikasi dan seluruh data provider adalah data demo. Service Provider bersifat
-          opsional dan biaya layanan dicatat terpisah dari harga hasil panen.
-        </p>
+    <template v-else>
+      <div class="flex items-center gap-4">
+        <AvatarInitials :name="provider.companyName" />
+        <PageHeader class="min-w-0 flex-1" :title="provider.companyName">
+        <template #meta>
+          <VerifiedIcon v-if="provider.verificationStatus === 'verified'" />
+          <RatingSummary :rating="provider.rating" />
+        </template>
+        <template #actions>
+          <RouterLink :to="`/app/profile/${provider.userId}`" class="btn btn-soft">Lihat profil</RouterLink>
+        </template>
+        </PageHeader>
       </div>
+      <p v-if="provider.description" class="max-w-2xl text-sm text-muted-strong">{{ provider.description }}</p>
 
-      <div class="rounded-lg border border-border bg-surface p-4">
-        <h2 class="font-display font-bold">Layanan yang ditawarkan</h2>
-        <EmptyState
-          v-if="provider.offerings.length === 0"
-          class="mt-3"
-          title="Belum ada layanan aktif"
-          description="Provider ini belum memiliki offering aktif."
-        />
-        <div v-else class="mt-3 grid gap-3">
+      <div class="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
+        <div class="space-y-3">
+          <EmptyState v-if="provider.offerings.length === 0" title="Belum ada layanan aktif" />
           <article
             v-for="offering in provider.offerings"
             :key="offering.id"
-            class="rounded-md border p-3"
-            :class="selectedOfferingId === offering.id ? 'border-primary bg-primary-soft/20' : 'border-border'"
+            class="rounded-xl border p-4"
+            :class="selectedOfferingId === offering.id ? 'border-primary bg-primary-soft/30' : 'border-border bg-surface'"
           >
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p class="font-semibold">{{ offering.name }}</p>
-                <p class="text-sm text-muted-strong">{{ offering.serviceType }}</p>
+                <h2 class="font-display text-base font-bold">{{ offering.name }}</h2>
+                <p class="text-sm text-muted">{{ offering.serviceType }}</p>
               </div>
-              <span v-if="offering.indicativePrice !== null" class="text-sm font-semibold">
+              <p v-if="offering.indicativePrice !== null" class="font-semibold tabular-nums">
                 {{ formatMoney(offering.indicativePrice, 'IDR') }}
-              </span>
+              </p>
             </div>
-            <p v-if="offering.description" class="mt-2 text-sm text-muted-strong">
-              {{ offering.description }}
+            <p v-if="offering.description" class="mt-2 text-sm">{{ offering.description }}</p>
+            <p class="mt-2 text-sm text-muted-strong">
+              {{
+                [
+                  offering.capacity !== null ? `${formatNumber(offering.capacity)} ${offering.capacityUnit ?? ''}` : '',
+                  offering.coverageAreas,
+                  offering.availability,
+                ]
+                  .filter(Boolean)
+                  .join(', ')
+              }}
             </p>
-            <dl class="mt-2 grid gap-1 text-xs text-muted-strong sm:grid-cols-2">
-              <div>
-                <dt class="inline font-semibold">Komoditas: </dt>
-                <dd class="inline">{{ offering.supportedCommodities.join(', ') || '-' }}</dd>
-              </div>
-              <div>
-                <dt class="inline font-semibold">Kapasitas: </dt>
-                <dd class="inline">
-                  {{ offering.capacity !== null ? `${formatNumber(offering.capacity)} ${offering.capacityUnit ?? ''}` : '-' }}
-                </dd>
-              </div>
-              <div>
-                <dt class="inline font-semibold">Coverage: </dt>
-                <dd class="inline">{{ offering.coverageAreas || '-' }}</dd>
-              </div>
-              <div>
-                <dt class="inline font-semibold">Ketersediaan: </dt>
-                <dd class="inline">{{ offering.availability || '-' }}</dd>
-              </div>
-            </dl>
-            <p v-if="offering.qualificationDetails" class="mt-2 text-xs text-muted-strong">
-              Kualifikasi: {{ offering.qualificationDetails }}
-            </p>
+            <p v-if="offering.qualificationDetails" class="mt-1 text-sm text-muted">{{ offering.qualificationDetails }}</p>
             <button
               type="button"
-              class="mt-3 rounded-md border border-primary px-3 py-2 text-sm font-semibold text-primary"
+              class="btn mt-3"
+              :class="selectedOfferingId === offering.id ? 'btn-primary' : 'btn-soft'"
+              :aria-pressed="selectedOfferingId === offering.id"
               @click="selectOffering(offering.id)"
             >
-              {{
-                selectedOfferingId === offering.id
-                  ? 'Layanan dipilih untuk permintaan'
-                  : 'Pilih layanan ini'
-              }}
+              {{ selectedOfferingId === offering.id ? 'Dipilih' : 'Pilih layanan' }}
             </button>
           </article>
+
+          <dl class="card divide-y divide-border text-sm">
+            <div v-if="provider.contactVisible" class="p-4">
+              <dt class="text-muted">Kontak</dt>
+              <dd class="font-semibold">{{ provider.contactPerson }}, {{ provider.phone }}</dd>
+            </div>
+            <div v-for="location in provider.locations" :key="location.id" class="p-4">
+              <dt class="text-muted">{{ location.name }}</dt>
+              <dd class="font-semibold">
+                {{ [location.address, location.city, location.province].filter(Boolean).join(', ') }}
+              </dd>
+              <dd v-if="location.operatingHours" class="text-muted-strong">{{ location.operatingHours }}</dd>
+            </div>
+          </dl>
         </div>
-      </div>
 
-      <div v-if="provider.locations.length" class="rounded-lg border border-border bg-surface p-4">
-        <h2 class="font-display font-bold">Lokasi operasional</h2>
-        <div class="mt-3 grid gap-3 sm:grid-cols-2">
-          <article
-            v-for="location in provider.locations"
-            :key="location.id"
-            class="rounded-md border border-border p-3 text-sm"
-          >
-            <p class="font-semibold">{{ location.name }}</p>
-              <p class="mt-1 text-muted-strong">
-                {{ location.address || 'Alamat detail tersedia setelah hubungan transaksi.' }}
-              </p>
-            <p class="text-muted-strong">
-              {{ location.city }}, {{ location.province }}, {{ location.country }}
-            </p>
-            <p v-if="location.operatingHours" class="mt-1 text-xs text-muted-strong">
-              Jam operasional: {{ location.operatingHours }}
-            </p>
-            <p v-if="location.capacity !== null" class="text-xs text-muted-strong">
-              Kapasitas: {{ formatNumber(location.capacity) }}
-            </p>
-          </article>
-        </div>
-      </div>
-
-      <div
-        v-if="created"
-        class="rounded-lg border border-primary bg-primary-soft/30 p-4 text-sm"
-      >
-        <h2 class="font-display text-lg font-bold">Permintaan layanan terkirim</h2>
-        <p class="mt-1 text-muted-strong">
-          {{ created.request.serviceType }} · {{ created.request.location }} · Jadwal
-          {{ created.request.requiredSchedule || '-' }}
-        </p>
-        <div class="mt-2 flex flex-wrap items-center gap-2">
-          <StatusBadge v-bind="statusMeta('serviceRequest', created.request.status)" />
-          <StatusBadge
-            v-if="created.assignment"
-            v-bind="statusMeta('serviceAssignment', created.assignment.status)"
-          />
-          <span v-if="created.assignment" class="text-xs text-muted-strong">
-            Ditugaskan ke {{ created.assignment.providerName }}
-          </span>
-        </div>
-        <p class="mt-2 text-sm">
-          Provider dapat mengirim quotation untuk permintaan ini. Setelah Anda menerima quotation,
-          sistem membuat booking layanan.
-        </p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <RouterLink
-            :to="`/app/buyer/requests/${created.request.requestId}`"
-            class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary"
-          >
-            Lihat RFQ terkait
-          </RouterLink>
-          <RouterLink
-            :to="`/app/buyer/pools/${created.request.panenPoolId}`"
-            class="rounded-md border border-border px-4 py-2 text-sm font-semibold hover:border-primary"
-          >
-            Lihat PanenPool
-          </RouterLink>
-          <button
-            type="button"
-            class="rounded-md border border-border px-4 py-2 text-sm font-semibold hover:border-primary"
-            @click="startAnother"
-          >
-            Buat permintaan lain
-          </button>
-        </div>
-      </div>
-
-      <div
-        v-else
-        ref="serviceFormRef"
-        class="rounded-lg border border-border bg-surface p-4"
-      >
-        <h2 class="font-display font-bold">Request Quotation / Select Service</h2>
-        <p class="mt-1 text-sm text-muted-strong">
-          Pilih PanenPool/RFQ Anda, layanan, lokasi, jadwal, dan ruang lingkup pekerjaan. Permintaan
-          layanan akan tersimpan terhubung ke pool/RFQ dan provider ini.
-        </p>
-
-        <EmptyState
-          v-if="poolOptions.length === 0"
-          class="mt-3"
-          title="Belum ada RFQ / PanenPool"
-          description="Buat permintaan pembeli terlebih dahulu agar dapat memilih PanenPool terkait."
-        >
-          <RouterLink
-            to="/app/buyer/requests/create"
-            class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary"
-          >
-            Buat RFQ
-          </RouterLink>
-        </EmptyState>
-
-        <form v-else class="mt-4 grid gap-4 md:grid-cols-2" @submit.prevent="submitRequest">
-          <label class="space-y-1 md:col-span-2">
-            <span class="text-sm font-semibold">PanenPool / RFQ terkait</span>
-            <select
-              v-model="form.panenPoolId"
-              required
-              class="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
-            >
-              <option value="">Pilih RFQ / PanenPool</option>
-              <option v-for="pool in poolOptions" :key="pool.poolId" :value="pool.poolId">
-                {{ pool.title }} · {{ pool.commodity }} · {{ formatNumber(pool.targetQuantity) }}
-                {{ pool.unit }} · {{ pool.poolStatus }}
-              </option>
-            </select>
-            <span v-if="selectedPool" class="block text-xs text-muted-strong">
-              Tujuan {{ selectedPool.destination }} · Deadline {{ selectedPool.deadline }}
-            </span>
-          </label>
-
-          <label class="space-y-1">
-            <span class="text-sm font-semibold">Layanan provider</span>
-            <select
-              v-model="selectedOfferingId"
-              required
-              class="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
-            >
-              <option v-for="offering in provider.offerings" :key="offering.id" :value="offering.id">
-                {{ offering.serviceType }} · {{ offering.name }}
-              </option>
-            </select>
-            <span v-if="selectedOffering?.coverageAreas" class="block text-xs text-muted-strong">
-              Coverage: {{ selectedOffering.coverageAreas }}
-            </span>
-          </label>
-
-          <label class="space-y-1">
-            <span class="text-sm font-semibold">Lokasi layanan</span>
-            <input
-              v-model="form.location"
-              required
-              minlength="2"
-              maxlength="190"
-              class="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
-              placeholder="Contoh: Sleman, DI Yogyakarta"
-            />
-          </label>
-
-          <label class="space-y-1">
-            <span class="text-sm font-semibold">Jadwal kebutuhan</span>
-            <input
-              v-model="form.requiredSchedule"
-              type="date"
-              required
-              class="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm"
-            />
-          </label>
-
-          <label class="space-y-1">
-            <span class="text-sm font-semibold">Ruang lingkup pekerjaan</span>
-            <textarea
-              v-model="form.scope"
-              rows="3"
-              required
-              minlength="3"
-              maxlength="2000"
-              class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
-              placeholder="Jelaskan pekerjaan layanan yang dibutuhkan"
-            />
-          </label>
-
-          <p class="rounded-md bg-primary-soft/40 p-3 text-xs text-primary md:col-span-2">
-            Biaya layanan ditanggung Buyer dan dicatat terpisah dari harga hasil panen. Provider
-            tidak dapat melihat permintaan ini sebelum dipilih untuk kategori layanan tersebut.
-          </p>
-
-          <p
-            v-if="submitError"
-            class="rounded-lg border border-danger-soft bg-danger-soft p-3 text-sm text-danger md:col-span-2"
-          >
-            {{ submitError }}
-          </p>
-
-          <div class="md:col-span-2">
-            <button
-              type="submit"
-              :disabled="submitting || !selectedOffering"
-              class="h-11 rounded-md bg-primary px-5 text-sm font-semibold text-on-primary disabled:opacity-50"
-            >
-              {{ submitting ? 'Mengirim...' : 'Kirim permintaan layanan' }}
-            </button>
+        <div ref="serviceFormRef" class="card p-4 lg:sticky lg:top-4">
+          <div v-if="created" class="space-y-3">
+            <h2 class="font-display text-base font-bold">Permintaan terkirim</h2>
+            <p class="text-sm text-muted-strong">Mitra akan mengirim harga untuk permintaan ini.</p>
+            <RouterLink :to="`/app/buyer/requests/${created.request.requestId}?tab=services`" class="btn btn-primary w-full">
+              Lihat permintaan
+            </RouterLink>
+            <button type="button" class="btn btn-secondary w-full" @click="startAnother">Kirim lagi</button>
           </div>
-        </form>
+
+          <EmptyState v-else-if="poolOptions.length === 0" title="Belum ada permintaan">
+            <RouterLink to="/app/buyer/requests/create" class="btn btn-primary">Buat permintaan</RouterLink>
+          </EmptyState>
+
+          <form v-else class="space-y-4" @submit.prevent="confirming = true">
+            <h2 class="font-display text-base font-bold">Minta harga</h2>
+            <label class="block">
+              <span class="field-label">Permintaan terkait</span>
+              <select v-model="form.panenPoolId" required class="field-select">
+                <option value="">Pilih permintaan</option>
+                <option v-for="pool in poolOptions" :key="pool.poolId" :value="pool.poolId">{{ pool.title }}</option>
+              </select>
+              <span v-if="selectedPool" class="field-hint block">
+                {{ selectedPool.destination }}, tenggat {{ formatDate(selectedPool.deadline) }}
+              </span>
+            </label>
+            <label class="block">
+              <span class="field-label">Layanan</span>
+              <select v-model="selectedOfferingId" required class="field-select">
+                <option v-for="offering in provider.offerings" :key="offering.id" :value="offering.id">
+                  {{ offering.name }}
+                </option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="field-label">Lokasi pengerjaan layanan</span>
+              <input v-model="form.location" placeholder="Contoh: Sleman, DI Yogyakarta" required minlength="2" maxlength="190" class="field-input" />
+              <span class="field-hint block">Terisi dari alamat mitra. Ganti bila dikerjakan di tempat lain.</span>
+            </label>
+            <label class="block">
+              <span class="field-label">Jadwal</span>
+              <DateInput v-model="form.requiredSchedule" required />
+            </label>
+            <label class="block">
+              <span class="field-label">Pekerjaan yang dibutuhkan</span>
+              <textarea v-model="form.scope" placeholder="Contoh: sortir dan kemas 2.000 kg cabai" rows="3" required minlength="3" maxlength="2000" class="field-textarea" />
+              <span class="field-hint block">Biaya layanan dibayar pembeli, terpisah dari harga panen.</span>
+            </label>
+            <AppAlert v-if="submitError" tone="danger">{{ submitError }}</AppAlert>
+            <button type="submit" class="btn btn-primary w-full" :disabled="submitting || !selectedOffering">
+              {{ submitting ? 'Mengirim...' : 'Kirim permintaan' }}
+            </button>
+          </form>
+        </div>
       </div>
     </template>
 
-    <RouterLink to="/app/buyer/partners" class="inline-flex text-sm font-semibold text-primary">
-      Kembali ke direktori mitra
-    </RouterLink>
+    <ConfirmDialog
+      :open="confirming"
+      title="Kirim permintaan layanan?"
+      :message="`Permintaan akan dikirim ke ${provider?.companyName ?? 'mitra'}.`"
+      confirm-label="Kirim"
+      @confirm="submitRequest"
+      @cancel="confirming = false"
+    />
   </section>
 </template>

@@ -2,7 +2,8 @@ import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
-  plugins: [vue()],
+  // Aset publik (/images/...) dibiarkan sebagai URL; di Windows gagal bila diubah jadi import.
+  plugins: [vue({ template: { transformAssetUrls: { includeAbsolute: false } } })],
   test: {
     environment: 'jsdom',
   },

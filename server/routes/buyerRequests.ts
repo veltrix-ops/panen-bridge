@@ -8,9 +8,9 @@ import { requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
 import { db } from '../db/client'
 import {
+  buyerAddresses,
   buyerProfiles,
   buyerRequests,
-  commodities,
   groupChatMembers,
   groupChats,
   panenPools,
@@ -25,16 +25,22 @@ import {
   users,
 } from '../db/schema'
 import { getPoolSummary } from '../repositories/poolSummary'
+import { resolveSupplierRegion } from '../services/supplierRegion'
+import { resolveDeliveryAddress } from '../services/deliveryAddress'
+import { WilayahUnavailableError } from '../services/wilayah'
+import { defaultAddressLabel, deliveryAddressInputSchema, publicDestination } from '../../shared/address'
 import { getProfilePreviews } from '../repositories/profiles'
 import { getRatingSummaries } from '../repositories/ratings'
 import { listBookingSummaries } from '../repositories/bookings'
 import { listServiceRequests } from '../repositories/serviceRequests'
 import type { QuotationSummaryDto } from '../../shared/dto'
 import {
-  ACTIVE_SERVICE_ASSIGNMENT_STATUSES,
+  ACTIVE_SERVICE_ASSIGNMENT_STATUSES, EDITABLE_OFFER_STATUSES, COMMITTED_OFFER_STATUSES,
   CHAT_ELIGIBLE_OFFER_STATUSES,
 } from '../../shared/status'
-import { buildAutoServiceRequestDraft } from '../../shared/serviceRequests'
+import type { OfferChangeDto } from '../../shared/dto'
+import { buildAutoServiceRequestDraft, defaultServiceSchedule, MIN_DEADLINE_DAYS, shiftDate } from '../../shared/serviceRequests'
+import { minimumOfferFloor } from '../../shared/quantities'
 import { notImplemented } from './helpers'
 
 const provinceRegion = alias(regions, 'province_region')
@@ -67,7 +73,6 @@ export const buyerRequestRoutes = new Hono<AppEnv>()
 buyerRequestRoutes.use('*', requireRole('buyer'))
 
 buyerRequestRoutes.get('/options', async (c) => {
-  const commodityRows = await db.select().from(commodities).where(eq(commodities.isActive, true))
   const provinceRows = await db.select().from(regions).where(eq(regions.level, 'province'))
   const regencyRows = await db.select().from(regions).where(eq(regions.level, 'regency'))
   const districtRows = await db.select().from(regions).where(eq(regions.level, 'district'))
@@ -77,7 +82,6 @@ buyerRequestRoutes.get('/options', async (c) => {
     .where(eq(serviceOfferings.status, 'active'))
   return c.json({
     data: {
-      commodities: commodityRows,
       provinces: provinceRows,
       regencies: regencyRows,
       districts: districtRows,
@@ -134,7 +138,6 @@ buyerRequestRoutes.get('/', async (c) => {
       destination: buyerRequests.destination,
       deadline: buyerRequests.deadline,
       status: buyerRequests.status,
-      commodity: commodities.name,
       provinceCode: buyerRequests.regionProvinceCode,
       regencyCode: buyerRequests.regionRegencyCode,
       districtCode: buyerRequests.regionDistrictCode,
@@ -146,7 +149,6 @@ buyerRequestRoutes.get('/', async (c) => {
       intakeOpen: panenPools.intakeOpen,
     })
     .from(buyerRequests)
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .innerJoin(panenPools, eq(panenPools.buyerRequestId, buyerRequests.id))
     .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
     .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
@@ -159,8 +161,18 @@ buyerRequestRoutes.get('/', async (c) => {
   const [offerRows, assignmentRows, serviceRequestRows, quotationRows] = poolIds.length
     ? await Promise.all([
         db
-          .select({ poolId: supplierOffers.panenPoolId, status: supplierOffers.status })
+          .select({
+            poolId: supplierOffers.panenPoolId,
+            status: supplierOffers.status,
+            committedQuantity: supplierOffers.committedQuantity,
+            offerId: supplierOffers.id,
+            supplierName: supplierProfiles.supplierName,
+            offeredQuantity: supplierOffers.offeredQuantity,
+            initialQuantity: supplierOffers.initialQuantity,
+            pendingQuantity: supplierOffers.pendingQuantity,
+          })
           .from(supplierOffers)
+          .innerJoin(supplierProfiles, eq(supplierOffers.supplierProfileId, supplierProfiles.id))
           .where(inArray(supplierOffers.panenPoolId, poolIds)),
         db
           .select({
@@ -204,6 +216,24 @@ buyerRequestRoutes.get('/', async (c) => {
       bucket.pendingOfferCount += 1
     }
   }
+  const changesByPool = new Map<string, OfferChangeDto[]>()
+  for (const offer of offerRows) {
+    if (offer.pendingQuantity === null || !(EDITABLE_OFFER_STATUSES as readonly string[]).includes(offer.status)) continue
+    const list = changesByPool.get(offer.poolId) ?? []
+    list.push({
+      offerId: offer.offerId,
+      supplierName: offer.supplierName,
+      initialQuantity: offer.initialQuantity ?? offer.offeredQuantity,
+      currentQuantity: offer.offeredQuantity,
+      pendingQuantity: offer.pendingQuantity,
+    })
+    changesByPool.set(offer.poolId, list)
+  }
+  const committedByPool = new Map<string, number>()
+  for (const offer of offerRows) {
+    if (!(COMMITTED_OFFER_STATUSES as readonly string[]).includes(offer.status)) continue
+    committedByPool.set(offer.poolId, (committedByPool.get(offer.poolId) ?? 0) + offer.committedQuantity)
+  }
   for (const row of serviceRequestRows) ensurePool(row.poolId).serviceRequestCount += 1
   for (const row of quotationRows) {
     if (row.status === 'submitted') ensurePool(row.poolId).pendingQuotationCount += 1
@@ -219,20 +249,22 @@ buyerRequestRoutes.get('/', async (c) => {
       ...row,
       serviceAssignmentCount: assignmentsByRequest.get(row.id) ?? 0,
       ...ensurePool(row.poolId),
+      committedQuantity: committedByPool.get(row.poolId) ?? 0,
+      offerChanges: changesByPool.get(row.poolId) ?? [],
     })),
   })
 })
 
 const createRequestSchema = z.object({
   title: z.string().trim().min(3).max(160),
-  commodityId: z.string().uuid(),
   targetQuantity: z.number().positive(),
   minRequestQuantity: z.number().positive(),
   unit: z.string().trim().min(1).max(16),
   targetPriceMin: z.number().positive().optional(),
   targetPriceMax: z.number().positive().optional(),
   qualitySpecification: z.record(z.string(), z.string()).default({ grade: 'A' }),
-  destination: z.string().trim().min(2).max(160),
+  deliveryAddress: deliveryAddressInputSchema,
+  saveAddress: z.boolean().default(false),
   provinceCode: z.string().min(1).max(10),
   regencyCode: z.string().min(1).max(10),
   districtCode: z.string().min(1).max(10),
@@ -240,7 +272,7 @@ const createRequestSchema = z.object({
   deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   requiredServices: z.array(z.string()).default([]),
   notes: z.string().max(2000).optional(),
-  assignments: z.array(z.object({ serviceType: z.string().min(1), providerProfileId: z.string().uuid() })).default([]),
+  assignments: z.array(z.object({ serviceType: z.string().min(1), providerProfileId: z.string().uuid(), requiredSchedule: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() })).default([]),
 })
 
 buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c) => {
@@ -250,16 +282,36 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
   if (body.minRequestQuantity > body.targetQuantity) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Minimum quantity tidak boleh melebihi target quantity.' } }, 400)
   }
+  if (body.minRequestQuantity < minimumOfferFloor(body.targetQuantity)) {
+    return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Minimum penawaran minimal 5% dari target.' } }, 400)
+  }
+  if (body.deadline < shiftDate(new Date().toISOString().slice(0, 10), MIN_DEADLINE_DAYS)) {
+    return c.json({ error: { code: 'VALIDATION_ERROR', message: `tenggat minimal H-${MIN_DEADLINE_DAYS} dari hari ini.` } }, 400)
+  }
+  if (body.assignments.some((item) => item.requiredSchedule && item.requiredSchedule > body.deadline)) {
+    return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Jadwal layanan tidak boleh melewati tenggat request.' } }, 400)
+  }
   if (body.targetPriceMin && body.targetPriceMax && body.targetPriceMin > body.targetPriceMax) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Target harga minimum tidak boleh melebihi maksimum.' } }, 400)
   }
 
-  const province = await db.select().from(regions).where(and(eq(regions.code, body.provinceCode), eq(regions.level, 'province'))).limit(1)
-  const regency = await db.select().from(regions).where(and(eq(regions.code, body.regencyCode), eq(regions.level, 'regency'), eq(regions.parentCode, body.provinceCode))).limit(1)
-  const district = await db.select().from(regions).where(and(eq(regions.code, body.districtCode), eq(regions.level, 'district'), eq(regions.parentCode, body.regencyCode))).limit(1)
-  if (!province[0] || !regency[0] || !district[0]) {
+  let deliveryAddress
+  let supplierRegion
+  try {
+    supplierRegion = await resolveSupplierRegion(body.provinceCode, body.regencyCode, body.districtCode)
+    deliveryAddress = await resolveDeliveryAddress(body.deliveryAddress)
+  } catch (error) {
+    if (!(error instanceof WilayahUnavailableError)) throw error
+    return c.json({ error: { code: 'WILAYAH_UNAVAILABLE', message: error.message } }, 502)
+  }
+  if (!supplierRegion) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Relasi provinsi, kabupaten, dan kecamatan tidak valid.' } }, 400)
   }
+  const [province, regency, district] = supplierRegion
+  if (!deliveryAddress) {
+    return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Wilayah alamat pengiriman tidak valid.' } }, 400)
+  }
+  const destination = publicDestination(deliveryAddress)
 
   if (body.useServiceProvider && body.assignments.length === 0) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Pilih minimal satu Service Provider.' } }, 400)
@@ -319,17 +371,17 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
     const requestRows = await tx.insert(buyerRequests).values({
       buyerProfileId: profile[0].id,
       title: body.title,
-      commodityId: body.commodityId,
       targetQuantity: body.targetQuantity,
       minRequestQuantity: body.minRequestQuantity,
       unit: body.unit,
       targetPriceMin: body.targetPriceMin,
       targetPriceMax: body.targetPriceMax,
       qualitySpecification: body.qualitySpecification,
-      destination: body.destination,
-      regionProvinceCode: body.provinceCode,
-      regionRegencyCode: body.regencyCode,
-      regionDistrictCode: body.districtCode,
+      destination,
+      deliveryAddress,
+      regionProvinceCode: province.code,
+      regionRegencyCode: regency.code,
+      regionDistrictCode: district.code,
       useServiceProvider: body.useServiceProvider,
       deadline: body.deadline,
       requiredServices,
@@ -359,10 +411,13 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
         serviceType: assignment.serviceType,
         targetQuantity: body.targetQuantity,
         unit: body.unit,
-        destination: body.destination,
-        regionNames: [district[0]?.name, regency[0]?.name, province[0]?.name],
+        destination,
+        regionNames: [district.name, regency.name, province.name],
         notes: body.notes,
         deadline: body.deadline,
+        requiredSchedule:
+          assignment.requiredSchedule ??
+          defaultServiceSchedule(body.deadline, assignment.serviceType, new Date().toISOString().slice(0, 10)),
       })
       await tx.insert(serviceRequests).values({
         panenPoolId: poolId,
@@ -372,6 +427,19 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
         requiredSchedule: draft.requiredSchedule,
         scope: draft.scope,
         status: 'requested',
+      })
+    }
+    if (body.saveAddress) {
+      const [existing] = await tx
+        .select({ id: buyerAddresses.id })
+        .from(buyerAddresses)
+        .where(eq(buyerAddresses.buyerProfileId, profile[0].id))
+        .limit(1)
+      await tx.insert(buyerAddresses).values({
+        buyerProfileId: profile[0].id,
+        label: defaultAddressLabel(deliveryAddress),
+        address: deliveryAddress,
+        isDefault: !existing,
       })
     }
     return { requestId, poolId }

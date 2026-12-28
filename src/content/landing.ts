@@ -27,15 +27,15 @@ export interface FaqItem {
 export const content = {
   brand: {
     name: 'PanenBridge',
-    tagline: 'Connecting Local Harvests to Global Opportunities.',
+    tagline: 'Panen Bersama, Tumbuh Merata.',
   },
   nav: {
     ariaLabel: 'Navigasi utama',
     items: [
-      { label: 'Modul', href: '#ecosystem' },
-      { label: 'Cara kerja', href: '#how-it-works' },
-      { label: 'Untuk siapa', href: '#audiences' },
-      { label: 'Transparansi', href: '#trust' },
+      { label: 'Beranda', href: '#top' },
+      { label: 'Tentang', href: '#problem' },
+      { label: 'Fitur', href: '#ecosystem' },
+      { label: 'Cara Kerja', href: '#how-it-works' },
       { label: 'FAQ', href: '#faq' },
     ] satisfies NavItem[],
     cta: 'Join PanenBridge',
@@ -44,32 +44,20 @@ export const content = {
     menuClose: 'Tutup menu',
   },
   hero: {
-    eyebrow: 'Connecting Local Harvests to Global Opportunities.',
-    h1: 'Gabungkan pasokan dari banyak pemasok lokal. Lihat kualitas per batch.',
-    sub: 'PanenBridge adalah jaringan B2B yang membantu pembeli menggabungkan komitmen beberapa pemasok, memantau apa yang benar-benar diterima dan lolos pemeriksaan kualitas, serta menemukan mitra layanan pascapanen — dalam satu alur kerja.',
-    ctaPrimary: 'Join PanenBridge',
-    ctaSecondary: 'Lihat cara kerjanya',
-    micro: 'Untuk pembeli, pemasok hasil pertanian, dan mitra layanan.',
-    panel: {
-      title: 'Progres pool',
-      subtitle: 'Permintaan pembeli · Cabai merah · Tujuan Singapura',
-      targetLabel: 'Target',
-      metricsCaption:
-        'Tiga angka dicatat terpisah. Committed tidak berarti received, dan received tidak berarti lolos QC.',
-      tableCaption: 'Kontribusi pemasok pada pool demo',
-      columns: {
-        supplier: 'Pemasok',
-        offered: 'Ditawarkan',
-        received: 'Diterima',
-        passed: 'Lolos QC',
-        status: 'Status',
-      },
-    },
+    h1: 'Menjembatani Panen Lokal ke Peluang',
+    h1Accent: 'yang Lebih Besar.',
+    sub: 'PanenBridge mempertemukan petani, kelompok tani, mitra layanan, dan pembeli dalam satu ekosistem pertanian yang terhubung.',
+    ctaPrimary: 'Jelajahi Ekosistem',
+    stats: [
+      { count: 2800, suffix: '+ Ton', label: 'Total Data Komitmen' },
+      { count: 1500, suffix: '+', label: 'Pengguna Aktif' },
+      { count: 2500, suffix: '+', label: 'Kecamatan Terjangkau' },
+    ],
   },
   problem: {
     eyebrow: 'Masalah',
     h2: 'Menyediakan hasil pertanian dalam volume besar lebih sulit dari kelihatannya.',
-    lead: 'Tantangan berikut adalah hipotesis yang dirancang untuk dijawab PanenBridge.',
+    lead: 'Tiga hambatan yang ingin dijawab PanenBridge.',
     cards: [
       {
         title: 'Pasokan terfragmentasi',
@@ -88,7 +76,7 @@ export const content = {
   ecosystem: {
     eyebrow: 'Ekosistem',
     h2: 'Satu alur kerja terhubung, tiga modul.',
-    lead: 'Setiap modul menjawab satu pertanyaan yang muncul di setiap pembelian.',
+    lead: 'Tiga modul, satu alur dari permintaan hingga pemenuhan.',
     modules: [
       {
         name: 'PanenPool',
@@ -121,107 +109,51 @@ export const content = {
         ],
       },
     ],
-    connector: 'Pool → Prove → Partner. Keluaran setiap langkah menjadi masukan langkah berikutnya.',
     link: 'Lihat penerapannya di alur kerja',
   },
   howItWorks: {
     eyebrow: 'Cara kerja',
     h2: 'Dari satu permintaan menjadi pasokan yang terperiksa.',
-    lead: 'Telusuri contoh ilustratif: 2.000 kg cabai merah untuk Singapura. Seluruh angka adalah data demo, bukan hasil nyata.',
-    stepperLabel: 'Langkah alur kerja',
-    previous: 'Sebelumnya',
-    next: 'Berikutnya',
-    stepLabel: 'Langkah',
-    metrics: {
-      committed: { short: 'Committed', label: 'Committed (dikomitmenkan)' },
-      received: { short: 'Received', label: 'Received (diterima)' },
-      qcPassed: { short: 'QC-Passed', label: 'QC-Passed (lolos QC)' },
-      targetOf: 'dari target',
-    },
-    metricCaption:
-      'Committed, received, dan QC-passed dicatat terpisah — satu angka tidak menyiratkan angka lainnya.',
-    steps: [
+    lead: 'Contoh ilustratif: 1.000 kg cabai dari dua petani.',
+    journey: [
       {
-        title: 'Pembeli membuat permintaan',
-        body: 'Pembeli menentukan komoditas, volume, spesifikasi mutu, tujuan, dan layanan yang dibutuhkan.',
-        detail: 'Cabai merah · target 2.000 kg · tujuan Singapura · layanan: QC, hub pengumpulan, pengemasan',
+        title: 'Satu permintaan, banyak petani.',
+        body: 'Pembeli mengajukan permintaan cabai segar, lengkap dengan mutu dan tujuan pengiriman.',
+        figure: '1.000 kg diminta',
       },
       {
-        title: 'Pemasok berkontribusi',
-        body: 'Beberapa pemasok mengajukan kontribusi. Penawaran yang masih tertunda belum dihitung sebagai komitmen.',
-        detail: 'Penawaran 500, 700, dan 800 kg dari Pemasok A, B, dan C',
+        title: 'Petani A menyanggupi 600 kg.',
+        body: 'Setelah penawarannya diterima, Petani A memuat cabai ke pickup dan berangkat ke titik kumpul.',
+        figure: '600 kg',
       },
       {
-        title: 'Layanan mendukung pemenuhan',
-        body: 'Batch diterima di hub pengumpulan. Penyedia layanan dipilih oleh pembeli.',
-        detail: 'Seluruh batch diterima di hub pengumpulan',
+        title: 'Petani B melengkapi sisanya.',
+        body: 'Kedua pickup menuju titik kumpul. Muatannya tetap tercatat atas nama masing-masing petani.',
+        figure: '+ 400 kg',
       },
       {
-        title: 'Batch diperiksa',
-        body: 'Setiap batch diperiksa terhadap spesifikasi mutu pembeli, lalu hasilnya dicatat per batch.',
-        detail: '180 kg ditolak · tingkat lolos 91%',
+        title: 'Diperiksa, lalu disatukan.',
+        body: 'Mitra pengumpul memeriksa mutu tiap muatan, menyatukan yang lolos, dan mengirimnya dengan satu truk.',
+        figure: '600 + 400 = 1.000 kg',
       },
       {
-        title: 'Pembeli meninjau hasil',
-        body: 'Pembeli melihat hasil per batch. Kekurangan terhadap target dapat ditindaklanjuti dengan membuka kembali penerimaan.',
-        detail: 'Kekurangan 180 kg terhadap target · penerimaan dapat dibuka kembali',
+        title: 'Seribu kilogram sampai.',
+        body: 'Pembeli menerima kiriman di gudangnya dan tetap bisa menelusuri asal setiap muatan.',
+        figure: '1.000 kg diterima',
       },
     ],
-  },
-  preview: {
-    eyebrow: 'Pratinjau produk',
-    h2: 'Seperti apa bentuknya di dalam aplikasi.',
-    lead: 'Tiga panel berikut adalah ilustrasi statis, bukan tangkapan layar aplikasi yang berjalan.',
-    panels: {
-      pool: {
-        title: 'PanenPool',
-        subtitle: 'Progres pool dan kontribusi pemasok',
-      },
-      proof: {
-        title: 'PanenProof',
-        subtitle: 'Catatan pemeriksaan per batch',
-      },
-      partner: {
-        title: 'PanenPartner',
-        subtitle: 'Kartu mitra layanan',
-      },
-    },
-    proofColumns: {
-      batch: 'Batch',
-      supplier: 'Pemasok',
-      received: 'Diterima',
-      passed: 'Lolos',
-      rejected: 'Ditolak',
-      result: 'Hasil',
-    },
-    proofDisclaimer:
-      'Catatan inspeksi operasional — bukan sertifikat ekspor atau sertifikasi fitosanitari.',
-    partnerCard: {
-      name: 'Mitra layanan contoh',
-      type: 'Hub pengumpulan & QC',
-      location: 'Sleman, DI Yogyakarta',
-      servicesLabel: 'Layanan',
-      services: 'QC, hub pengumpulan, pengemasan',
-      coverageLabel: 'Cakupan',
-      coverage: 'DI Yogyakarta dan sekitarnya',
-      capacityLabel: 'Kapasitas',
-      capacity: '1.200 kg per hari',
-      verificationLabel: 'Verifikasi',
-      verification: 'Dalam peninjauan',
-      ratingNote: 'Kartu ini tidak menampilkan rating karena belum ada transaksi.',
-    },
   },
   audiences: {
     eyebrow: 'Untuk siapa',
     h2: 'Dirancang untuk setiap sisi rantai pasok.',
-    lead: 'Pilih peran Anda untuk melihat apa yang berubah.',
+    lead: 'Pilih peran Anda untuk melihat alurnya.',
     tabsLabel: 'Pilih peran',
     flowLabel: 'Alur Anda',
     tabs: [
       {
         id: 'buyer',
         label: 'Pembeli',
-        headline: 'Sumber pasokan lebih dari satu pemasok — tetap dalam kendali.',
+        headline: 'Sumber pasokan lebih dari satu pemasok dan tetap dalam kendali.',
         benefits: [
           'Ajukan satu permintaan, lalu gabungkan kontribusi beberapa pemasok.',
           'Lihat volume committed, received, dan QC-passed sebagai angka terpisah.',
@@ -256,60 +188,40 @@ export const content = {
       },
     ] satisfies AudienceTab[],
   },
-  trust: {
-    eyebrow: 'Transparansi',
-    h2: 'Dirancang untuk transparansi, bukan klaim berlebihan.',
-    lead: 'Kepercayaan di sini berasal dari cara kerja yang bisa diperiksa, bukan dari angka pemasaran.',
-    principles: [
-      {
-        title: 'Contoh selalu diberi label',
-        body: 'Setiap angka pada halaman ini adalah data demo dan ditandai sebagai pratinjau ilustratif.',
-      },
-      {
-        title: 'PanenProof bukan sertifikat',
-        body: 'Catatan PanenProof adalah catatan inspeksi operasional, bukan sertifikat ekspor atau sertifikasi fitosanitari.',
-      },
-      {
-        title: 'Verifikasi bukan rating',
-        body: 'Status verifikasi dan rating adalah dua hal terpisah. Rating tinggi tidak pernah menggantikan verifikasi.',
-      },
-      {
-        title: 'Pembeli tetap memutuskan',
-        body: 'Pemasok dan mitra layanan tidak disetujui otomatis; pembeli mengambil keputusan akhir.',
-      },
-    ] satisfies ContentCard[],
-    panelTitle: 'Apa itu PanenProof — dan apa yang bukan',
-    isTitle: 'Catatan ini',
-    is: [
-      'Catatan inspeksi operasional per batch.',
-      'Menyimpan asal, kuantitas diterima, dan hasil pemeriksaan.',
-      'Mengacu pada spesifikasi mutu yang disepakati pembeli.',
-    ],
-    isNotTitle: 'Bukan',
-    isNot: [
-      'Bukan sertifikat ekspor.',
-      'Bukan sertifikasi fitosanitari.',
-      'Bukan jaminan kepatuhan regulasi.',
-    ],
-    disclaimerOriginal:
-      'PanenProof records are operational inspection records. They are not export certificates or phytosanitary certification.',
-    verificationNote: 'Verification status and ratings are separate.',
-  },
-  commodities: {
-    eyebrow: 'Komoditas',
-    h2: 'Fokus awal: cabai merah.',
-    lead: 'Cakupan komoditas tumbuh berdasarkan kemitraan yang dikonfirmasi. Kami hanya menampilkan yang sudah disepakati.',
-    card: {
-      name: 'Cabai merah',
-      badge: 'Fokus awal',
-      body: 'Contoh skenario pada halaman ini menggunakan cabai merah dengan tujuan Singapura.',
+  conversation: {
+    h2: 'Bisnis tani lebih mudah, dari permintaan sampai pengiriman',
+    chat: {
+      title: 'Ajukan sekali, petani menanggapi',
+      lead: 'Tulis kebutuhan Anda, terima penawaran dari petani, lalu sepakati detailnya dalam satu percakapan.',
+      steps: [
+        { title: 'Ajukan permintaan', body: 'Isi komoditas, jumlah, mutu, dan tujuan.' },
+        { title: 'Pilih penawaran', body: 'Beberapa petani dapat mengisi satu permintaan.' },
+        { title: 'Sepakati dan terima', body: 'Atur jadwal kirim, lalu pantau sampai tiba.' },
+      ],
+      cta: 'Join PanenBridge',
+      group: 'Kelompok Tani Sumber Makmur',
+      members: 'Petani A, Petani B, Petani C, Petani...',
     },
-    note: 'Komoditas lain akan ditampilkan setelah dikonfirmasi bersama mitra. Tidak ada harga atau stok yang ditampilkan.',
+    orders: {
+      title: 'Kelola pesanan lebih mudah',
+      lead: 'Pantau penawaran, pesanan, dan pengiriman tanpa harus bertanya berulang kali.',
+      items: [
+        { title: 'Penawaran diterima', body: 'Pemasok menyetujui harga Anda' },
+        { title: 'Pesanan dikirim', body: 'Sayuran segar sedang menuju alamat Anda' },
+      ],
+    },
+    partners: {
+      title: 'Mitra yang jelas',
+      lead: 'Kenali profil pemasok terverifikasi sebelum bertransaksi, dengan data percakapan yang terjaga.',
+    },
   },
   faq: {
+    asideCta: 'Tanya lewat WhatsApp',
+    // Ganti 62XXX dengan nomor WhatsApp tujuan (format internasional, tanpa +, spasi, atau 0 di depan).
+    whatsappUrl: 'https://wa.me/6285868080278?text=Halo%2C%20saya%20ingin%20bertanya%20lebih%20lanjut.',
     eyebrow: 'FAQ',
     h2: 'Pertanyaan yang sering muncul.',
-    lead: 'Jawaban singkat, tanpa klaim yang belum bisa dibuktikan.',
+    lead: 'Jawaban singkat, tanpa klaim yang belum terbukti.',
     items: [
       {
         question: 'Apa itu PanenBridge?',
@@ -334,27 +246,7 @@ export const content = {
       {
         question: 'Apa arti committed, received, dan QC-passed?',
         answer:
-          'Tiga angka terpisah: jumlah yang dikomitmenkan, jumlah yang benar-benar diterima di hub, dan jumlah yang lolos pemeriksaan. Pada contoh halaman ini 2.000 kg committed, 2.000 kg received, dan 1.820 kg lolos QC.',
-      },
-      {
-        question: 'Apakah PanenProof sertifikat ekspor?',
-        answer:
-          'Tidak. PanenProof adalah catatan inspeksi operasional, bukan sertifikat ekspor atau sertifikasi fitosanitari, dan bukan jaminan kepatuhan regulasi.',
-      },
-      {
-        question: 'Apakah rating tinggi berarti mitra sudah terakreditasi?',
-        answer:
-          'Tidak. Rating mencerminkan pengalaman transaksi, sedangkan verifikasi dan kualifikasi diperiksa terpisah oleh tim platform.',
-      },
-      {
-        question: 'Apakah platform ini sudah berjalan? Berapa biayanya?',
-        answer:
-          'Halaman ini menampilkan konsep tahap awal dan seluruh contoh bersifat ilustratif. Model harga serta ketersediaan layanan belum ditetapkan.',
-      },
-      {
-        question: 'Bagaimana cara ikut serta?',
-        answer:
-          'Isi formulir minat di bagian akhir halaman. Saat ini formulir berjalan dalam mode demo sehingga isian belum dikirim ke mana pun.',
+          'Tiga angka terpisah: jumlah yang dikomitmenkan, jumlah yang benar-benar diterima di hub, dan jumlah yang lolos pemeriksaan. Pada contoh halaman ini 1.000 kg committed, 1.000 kg received, dan 1.000 kg lolos QC.',
       },
     ] satisfies FaqItem[],
   },
@@ -403,7 +295,15 @@ export const content = {
   footer: {
     navLabel: 'Navigasi footer',
     contactTitle: 'Kontak',
-    contactBody: 'Kanal kontak resmi belum ditetapkan untuk konsep ini.',
+    navTitle: 'Jelajahi',
+    contactBody: 'Ada pertanyaan? Hubungi kami.',
+    // Ganti tautan Instagram, TikTok, dan alamat email dengan akun resmi.
+    socials: [
+      { id: 'whatsapp', label: 'WhatsApp', href: 'https://wa.me/6285868080278' },
+      { id: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/' },
+      { id: 'email', label: 'Email', href: 'mailto:' },
+      { id: 'tiktok', label: 'TikTok', href: 'https://www.tiktok.com/' },
+    ],
     statusNote: 'Konsep tahap awal — seluruh contoh pada halaman ini bersifat ilustratif.',
     copyright: '© 2026 PanenBridge. Semua angka pada halaman ini adalah data demo.',
   },

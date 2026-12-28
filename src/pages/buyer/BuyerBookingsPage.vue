@@ -5,10 +5,11 @@ import type { ServiceBookingSummaryDto } from '../../../shared/dto'
 import { BOOKING_STATUS, statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatMoney } from '../../lib/format'
-import AppSelect from '../../components/ui/AppSelect.vue'
-import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
+import { TONE_CARD } from '../../lib/tone'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
 const rows = ref<ServiceBookingSummaryDto[]>([])
@@ -39,76 +40,43 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <PageHeader
-      eyebrow="PanenPartner"
-      title="Booking layanan"
-      description="Booking dibuat otomatis saat Anda menerima quotation Service Provider. Biaya layanan terpisah dari harga hasil panen."
-    >
-      <template #meta>
-        <DemoTag label="Demo data" />
+  <section class="space-y-4">
+    <PageHeader title="Booking">
+      <template #actions>
+        <select v-model="status" aria-label="Filter status" class="field-select !w-auto">
+          <option value="">Semua status</option>
+          <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
       </template>
     </PageHeader>
 
-    <div class="max-w-xs">
-      <AppSelect
-        id="buyer-booking-status"
-        v-model="status"
-        label="Filter status"
-        placeholder="Semua status"
-        :options="statusOptions"
-      />
-    </div>
-
-    <p
-      v-if="loading"
-      class="rounded-lg border border-border bg-surface p-5 text-sm text-muted-strong"
-    >
-      Memuat booking...
-    </p>
-    <p
-      v-else-if="error"
-      class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger"
-    >
-      {{ error }}
-    </p>
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="rows.length === 0"
-      title="Belum ada booking"
-      description="Terima quotation dari mitra layanan untuk membuat booking pertama Anda."
+      :title="status ? 'Tidak ada booking dengan status ini' : 'Belum ada booking'"
+      :description="status ? '' : 'Booking dibuat saat Anda menerima harga dari mitra.'"
     >
-      <RouterLink
-        to="/app/buyer/partners"
-        class="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary"
-      >
-        Cari mitra layanan
-      </RouterLink>
+      <button v-if="status" type="button" class="btn btn-secondary" @click="status = ''">Lihat semua</button>
+      <RouterLink v-else to="/app/buyer/partners" class="btn btn-primary">Cari mitra</RouterLink>
     </EmptyState>
-    <div v-else class="grid gap-3">
+    <div v-else class="grid gap-3 md:grid-cols-2">
       <RouterLink
         v-for="row in rows"
         :key="row.id"
         :to="`/app/buyer/bookings/${row.id}`"
-        class="rounded-lg border border-border bg-surface p-4 hover:border-primary"
+        class="rounded-xl border p-4 transition-colors hover:border-primary"
+        :class="TONE_CARD[statusMeta('booking', row.status).tone]"
       >
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="text-xs font-semibold tracking-wide text-primary uppercase">
-              {{ row.serviceType }}
-            </p>
-            <h2 class="mt-1 font-display text-lg font-bold">{{ row.providerName }}</h2>
-            <p class="mt-1 text-sm text-muted-strong">
-              {{ row.requestTitle }} · {{ row.commodity }} · {{ row.targetQuantity }} {{ row.unit }}
-            </p>
-          </div>
+        <div class="flex items-start justify-between gap-3">
+          <h2 class="font-display text-base font-bold">{{ row.providerName }}</h2>
           <StatusBadge v-bind="statusMeta('booking', row.status)" />
         </div>
-        <div class="mt-3 grid gap-1 text-sm text-muted-strong sm:grid-cols-2">
-          <p>Jadwal: {{ formatDate(row.schedule) }}</p>
-          <p>Nilai layanan: {{ formatMoney(row.quotationPrice, row.currency) }}</p>
-          <p>Lokasi: {{ row.location }}</p>
-          <p v-if="row.paymentStatus">Pembayaran: {{ row.paymentStatus }}</p>
-        </div>
+        <p class="text-sm text-muted-strong">{{ row.serviceType }}, {{ formatDate(row.schedule) }}</p>
+        <p class="mt-3 font-display text-lg font-bold tabular-nums">
+          {{ formatMoney(row.quotationPrice, row.currency) }}
+        </p>
+        <p class="text-sm text-muted">{{ row.requestTitle }}</p>
       </RouterLink>
     </div>
   </section>

@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import { requireAuth } from '../middleware/auth'
 import type { AppEnv } from '../types'
 import { db } from '../db/client'
@@ -79,8 +79,16 @@ groupChatRoutes.get('/', async (c) => {
       .where(eq(groupChatMessages.chatId, chat.id))
       .orderBy(desc(groupChatMessages.createdAt))
       .limit(1)
+    /** Waktu pesan dari anggota lain; browser menghitung yang belum dilihat. */
+    const incoming = await db
+      .select({ createdAt: groupChatMessages.createdAt })
+      .from(groupChatMessages)
+      .where(and(eq(groupChatMessages.chatId, chat.id), ne(groupChatMessages.senderUserId, user.id)))
+      .orderBy(desc(groupChatMessages.createdAt))
+      .limit(100)
     data.push({
       ...chat,
+      incomingAt: incoming.map((row) => row.createdAt),
       counterpart: counterpartLabel(members, user.id),
       members,
       lastMessage: lastMessages[0]?.body ?? null,

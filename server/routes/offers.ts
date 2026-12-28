@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { requireAuth, requireRole } from '../middleware/auth'
 import type { AppEnv } from '../types'
@@ -7,12 +7,13 @@ import { db } from '../db/client'
 import {
   buyerProfiles,
   buyerRequests,
-  commodities,
   panenPools,
   supplierOffers,
   supplierProfiles,
+  supplyBatches,
 } from '../db/schema'
 import { computeCommitmentOutcome, isPositiveQuantity, sumCommitted } from '../../shared/quantities'
+import { COMMITTED_OFFER_STATUSES, EDITABLE_OFFER_STATUSES } from '../../shared/status'
 
 /**
  * Fase 4 - keputusan buyer atas offer dan konfirmasi supplier.
@@ -52,6 +53,14 @@ offerRoutes.get('/my', requireRole('supplier'), async (c) => {
       committedQuantity: supplierOffers.committedQuantity,
       proposedPrice: supplierOffers.proposedPrice,
       rejectionReason: supplierOffers.rejectionReason,
+      initialQuantity: supplierOffers.initialQuantity,
+      pendingQuantity: supplierOffers.pendingQuantity,
+      pendingPrice: supplierOffers.pendingPrice,
+      changeDecision: supplierOffers.changeDecision,
+      targetQuantity: buyerRequests.targetQuantity,
+      deadline: buyerRequests.deadline,
+      minRequestQuantity: buyerRequests.minRequestQuantity,
+      batchCount: sql<number>`(select count(*) from ${supplyBatches} where ${supplyBatches.supplierOfferId} = ${supplierOffers.id})`.mapWith(Number),
       availabilityDate: supplierOffers.availabilityDate,
       poolId: supplierOffers.panenPoolId,
       requestId: buyerRequests.id,
@@ -59,20 +68,18 @@ offerRoutes.get('/my', requireRole('supplier'), async (c) => {
       intakeOpen: panenPools.intakeOpen,
       requestStatus: buyerRequests.status,
       title: buyerRequests.title,
-      commodity: commodities.name,
       unit: buyerRequests.unit,
     })
     .from(supplierOffers)
     .innerJoin(panenPools, eq(supplierOffers.panenPoolId, panenPools.id))
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .where(eq(supplierOffers.supplierProfileId, profile[0].id))
   return c.json({ data: rows })
 })
 
 async function acceptOffer(c: Context<AppEnv>) {
   const offerId = c.req.param('id')
-  if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Offer tidak ditemukan.' } }, 404)
+  if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Kontribusi tidak ditemukan.' } }, 404)
 
   const buyerProfile = await db
     .select()
@@ -90,7 +97,7 @@ async function acceptOffer(c: Context<AppEnv>) {
         .from(supplierOffers)
         .where(eq(supplierOffers.id, offerId))
         .limit(1)
-      if (!initial[0]) throw new HttpError(404, 'NOT_FOUND', 'Offer tidak ditemukan.')
+      if (!initial[0]) throw new HttpError(404, 'NOT_FOUND', 'Kontribusi tidak ditemukan.')
 
       const poolRows = await tx
         .select()
@@ -108,7 +115,7 @@ async function acceptOffer(c: Context<AppEnv>) {
         .limit(1)
         .for('update')
       const offer = offerRows[0]
-      if (!offer) throw new HttpError(404, 'NOT_FOUND', 'Offer tidak ditemukan.')
+      if (!offer) throw new HttpError(404, 'NOT_FOUND', 'Kontribusi tidak ditemukan.')
 
       const requestRows = await tx
         .select()
@@ -120,7 +127,7 @@ async function acceptOffer(c: Context<AppEnv>) {
       if (!request) throw new HttpError(404, 'NOT_FOUND', 'Permintaan tidak ditemukan.')
 
       if (request.buyerProfileId !== buyerProfile[0].id) {
-        throw new HttpError(403, 'FORBIDDEN', 'Offer bukan milik permintaan buyer ini.')
+        throw new HttpError(403, 'FORBIDDEN', 'Kontribusi bukan milik permintaan buyer ini.')
       }
       if (pool.closedAt) {
         throw new HttpError(
@@ -130,16 +137,16 @@ async function acceptOffer(c: Context<AppEnv>) {
         )
       }
       if (!isPositiveQuantity(offer.offeredQuantity)) {
-        throw new HttpError(409, 'INVALID_QUANTITY', 'Kuantitas offer tidak valid.')
+        throw new HttpError(409, 'INVALID_QUANTITY', 'Jumlah kontribusi tidak valid.')
       }
       if (offer.status === 'rejected' || offer.status === 'cancelled' || offer.status === 'failed') {
-        throw new HttpError(409, 'INVALID_STATUS', 'Offer sudah ditolak atau dibatalkan.')
+        throw new HttpError(409, 'INVALID_STATUS', 'Kontribusi sudah ditolak atau dibatalkan.')
       }
       if (offer.status !== 'submitted' && offer.status !== 'pending_approval') {
-        throw new HttpError(409, 'INVALID_STATUS', 'Offer sudah diproses.')
+        throw new HttpError(409, 'INVALID_STATUS', 'Kontribusi sudah diproses.')
       }
       if (request.status !== 'open' && request.status !== 'partially_fulfilled') {
-        throw new HttpError(409, 'REQUEST_NOT_OPEN', 'Permintaan sudah tidak menerima offer.')
+        throw new HttpError(409, 'REQUEST_NOT_OPEN', 'Permintaan sudah tidak menerima kontribusi.')
       }
       if (!pool.intakeOpen || ['target_reached', 'intake_closed', 'completed', 'cancelled'].includes(pool.status)) {
         throw new HttpError(409, 'POOL_CLOSED', 'PanenPool sudah tutup untuk penawaran.')
@@ -160,7 +167,7 @@ async function acceptOffer(c: Context<AppEnv>) {
 
 async function rejectOffer(c: Context<AppEnv>) {
   const offerId = c.req.param('id')
-  if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Offer tidak ditemukan.' } }, 404)
+  if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Kontribusi tidak ditemukan.' } }, 404)
 
   const body = (await c.req.json().catch(() => null)) as { reason?: unknown } | null
   if (body?.reason !== undefined && body?.reason !== null && typeof body.reason !== 'string') {
@@ -190,7 +197,7 @@ async function rejectOffer(c: Context<AppEnv>) {
         .from(supplierOffers)
         .where(eq(supplierOffers.id, offerId))
         .limit(1)
-      if (!initial[0]) throw new HttpError(404, 'NOT_FOUND', 'Offer tidak ditemukan.')
+      if (!initial[0]) throw new HttpError(404, 'NOT_FOUND', 'Kontribusi tidak ditemukan.')
 
       const poolRows = await tx
         .select()
@@ -208,7 +215,7 @@ async function rejectOffer(c: Context<AppEnv>) {
         .limit(1)
         .for('update')
       const offer = offerRows[0]
-      if (!offer) throw new HttpError(404, 'NOT_FOUND', 'Offer tidak ditemukan.')
+      if (!offer) throw new HttpError(404, 'NOT_FOUND', 'Kontribusi tidak ditemukan.')
 
       const requestRows = await tx
         .select()
@@ -220,7 +227,7 @@ async function rejectOffer(c: Context<AppEnv>) {
       if (!request) throw new HttpError(404, 'NOT_FOUND', 'Permintaan tidak ditemukan.')
 
       if (request.buyerProfileId !== buyerProfile[0].id) {
-        throw new HttpError(403, 'FORBIDDEN', 'Offer bukan milik permintaan buyer ini.')
+        throw new HttpError(403, 'FORBIDDEN', 'Kontribusi bukan milik permintaan buyer ini.')
       }
       if (pool.closedAt) {
         throw new HttpError(
@@ -230,13 +237,13 @@ async function rejectOffer(c: Context<AppEnv>) {
         )
       }
       if (offer.status === 'committed' || offer.status === 'received' || offer.status === 'harvesting' || offer.status === 'ready_for_pickup' || offer.status === 'partially_received') {
-        throw new HttpError(409, 'INVALID_STATUS', 'Offer yang sudah dikonfirmasi tidak dapat ditolak.')
+        throw new HttpError(409, 'INVALID_STATUS', 'Kontribusi yang sudah dikonfirmasi tidak dapat ditolak.')
       }
       if (offer.status === 'rejected') {
-        throw new HttpError(409, 'INVALID_STATUS', 'Offer sudah ditolak.')
+        throw new HttpError(409, 'INVALID_STATUS', 'Kontribusi sudah ditolak.')
       }
       if (offer.status === 'cancelled' || offer.status === 'failed') {
-        throw new HttpError(409, 'INVALID_STATUS', 'Offer sudah tidak aktif.')
+        throw new HttpError(409, 'INVALID_STATUS', 'Kontribusi sudah tidak aktif.')
       }
 
       await tx
@@ -246,6 +253,8 @@ async function rejectOffer(c: Context<AppEnv>) {
           acceptedQuantity: null,
           committedQuantity: 0,
           rejectionReason: rejectionReason || null,
+          pendingQuantity: null,
+          pendingPrice: null,
         })
         .where(and(eq(supplierOffers.id, offerId), eq(supplierOffers.status, offer.status)))
 
@@ -259,7 +268,7 @@ async function rejectOffer(c: Context<AppEnv>) {
 
 async function confirmCommitment(c: Context<AppEnv>) {
   const offerId = c.req.param('id')
-  if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Offer tidak ditemukan.' } }, 404)
+  if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Kontribusi tidak ditemukan.' } }, 404)
 
   const profileRows = await db
     .select()
@@ -267,7 +276,7 @@ async function confirmCommitment(c: Context<AppEnv>) {
     .where(eq(supplierProfiles.userId, c.get('user')!.id))
     .limit(1)
   if (!profileRows[0]) {
-    return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil supplier tidak ditemukan.' } }, 404)
+    return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil pemasok tidak ditemukan.' } }, 404)
   }
   const supplierProfile = profileRows[0]
 
@@ -278,7 +287,7 @@ async function confirmCommitment(c: Context<AppEnv>) {
         .from(supplierOffers)
         .where(eq(supplierOffers.id, offerId))
         .limit(1)
-      if (!initial[0]) throw new HttpError(404, 'NOT_FOUND', 'Offer tidak ditemukan.')
+      if (!initial[0]) throw new HttpError(404, 'NOT_FOUND', 'Kontribusi tidak ditemukan.')
 
       const poolRows = await tx
         .select()
@@ -305,10 +314,10 @@ async function confirmCommitment(c: Context<AppEnv>) {
         .limit(1)
         .for('update')
       const offer = offerRows[0]
-      if (!offer) throw new HttpError(404, 'NOT_FOUND', 'Offer tidak ditemukan.')
+      if (!offer) throw new HttpError(404, 'NOT_FOUND', 'Kontribusi tidak ditemukan.')
 
       if (offer.supplierProfileId !== supplierProfile.id) {
-        throw new HttpError(403, 'FORBIDDEN', 'Offer bukan milik supplier ini.')
+        throw new HttpError(403, 'FORBIDDEN', 'Kontribusi bukan milik Anda.')
       }
       if (pool.closedAt) {
         throw new HttpError(
@@ -318,7 +327,7 @@ async function confirmCommitment(c: Context<AppEnv>) {
         )
       }
       if (offer.status !== 'accepted') {
-        throw new HttpError(409, 'INVALID_STATUS', 'Offer harus diterima Buyer terlebih dahulu.')
+        throw new HttpError(409, 'INVALID_STATUS', 'Kontribusi harus diterima Buyer terlebih dahulu.')
       }
       if (request.status !== 'open' && request.status !== 'partially_fulfilled') {
         throw new HttpError(409, 'REQUEST_NOT_OPEN', 'Permintaan sudah ditutup atau terpenuhi.')
@@ -392,6 +401,146 @@ async function confirmCommitment(c: Context<AppEnv>) {
     return errorResponse(c, error)
   }
 }
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/** Kunci pool, permintaan, dan offer, lalu pastikan offer masih boleh diubah. */
+async function lockEditableOffer(tx: Tx, offerId: string) {
+  const initial = await tx
+    .select({ poolId: supplierOffers.panenPoolId })
+    .from(supplierOffers)
+    .where(eq(supplierOffers.id, offerId))
+    .limit(1)
+  if (!initial[0]) throw new HttpError(404, 'NOT_FOUND', 'Kontribusi tidak ditemukan.')
+  const [pool] = await tx.select().from(panenPools).where(eq(panenPools.id, initial[0].poolId)).for('update')
+  if (!pool) throw new HttpError(404, 'NOT_FOUND', 'PanenPool tidak ditemukan.')
+  const [request] = await tx
+    .select()
+    .from(buyerRequests)
+    .where(eq(buyerRequests.id, pool.buyerRequestId))
+    .for('update')
+  if (!request) throw new HttpError(404, 'NOT_FOUND', 'Permintaan tidak ditemukan.')
+  const poolOffers = await tx
+    .select()
+    .from(supplierOffers)
+    .where(eq(supplierOffers.panenPoolId, pool.id))
+    .for('update')
+  const offer = poolOffers.find((row) => row.id === offerId)!
+  if (pool.closedAt) {
+    throw new HttpError(409, 'CLOSED_TRANSACTION', 'Transaksi sudah ditutup dan tidak dapat diubah.')
+  }
+  const batches = await tx
+    .select({ id: supplyBatches.id })
+    .from(supplyBatches)
+    .where(eq(supplyBatches.supplierOfferId, offerId))
+    .limit(1)
+  if (!(EDITABLE_OFFER_STATUSES as readonly string[]).includes(offer.status) || batches[0]) {
+    throw new HttpError(409, 'INVALID_STATUS', 'Kontribusi ini sudah tidak dapat diubah.')
+  }
+  const committedByOthers = sumCommitted(poolOffers.filter((row) => row.id !== offerId))
+  return { pool, request, offer, available: request.targetQuantity - committedByOthers }
+}
+
+/** Pemasok mengajukan perubahan; nilai lama tetap berlaku sampai buyer memutuskan. */
+offerRoutes.patch('/:id', requireRole('supplier'), async (c) => {
+  const offerId = c.req.param('id')
+  const body = (await c.req.json().catch(() => null)) as { quantity?: unknown; price?: unknown } | null
+  const quantity = Number(body?.quantity)
+  const price = Number(body?.price)
+  if (!isPositiveQuantity(quantity) || !isPositiveQuantity(price)) {
+    return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Jumlah dan harga per kg wajib diisi.' } }, 400)
+  }
+  const [profile] = await db
+    .select({ id: supplierProfiles.id })
+    .from(supplierProfiles)
+    .where(eq(supplierProfiles.userId, c.get('user')!.id))
+    .limit(1)
+
+  try {
+    await db.transaction(async (tx) => {
+      const { request, offer, available } = await lockEditableOffer(tx, offerId)
+      if (offer.supplierProfileId !== profile?.id) {
+        throw new HttpError(403, 'FORBIDDEN', 'Kontribusi bukan milik Anda.')
+      }
+      if (quantity === offer.offeredQuantity && price === offer.proposedPrice) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Belum ada yang diubah.')
+      }
+      if (request.minRequestQuantity && quantity < request.minRequestQuantity) {
+        throw new HttpError(400, 'VALIDATION_ERROR', `Kontribusi minimal ${request.minRequestQuantity} ${request.unit}.`)
+      }
+      if (quantity > available) {
+        throw new HttpError(400, 'VALIDATION_ERROR', `Kontribusi maksimal ${available} ${request.unit}.`)
+      }
+      await tx
+        .update(supplierOffers)
+        .set({ pendingQuantity: quantity, pendingPrice: price, changeDecision: null })
+        .where(eq(supplierOffers.id, offerId))
+    })
+    return c.json({ data: { ok: true } })
+  } catch (error) {
+    return errorResponse(c, error)
+  }
+})
+
+async function decideChange(c: Context<AppEnv>, decision: 'accepted' | 'rejected') {
+  const offerId = c.req.param('id')!
+  const [profile] = await db
+    .select({ id: buyerProfiles.id })
+    .from(buyerProfiles)
+    .where(eq(buyerProfiles.userId, c.get('user')!.id))
+    .limit(1)
+
+  try {
+    await db.transaction(async (tx) => {
+      const { pool, request, offer, available } = await lockEditableOffer(tx, offerId)
+      if (request.buyerProfileId !== profile?.id) {
+        throw new HttpError(403, 'FORBIDDEN', 'Kontribusi bukan milik permintaan Anda.')
+      }
+      const quantity = offer.pendingQuantity
+      if (quantity === null) throw new HttpError(409, 'NO_CHANGE', 'Tidak ada perubahan yang menunggu.')
+      const cleared = { pendingQuantity: null, pendingPrice: null, changeDecision: decision }
+      if (decision === 'rejected') {
+        await tx.update(supplierOffers).set(cleared).where(eq(supplierOffers.id, offerId))
+        return
+      }
+      if (quantity > available) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Perubahan akan melebihi target permintaan.')
+      }
+      const committed = (COMMITTED_OFFER_STATUSES as readonly string[]).includes(offer.status)
+      await tx
+        .update(supplierOffers)
+        .set({
+          ...cleared,
+          offeredQuantity: quantity,
+          proposedPrice: offer.pendingPrice,
+          acceptedQuantity: offer.acceptedQuantity === null ? null : quantity,
+          committedQuantity: committed ? quantity : 0,
+        })
+        .where(eq(supplierOffers.id, offerId))
+      if (!committed) return
+
+      // Jumlah terkumpul berubah: status permintaan dan penerimaan pool ikut disesuaikan.
+      const outcome = computeCommitmentOutcome(request.targetQuantity, request.targetQuantity - available + quantity)
+      if (['open', 'partially_fulfilled', 'fulfilled'].includes(request.status)) {
+        await tx.update(buyerRequests).set({ status: outcome.requestStatus }).where(eq(buyerRequests.id, request.id))
+      }
+      if (outcome.poolStatus) {
+        await tx
+          .update(panenPools)
+          .set({ status: outcome.poolStatus, intakeOpen: false })
+          .where(eq(panenPools.id, pool.id))
+      } else if (pool.status === 'target_reached') {
+        await tx.update(panenPools).set({ status: 'open', intakeOpen: true }).where(eq(panenPools.id, pool.id))
+      }
+    })
+    return c.json({ data: { ok: true } })
+  } catch (error) {
+    return errorResponse(c, error)
+  }
+}
+
+offerRoutes.post('/:id/change/accept', requireRole('buyer'), (c) => decideChange(c, 'accepted'))
+offerRoutes.post('/:id/change/reject', requireRole('buyer'), (c) => decideChange(c, 'rejected'))
 
 offerRoutes.post('/:id/accept', requireRole('buyer'), (c) => acceptOffer(c))
 

@@ -15,7 +15,6 @@ import { db } from '../db/client'
 import {
   buyerProfiles,
   buyerRequests,
-  commodities,
   panenPools,
   qualityInspections,
   regions,
@@ -50,9 +49,9 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       unit: buyerRequests.unit,
       destination: buyerRequests.destination,
       deadline: buyerRequests.deadline,
+      createdAt: buyerRequests.createdAt,
       requiredServices: buyerRequests.requiredServices,
       requestStatus: buyerRequests.status,
-      commodityName: commodities.name,
       minRequestQuantity: buyerRequests.minRequestQuantity,
       useServiceProvider: buyerRequests.useServiceProvider,
       provinceCode: buyerRequests.regionProvinceCode,
@@ -65,7 +64,6 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
     .from(panenPools)
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
     .innerJoin(buyerProfiles, eq(buyerRequests.buyerProfileId, buyerProfiles.id))
-    .innerJoin(commodities, eq(buyerRequests.commodityId, commodities.id))
     .leftJoin(provinceRegion, eq(buyerRequests.regionProvinceCode, provinceRegion.code))
     .leftJoin(regencyRegion, eq(buyerRequests.regionRegencyCode, regencyRegion.code))
     .leftJoin(districtRegion, eq(buyerRequests.regionDistrictCode, districtRegion.code))
@@ -104,6 +102,9 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       committedQuantity: supplierOffers.committedQuantity,
       proposedPrice: supplierOffers.proposedPrice,
       rejectionReason: supplierOffers.rejectionReason,
+      initialQuantity: supplierOffers.initialQuantity,
+      pendingQuantity: supplierOffers.pendingQuantity,
+      pendingPrice: supplierOffers.pendingPrice,
     })
     .from(supplierOffers)
     .innerJoin(supplierProfiles, eq(supplierOffers.supplierProfileId, supplierProfiles.id))
@@ -187,6 +188,9 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
       committedQuantity: offer.committedQuantity,
       proposedPrice: offer.proposedPrice,
       rejectionReason: offer.rejectionReason,
+      initialQuantity: offer.initialQuantity,
+      pendingQuantity: offer.pendingQuantity,
+      pendingPrice: offer.pendingPrice,
       receivedQuantity: ownBatches.reduce((total, batch) => total + batch.receivedQuantity, 0),
       passedQuantity: ownBatches.reduce((total, batch) => total + batch.passedQuantity, 0),
       rejectedQuantity: ownBatches.reduce((total, batch) => total + batch.rejectedQuantity, 0),
@@ -216,11 +220,11 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
     request: {
       id: row.requestId,
       title: row.title,
-      commodity: row.commodityName,
       targetQuantity: row.targetQuantity,
       unit: row.unit,
       destination: row.destination,
       deadline: row.deadline,
+      createdAt: row.createdAt.toISOString(),
       requiredServices: row.requiredServices,
       status: row.requestStatus,
       minRequestQuantity: row.minRequestQuantity,

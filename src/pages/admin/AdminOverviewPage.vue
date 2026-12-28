@@ -14,7 +14,6 @@ import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatNumber } from '../../lib/format'
 import AppAlert from '../../components/ui/AppAlert.vue'
 import AppTabs from '../../components/ui/AppTabs.vue'
-import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import SectionCard from '../../components/ui/SectionCard.vue'
@@ -153,13 +152,9 @@ onMounted(async () => {
 <template>
   <section class="space-y-5">
     <PageHeader
-      eyebrow="Area pengelolaan"
       title="Ringkasan admin"
       description="Monitoring pengguna, perusahaan, permintaan, layanan, dan transaksi lintas peran."
     >
-      <template #meta>
-        <DemoTag label="Demo data" />
-      </template>
       <template #actions>
         <RouterLink
           to="/"
@@ -288,7 +283,7 @@ onMounted(async () => {
               <div class="min-w-0">
                 <p class="font-semibold">{{ request.title }}</p>
                 <p class="mt-1 text-sm text-muted-strong">
-                  {{ request.buyerCompanyName }} · {{ request.commodity }} · deadline
+                  {{ request.buyerCompanyName }} · tenggat
                   {{ formatDate(request.deadline) }}
                 </p>
               </div>
@@ -329,14 +324,13 @@ onMounted(async () => {
                   <th scope="col" class="px-4 py-2.5 font-semibold">Status RFQ</th>
                   <th scope="col" class="px-4 py-2.5 font-semibold">Pool</th>
                   <th scope="col" class="px-4 py-2.5 font-semibold">Penawaran</th>
-                  <th scope="col" class="px-4 py-2.5 font-semibold">Deadline</th>
+                  <th scope="col" class="px-4 py-2.5 font-semibold">tenggat</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-border">
                 <tr v-for="request in summary.recentRequests" :key="request.id">
                   <td class="px-4 py-3">
                     <p class="font-semibold">{{ request.title }}</p>
-                    <p class="mt-0.5 text-xs text-muted-strong">{{ request.commodity }}</p>
                   </td>
                   <td class="px-4 py-3 text-muted-strong">{{ request.buyerCompanyName }}</td>
                   <td class="px-4 py-3">

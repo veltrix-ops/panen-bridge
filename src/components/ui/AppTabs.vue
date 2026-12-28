@@ -47,7 +47,7 @@ async function onKeydown(event: KeyboardEvent, index: number) {
     ref="list"
     role="tablist"
     :aria-label="label"
-    class="flex gap-1 overflow-x-auto border-b border-border"
+    class="flex gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] shadow-[inset_0_-1px_0_var(--color-border)]"
   >
     <button
       v-for="(tab, index) in tabs"
@@ -58,7 +58,7 @@ async function onKeydown(event: KeyboardEvent, index: number) {
       :aria-selected="modelValue === tab.id"
       :aria-controls="`${idBase}-panel-${tab.id}`"
       :tabindex="modelValue === tab.id ? 0 : -1"
-      class="-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors"
+      class="inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors"
       :class="
         modelValue === tab.id
           ? 'border-primary text-primary'

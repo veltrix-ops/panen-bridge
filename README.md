@@ -1,138 +1,411 @@
 # PanenBridge
 
-Proyek ini terdiri dari dua bagian:
+**Agricultural B2B Marketplace & Harvest Aggregation Platform**
 
-1. **Landing page publik** di `/` — sudah selesai (12 section S01–S12).
-2. **Area aplikasi MVP** di `/app/*` — alur PanenPool Buyer/Supplier, Group Chat, PanenProof (batch & QC), PanenPartner (direktori provider, quotation, booking, laporan, penugasan), serta riwayat transaksi, rating, dan profil. **Overhaul UI/UX (25 Des 2026):** navigasi per peran, dashboard berbasis tindakan, pusat transaksi bertab, layanan yang dipilih saat RFQ otomatis menjadi permintaan layanan untuk provider, keputusan terima/tolak penugasan, provider ikut Group Chat transaksi, dan monitoring admin.
+*Panen Bersama, Tumbuh Merata*
 
-Sumber kebenaran produk: `docs/PANENBRIDGE_PRODUCT_SPEC.md`.
-**Panduan menjalankan di local: [`docs/RUN_LOCAL.md`](docs/RUN_LOCAL.md).**
+PanenBridge adalah platform agregasi hasil panen yang menghubungkan pembeli dengan petani lokal melalui koordinasi yang efisien dan transparan, untuk memudahkan UMKM di bidang pertanian.
 
-## Stack
+![Vue](https://img.shields.io/badge/Vue-3.5-42b883) ![Hono](https://img.shields.io/badge/Hono-5-e36002) ![MySQL](https://img.shields.io/badge/MySQL-8-4479a1) ![Status](https://img.shields.io/badge/status-MVP%20demo-f59e0b) ![License](https://img.shields.io/badge/license-MIT-166534)
 
-| Layer | Teknologi | Versi |
+> Proyek ini adalah **MVP untuk demonstrasi**. Akun, aktor, transaksi, dan angka di aplikasi (termasuk statistik di landing page) bersifat ilustratif, bukan data operasional.
+
+![Landing page PanenBridge](docs/screenshots/landing-page.jpg)
+
+**Daftar isi:** [Research & References](#research--references) · [Product Overview](#product-overview) · [Business Value](#business-value--target-users) · [Fitur & Halaman](#fitur--halaman) · [User Journey](#user-journey) · [Teknologi & Arsitektur](#technology-stack--arsitektur) · [Instalasi](#instalasi--local-development) · [Demo Mode](#demo-mode) · [Roadmap](#roadmap)
+
+---
+
+## Research & References
+
+Hambatan yang melatarbelakangi PanenBridge. Sebagian penelitian di bawah membahas **petani kecil**, bukan UMKM formal. Temuan berlaku untuk lokasi dan konteks masing-masing, tidak mewakili seluruh Indonesia.
+
+### Penelitian akademik
+
+**1. [Analisis Pemasaran Cabai Rawit di Desa Buranga Kecamatan Ampibabo Kabupaten Parigi Moutong](https://garuda.kemdiktisaintek.go.id/documents/detail/5299660)**
+Arfah & Siti Yuliaty Chansa · *Jurnal Pembangunan Agribisnis* 4(2), 2025 · Ampibabo, Sulawesi Tengah
+
+- **Temuan:** Ada 2 saluran distribusi. Margin pemasaran Rp5.000/kg pada saluran pertama dan Rp7.000/kg pada saluran kedua, dengan bagian yang diterima petani 90,00% dan 83,33%.
+- **Implikasi:** Pilihan saluran memengaruhi porsi pendapatan petani, sehingga harga per kg perlu terlihat jelas saat penawaran dibuat.
+
+**2. [The Digital Marketing Gap in Agriculture (Study Case Farmers at Ngale Village, Ngawi District, Indonesia)](https://doi.org/10.29303/jcommsci.v8i2.531)**
+Kirana Sekar Ayunda & Noprita Herari · *JCommsci* 8(2), 2025 · Ngawi, Jawa Timur
+
+- **Temuan:** Petani memahami potensi pemasaran digital, tetapi terhambat oleh motivasi, akses fisik dan material, literasi digital, serta ketergantungan pada saluran tradisional dan tengkulak.
+- **Implikasi:** Platform perlu sederhana dan disertai pendampingan. Aplikasi saja tidak menutup kesenjangan ini.
+
+**3. [Saluran Pemasaran dan Metode Pembayaran pada Petani Sayuran di Kecamatan Pangalengan](https://jurnal.unigal.ac.id/agroinfogaluh/article/view/17814/0)**
+Muhammad Dafa Abdurrahman & Eliana Wulandari · *AGROINFO GALUH* 12(2), 2025 · Pangalengan, Jawa Barat
+
+- **Temuan:** Survei 52 petani menemukan tiga saluran pasar (pasar lokal, bandar, perusahaan). Saluran pemasaran dan pendidikan berpengaruh signifikan terhadap metode pembayaran.
+- **Implikasi:** Akses ke saluran lain, termasuk pembeli perusahaan, relevan bagi kondisi pembayaran petani.
+
+### Pemberitaan & publikasi resmi
+
+**4. [Jalan Panjang Menuju Pasar: Ketersediaan Pupuk Melimpah, Petani Katingan Kuala Terjerat Hambatan Logistik Panen](https://dprd.kalteng.go.id/jalan-panjang-menuju-pasar-ketersediaan-pupuk-melimpah-petani-katingan-kuala-terjerat-hambatan-logistik-panen/)**
+DPRD Provinsi Kalimantan Tengah, 28 Februari 2026 · Katingan Kuala, Kalimantan Tengah
+
+- **Temuan:** Jalan rusak dan akses air yang terbatas menambah biaya angkut serta berisiko menurunkan mutu gabah. Akses pasar yang terisolasi memaksa petani menjual kepada tengkulak di bawah Harga Pembelian Pemerintah.
+- **Implikasi:** Koordinasi logistik perlu menjadi bagian transaksi. Platform tidak dapat memperbaiki infrastruktur fisik.
+
+**5. [Petani Malinau Curhat Diminta Pemda Tanam Vanili, tapi Bingung Jual Ke Mana](https://www.detik.com/kalimantan/bisnis/d-8567893/petani-malinau-curhat-diminta-pemda-tanam-vanili-tapi-bingung-jual-ke-mana/amp)**
+detikKalimantan, 10 Juli 2026 · Kayan Selatan, Kalimantan Utara
+
+- **Temuan:** Petani vanili Desa Lidung Payau kesulitan menemukan pembeli setelah panen, sehingga sebagian beralih fokus ke kakao yang pembelinya datang ke desa.
+- **Implikasi:** Kepastian permintaan sebelum atau saat panen sama pentingnya dengan kemampuan produksi.
+
+**6. [SPPG di Kuningan menyerap hasil panen petani lokal](https://jabar.antaranews.com/berita/723263/sppg-di-kuningan-menyerap-hasil-panen-petani-lokal)**
+ANTARA News Jawa Barat, 6 Desember 2026 · Hantara, Kabupaten Kuningan
+
+- **Temuan:** SPPG Citapen membeli semangka, buncis, dan melon langsung dari petani setempat. Seorang petani menyebut sekitar 4,5 kuintal semangkanya terbeli seluruhnya.
+- **Implikasi:** Pembeli institusional dapat menjadi saluran penyerapan, dan pola ini yang ingin dipermudah PanenBridge.
+
+---
+
+## Product Overview
+
+**Apa itu PanenBridge?** Marketplace B2B berbasis permintaan. Pembeli menerbitkan kebutuhan, lalu beberapa pemasok bersama-sama memenuhinya.
+
+| Pertanyaan | Jawaban |
+|---|---|
+| Masalah | Pemasok sulit menemukan pembeli, dan satu pemasok sering tidak cukup untuk volume besar. |
+| Mengapa dibutuhkan | Kebutuhan, komitmen pasokan, mutu, dan layanan pendukung perlu tercatat di satu tempat. |
+| Pengguna | Pembeli (perusahaan), pemasok (petani, kelompok tani, koperasi), mitra layanan. |
+| Cara kerja | Permintaan → kontribusi pemasok → persetujuan → komitmen → penerimaan dan inspeksi → riwayat dan rating. |
+
+**Pembeda dari marketplace umum**
+
+- **Demand-first:** pemasok merespons kebutuhan nyata, bukan memajang produk dan menunggu.
+- **PanenPool:** satu permintaan dipenuhi gabungan beberapa pemasok, dengan progres terkumpul, diterima, dan lolos mutu.
+- **PanenProof:** catatan batch dan inspeksi per pemasok. Ini catatan operasional, **bukan** sertifikat ekspor atau fitosanitari.
+- **PanenPartner:** mitra inspeksi, pengumpulan, pengeringan, dan logistik masuk dalam alur transaksi yang sama.
+
+PanenBridge dirancang untuk membantu mengatasi **sebagian** hambatan pemasaran dan koordinasi, bukan seluruh masalah pertanian.
+
+## Business Value & Target Users
+
+| Pengguna | Kebutuhan | Nilai yang ditawarkan saat ini |
 |---|---|---|
-| Frontend | Vue + Vite + TypeScript | 3.5.48 / 8.4.4 / 6.0.3 |
-| Styling | Tailwind CSS v4 (token di `src/styles/tokens.css`) | 4.3.5 |
-| Routing | Vue Router | 5.7.6 |
-| State | Pinia | 4.1.1 |
-| API | Hono (Node server) | 5.0.4 |
-| Database | MySQL dalam container Docker Compose | 8.4 |
-| ORM / driver | Drizzle ORM + mysql2 | 0.45.4 / 3.27.0 |
-| Auth | Sesi opaque di database + argon2id | `@node-rs/argon2` 2.2.2 |
-| Test | Vitest + @vue/test-utils | 5.1.2 |
+| Petani, kelompok tani, koperasi | Menemukan pembeli | Melihat permintaan terbuka dan menyumbang sesuai kapasitas |
+| UMKM pertanian | Memperluas pasar | Ikut memasok volume besar tanpa harus memenuhi semuanya sendiri |
+| Pembeli perusahaan, distributor, organisasi | Pengadaan komoditas | Satu permintaan, banyak sumber pasokan, dengan catatan mutu |
+| Mitra layanan | Memperoleh pekerjaan | Penugasan dari pembeli, penawaran harga, booking, laporan |
 
-Frontend, API, dan MySQL development dijalankan melalui Docker Compose. MySQL tidak memerlukan service lokal, Laragon, atau XAMPP.
+Pembeli individu dan reseller belum memiliki alur khusus, dan belum ada pendaftaran akun mandiri.
 
-## Prasyarat
+## Fitur & Halaman
 
-- Docker Desktop dengan Docker Compose v2 aktif
+Status: **Aktif** (UI terhubung ke API dan database) · **Parsial** (belum lengkap) · **Prototype** (tampilan saja).
 
-## Setup
+### Halaman publik
 
-Panduan lengkap ada di [`docs/RUN_LOCAL.md`](docs/RUN_LOCAL.md). Ringkasnya:
+| Route | Fungsi | Status |
+|---|---|---|
+| `/` | Landing page: hero, masalah, ekosistem, cara kerja, FAQ, kontak WhatsApp | Aktif |
+| `/` form "Join" | Validasi isian di browser. Data **tidak dikirim** ke mana pun | Prototype |
+| `/login` | Masuk dengan akun demo | Aktif |
+| `/403`, halaman 404 | Akses ditolak dan halaman tidak ditemukan | Aktif |
 
-```powershell
-Copy-Item .env.docker.example .env.docker
+![Halaman login demo](docs/screenshots/login-demo.jpg)
+
+### Dashboard per peran (Aktif)
+
+- **Purpose:** menampilkan hal yang perlu ditindaklanjuti.
+- **Target user:** pembeli (`/app/buyer`), pemasok (`/app/supplier`), mitra layanan (`/app/provider`).
+- **Functionality:** ringkasan angka, daftar tindakan, kalender agenda, notifikasi dan panduan.
+- **Business value:** pengguna langsung tahu langkah berikutnya.
+
+| Pembeli | Pemasok | Mitra layanan |
+|---|---|---|
+| ![Dashboard pembeli](docs/screenshots/buyer-dashboard.jpg) | ![Dashboard pemasok](docs/screenshots/supplier-dashboard.jpg) | ![Dashboard mitra layanan](docs/screenshots/provider-dashboard.jpg) |
+
+### Permintaan pembeli & PanenPool (Aktif)
+
+- **Purpose:** mengumpulkan pasokan untuk satu kebutuhan.
+- **Target user:** pembeli.
+- **Functionality:** buat permintaan (`/requests/create`) dengan target, tenggat minimal H-7, rentang harga, alamat, wilayah pemasok, dan mitra layanan; nilai penawaran dan perubahan kontribusi; tutup permintaan; lihat kontribusi (`/pools/:id`).
+- **Business value:** kebutuhan besar dapat dipenuhi banyak pemasok dengan progres yang terlihat.
+
+![Detail permintaan pembeli](docs/screenshots/buyer-request-detail.jpg)
+
+### Cari permintaan & kontribusi (Aktif)
+
+- **Purpose:** membuka akses pasar bagi pemasok.
+- **Target user:** pemasok.
+- **Functionality:** cari dan filter permintaan (`/requests`), ajukan jumlah dan harga per kg, ubah penawaran, konfirmasi komitmen (`/contributions`).
+- **Business value:** pemasok berkontribusi sesuai kapasitasnya.
+
+### Batch, mutu, dan PanenProof (Parsial)
+
+- **Purpose:** mencatat penerimaan dan hasil pemeriksaan.
+- **Target user:** pemasok (`/batches`), pembeli (`/proof/:id`).
+- **Functionality:** melihat batch, jumlah lolos dan ditolak, catatan, dan riwayat inspeksi.
+- **Belum lengkap:** pembuatan batch, penerimaan, dan input inspeksi hanya tersedia di API; belum ada halamannya. Data demo berasal dari seed.
+- **Business value:** dasar transparansi mutu antara pembeli dan pemasok.
+
+![Batch dan mutu pemasok](docs/screenshots/supplier-batches.jpg)
+
+### PanenPartner: direktori, penawaran, booking (Aktif)
+
+- **Purpose:** menghubungkan layanan pendukung ke transaksi.
+- **Target user:** pembeli (`/partners`, `/bookings`) dan mitra layanan (`/requests`, `/bookings`).
+- **Functionality:** direktori mitra, penugasan, terima atau tolak, penawaran harga, booking otomatis saat penawaran disetujui, status pekerjaan, laporan.
+- **Belum lengkap:** mitra belum dapat mengelola daftar layanannya dari UI.
+- **Business value:** biaya layanan tercatat terpisah dari harga hasil panen.
+
+| Direktori mitra | Booking mitra |
+|---|---|
+| ![Direktori mitra layanan](docs/screenshots/partner-directory.jpg) | ![Booking mitra layanan](docs/screenshots/provider-bookings.jpg) |
+
+### Fitur pendukung
+
+| Fitur | Target user | Functionality | Business value | Status |
+|---|---|---|---|---|
+| Group chat (`/chats`) | Pembeli, pemasok, mitra | Percakapan per transaksi | Koordinasi tercatat | Aktif |
+| Riwayat & rating (`/history`) | Semua peran transaksi | Transaksi tertutup dan ulasan | Membangun reputasi | Aktif |
+| Alamat tersimpan | Pembeli | Tambah, ubah, hapus, pilih utama | Input permintaan lebih cepat | Aktif |
+| Profil (`/app/profile`) | Semua peran | Lihat identitas, ringkasan, ulasan. Form edit dinonaktifkan untuk akun demo | Mengenal mitra transaksi | Parsial |
+| Ringkasan admin (`/app/admin`) | Admin | Pemantauan data, hanya baca ([screenshot](docs/screenshots/admin-overview.jpg)) | Gambaran aktivitas platform | Aktif |
+
+Belum tersedia: katalog produk, pendaftaran akun, pembayaran, pelacakan pengiriman, dan notifikasi push.
+
+## User Journey
+
+```mermaid
+flowchart TD
+  subgraph Pembeli
+    A[Login] --> B[Buat permintaan]
+    B --> C[Nilai penawaran]
+    C --> D[Setujui harga layanan]
+    D --> E[Pantau pool dan bukti mutu]
+    E --> F[Tutup dan beri rating]
+  end
+  subgraph Pemasok
+    G[Login] --> H[Cari permintaan]
+    H --> I[Ajukan kontribusi]
+    I --> J[Konfirmasi komitmen]
+    J --> K[Lihat batch dan mutu]
+  end
+  subgraph Mitra["Mitra layanan"]
+    L[Login] --> M[Lihat permintaan layanan]
+    M --> N[Kirim penawaran harga]
+    N --> O[Kerjakan booking]
+    O --> P[Kirim laporan]
+  end
+  B -. permintaan terbuka .-> H
+  B -. penugasan .-> M
+  I -. penawaran .-> C
+  C -. disetujui .-> J
+  N -. penawaran harga .-> D
+  D -. booking .-> O
+```
+
+## Technology Stack & Arsitektur
+
+| Layer | Teknologi |
+|---|---|
+| Bahasa | TypeScript |
+| Frontend | Vue 3, Vue Router, Pinia, Vite |
+| UI & motion | Tailwind CSS v4, Lucide, GSAP, font Inter & Plus Jakarta Sans (dibundel) |
+| Backend | Hono di Node.js, REST JSON di bawah `/api` |
+| Validasi | Zod |
+| Database | MySQL 8 |
+| ORM / driver | Drizzle ORM, mysql2 |
+| Autentikasi | Sesi opaque (cookie `httpOnly`, token di-hash di database, 7 hari), password argon2id |
+| Otorisasi | Guard route per peran di frontend dan `requireRole` di API |
+| Keamanan dasar | Pemeriksaan origin (CSRF), rate limit login in-memory |
+| Integrasi eksternal | [wilayah.id](https://wilayah.id) (data wilayah, lewat server), tautan WhatsApp `wa.me` |
+| Test | Vitest, Vue Test Utils, Playwright Core untuk audit UI |
+| Deployment | Docker Compose untuk **development**. Belum ada konfigurasi production |
+
+```mermaid
+flowchart LR
+  U[Browser] --> V["Vue SPA (Vite, port 5173)"]
+  V -->|"proxy /api"| H["Hono API (port 8787)"]
+  H --> S[Session & role middleware]
+  S --> R[Routes & repositories]
+  R -->|Drizzle / mysql2| D[(MySQL: panenbridge)]
+  R -->|data wilayah| W[wilayah.id]
+```
+
+```text
+src/        aplikasi Vue (pages, components, router, stores, lib, content)
+server/     API Hono (routes, repositories, middleware, db/schema.ts)
+shared/     tipe, status, aturan workflow, skema Zod (dipakai dua sisi)
+database/   schema.sql dan seed.sql
+scripts/    utilitas database dan pemeriksaan
+docs/       spesifikasi produk, roadmap, panduan lokal, screenshot
+```
+
+## Instalasi & Local Development
+
+> **Peringatan:** `db:init` menghapus dan membuat ulang tabel di database `panenbridge`. Nama database ini tertulis tetap di `database/schema.sql` dan `seed.sql`, sehingga `DATABASE_URL` harus menunjuk ke `panenbridge`. Jangan jalankan pada database berisi data yang ingin dipertahankan.
+
+### Prerequisites
+
+| Cara | Kebutuhan |
+|---|---|
+| A. Lokal | Node.js 22.12 atau lebih baru, npm, MySQL 8 |
+| B. Docker | Docker Desktop dengan Docker Compose v2 |
+
+### Clone repository
+
+```bash
+git clone https://github.com/veltrix-ops/panen-bridge.git
+cd panen-bridge
+```
+
+### Environment configuration
+
+| Variable | Description | Required |
+|---|---|---|
+| `DATABASE_URL` | `mysql://USER:PASSWORD@HOST:PORT/panenbridge` | Ya |
+| `PORT` | Port API, default `8787`. Proxy Vite mengarah ke `8787` | Tidak |
+| `APP_ORIGIN` | Origin frontend yang diizinkan, default `http://localhost:5173` | Tidak |
+| `SESSION_COOKIE_NAME` | Nama cookie sesi, default `pb_session` | Tidak |
+| `COOKIE_SECURE` | `false` untuk mengizinkan cookie di HTTP saat `NODE_ENV=production` | Tidak |
+| `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | Inisialisasi container MySQL | Hanya Docker |
+| `DOCKER_MYSQL_NETWORK` | `true` untuk koneksi ke host internal `db` | Hanya Docker |
+
+Tidak ada `AUTH_SECRET` atau `API_BASE_URL`: sesi disimpan di database dan frontend memanggil `/api` pada origin yang sama. Encode karakter khusus pada password (`@` menjadi `%40`, `#` menjadi `%23`).
+
+### Cara A: lokal
+
+**1. Install dependencies**
+
+```bash
+npm ci
+```
+
+**2. Siapkan user MySQL** (jalankan sebagai admin MySQL, ganti password)
+
+```sql
+CREATE USER 'panen'@'localhost' IDENTIFIED BY 'ganti-password-ini';
+CREATE USER 'panen'@'127.0.0.1' IDENTIFIED BY 'ganti-password-ini';
+GRANT ALL PRIVILEGES ON panenbridge.* TO 'panen'@'localhost';
+GRANT ALL PRIVILEGES ON panenbridge.* TO 'panen'@'127.0.0.1';
+```
+
+**3. Buat `.env`**, lalu isi `DATABASE_URL`
+
+```bash
+cp .env.example .env
+```
+
+**4. Buat schema, isi seed, dan verifikasi**
+
+```bash
+npm run db:up       # cek koneksi
+npm run db:init     # schema.sql + seed.sql
+npm run db:verify   # cek konsistensi data demo
+```
+
+**5. Jalankan**
+
+```bash
+npm run dev         # web + API sekaligus
+```
+
+- Web: <http://localhost:5173>
+- Cek API: <http://localhost:5173/api/health>
+
+### Cara B: Docker Compose
+
+```bash
+cp .env.docker.example .env.docker
+```
+
+Di `.env.docker`, set `MYSQL_DATABASE=panenbridge`, ganti user serta password, dan samakan nilainya pada `DATABASE_URL` (host tetap `db`).
+
+```bash
 docker compose up --build -d
 docker compose exec app npm run db:up
 docker compose exec app npm run db:init
 docker compose exec app npm run db:verify
 ```
 
-Buka `http://localhost:5173` untuk landing page dan `http://localhost:5173/login` untuk login demo.
-MySQL hanya tersedia di jaringan internal Compose. Source code dimount untuk development dan data database disimpan di volume `mysql-data`.
+Buka <http://localhost:5173>. `docker compose down` menghentikan container; `docker compose down -v` juga **menghapus seluruh data database**. Panduan lengkap: [docs/RUN_LOCAL.md](docs/RUN_LOCAL.md).
 
-Untuk menghentikan container tanpa menghapus database:
-
-```powershell
-docker compose down
-```
-
-`docker compose down -v` akan menghapus volume dan seluruh data database.
-
-## Perintah
+### Perintah lain
 
 | Perintah | Fungsi |
 |---|---|
-| `npm run dev` | Vite + API (concurrent) |
-| `npm run dev:web` / `npm run dev:api` | Jalankan salah satu saja (`dev:api` tanpa auto-reload) |
-| `npm run build` | Typecheck + build statis ke `dist/` |
-| `npm run serve` | Sajikan `dist/` + API dari satu server Node (port 8787) |
-| `npm run typecheck` | `vue-tsc --noEmit` |
-| `npm run test` | Vitest (landing, router, domain kuantitas, workflow layanan, validasi) |
-| `docker compose exec app npm run db:up` | Cek koneksi aplikasi ke MySQL container |
-| `docker compose exec app npm run db:init` | Jalankan `database/schema.sql` + `database/seed.sql` (reset tabel terkait) |
-| `docker compose exec app npm run db:verify` | Verifikasi konsistensi data demo |
-| `docker compose exec app npm run typecheck` | Cek tipe dalam container |
-| `docker compose exec app npm run test` | Jalankan test dalam container |
-| `docker compose exec app npm run build` | Build produksi dalam container |
-| `npm run db:reset` | Drop database lalu init ulang |
-| `npm run db:verify` | Verifikasi konsistensi data demo (2.000 / 1.820 / 180 / 91%) |
-| `npm run api:verify` | Verifikasi API v1.2 read-only (butuh API berjalan) |
-| `npm run qa:phase7:api` | Rehearsal API end-to-end Phase 7 (menulis data; jalankan `db:init` sesudahnya) |
-| `npm run qa:phase7:ui` | Audit UI Phase 7 (menulis 1 RFQ; jalankan `db:init` sesudahnya) |
-| `npm run qa:overhaul` | Verifikasi API konsolidasi alur (RFQ → layanan otomatis → quotation → booking → chat provider → tolak penugasan → admin; menulis data) |
-| `npm run qa:overhaul:ui` | Verifikasi UI overhaul (navigasi, dashboard, pusat transaksi, RFQ + provider, keputusan penugasan, chat provider, admin, mobile; menulis data) |
-| `npm run ui:check` | Uji browser headless 360–1440 (butuh `npm run dev` berjalan) |
-| `npm run db:generate` / `npm run db:migrate` | Drizzle Kit (opsional) |
+| `npm run dev:web` / `npm run dev:api` | Jalankan salah satu (`dev:api` tanpa auto-reload) |
+| `npm run typecheck` / `npm test` | Cek tipe / unit test |
+| `npm run build` | Typecheck dan build ke `dist/` |
+| `npm run serve` | Sajikan `dist/` dan API dari port 8787 |
+| `npm run db:reset` | Drop database lalu `db:init` |
 
-## Akun demo
+## Demo Mode
 
-Password semua akun: `Demo1234!` (lihat `shared/roles.ts` dan `database/seed.sql`).
+Tidak ada flag khusus: demo mode adalah database yang sudah diisi `npm run db:init`. Setelah itu buka `/login` dan pilih akun.
+
+**Password semua akun demo:** `Demo1234!`
 
 | Peran | Email | Aktor fiktif |
 |---|---|---|
-| buyer | buyer@demo.panenbridge.id | Nusantara Fresh Export |
-| supplier | tani.makmur@demo.panenbridge.id | Tani Makmur |
-| supplier | sejahtera@demo.panenbridge.id | Kelompok Tani Sejahtera |
-| supplier | agro.mandiri@demo.panenbridge.id | Koperasi Agro Mandiri |
-| service_provider | qc@demo.panenbridge.id | FreshCheck QC Services |
-| service_provider | hub@demo.panenbridge.id | AgroHub Collection Center |
-| admin | admin@demo.panenbridge.id | Admin PanenBridge |
+| Pembeli | `buyer@demo.panenbridge.id` | Nusantara Fresh Export |
+| Pemasok | `tani.makmur@demo.panenbridge.id` | Tani Makmur |
+| Pemasok | `sejahtera@demo.panenbridge.id` | Kelompok Tani Sejahtera |
+| Pemasok | `agro.mandiri@demo.panenbridge.id` | Koperasi Agro Mandiri |
+| Mitra layanan | `qc@demo.panenbridge.id` | FreshCheck QC Services |
+| Mitra layanan | `hub@demo.panenbridge.id` | AgroHub Collection Center |
+| Mitra layanan | `logistik@demo.panenbridge.id` | CV Logistik Tani |
+| Mitra layanan | `pengering@demo.panenbridge.id` | CV Pengering Nusantara |
+| Admin | `admin@demo.panenbridge.id` | Admin PanenBridge (ketik manual, tidak ada di daftar) |
 
-> Akun, aktor, dan seluruh angka bersifat **demo** (nama fiktif). Autentikasi memakai sesi nyata di
-> server lokal, tetapi bukan sistem akun produksi.
+> Kredensial ini publik dan **hanya untuk development**. Aplikasi belum memiliki pengaman yang menolak akun demo di production. Jangan jalankan seed pada server production.
 
-## Struktur
+**Data contoh:** 3 permintaan cabai merah (satu skenario aktif 2.000 kg dengan 1.820 kg lolos mutu), 6 penawaran pemasok, 5 batch, 5 inspeksi, 3 booking layanan, group chat, dan rating.
 
-```
-database/
-  schema.sql             DDL MySQL yang bisa dibaca langsung di GitHub
-  seed.sql               Data demo 2.000 kg / 1.820 kg / 180 kg / 91%
-server/
-  index.ts               Entry Node server (API, opsi --static)
-  app.ts                 Hono app + middleware CSRF & sesi
-  db/{schema,client}.ts  Skema Drizzle + koneksi mysql2
-  middleware/auth.ts     Session loader + requireAuth/requireRole
-  routes/                auth, admin overview, PanenPool, offer, Group Chat, batch/QC, provider, layanan & booking
-  repositories/          Query agregasi pool, PanenProof, provider, service request, booking, admin overview
-shared/
-  roles.ts               Role, label, akun demo
-  status.ts              Enum status + label/tone badge
-  quantities.ts          Rumus committed/received/QC-passed + inspeksi
-  workflow.ts            Transisi status quotation, booking, dan laporan
-  serviceRequests.ts     Draft permintaan layanan otomatis dari assignment RFQ
-  schemas.ts             Skema Zod input API
-  quantities.spec.ts     Tes domain
-src/
-  router/                Route publik + dashboard + guard role
-  stores/auth.ts         Sesi di Pinia
-  services/auth.ts       Service layer auth
-  layouts/               AppLayout (sidebar/topbar berkelompok) + AuthLayout
-  app/navigation.ts      Arsitektur navigasi per peran
-  pages/                 Halaman Landing, login, Buyer/Supplier/Provider/Admin dan chat
-  components/            UI landing + primitif aplikasi (PageHeader, SectionCard, AppTabs, AppAlert, dll.)
-  styles/tokens.css      Satu-satunya sumber token desain
-docs/                    Spesifikasi produk + panduan menjalankan lokal
-```
+**Yang bisa dicoba**
 
-## Aturan kerja
+1. Masuk sebagai pembeli, buka permintaan 2.000 kg, lihat kontribusi, bukti mutu, layanan, dan chat.
+2. Untuk mencoba alur pemasok dari awal, **buat permintaan baru** sebagai pembeli. Seed tidak menyediakan permintaan yang masih menerima kontribusi.
+3. Masuk sebagai pemasok, ajukan kontribusi, lalu setujui sebagai pembeli dan konfirmasi komitmen sebagai pemasok.
+4. Masuk sebagai mitra yang dipilih pada permintaan, kirim penawaran harga, lalu jalankan booking setelah disetujui.
 
-- Landing page tidak boleh dihapus/ditulis ulang; route `/` harus tetap utuh.
-- Jangan menulis copy di komponen (gunakan `src/content/landing.ts`), angka demo di luar `database/seed.sql`/`shared`, atau warna di luar token.
-- Jangan commit `.env` atau kredensial. File SQL aman dibaca publik, tetapi password demo bukan untuk produksi.
+**Keterbatasan demo**
 
-## Verifikasi
+- Tanggal pada seed tetap (sekitar Desember 2026), sehingga agenda dan tenggat bisa terlihat sudah lewat.
+- Pilihan wilayah membutuhkan koneksi internet ke wilayah.id.
+- Tidak ada pembayaran, pendaftaran akun, atau input inspeksi lewat UI.
+- Untuk mengulang dari awal, jalankan `npm run db:init` lagi.
 
-Jalankan `npm run typecheck`, `npm run test`, `npm run build`, dan `npm run db:verify`. Untuk verifikasi API/UI, jalankan API + web lalu gunakan perintah `api:verify`, `ui:check`, `qa:phase7:*`, atau `qa:overhaul*` pada tabel Perintah di atas.
+## Roadmap
+
+### Implemented
+
+- Login berbasis peran dan sesi server
+- Permintaan pembeli, PanenPool, penawaran, dan komitmen pemasok
+- Pencarian dan filter permintaan menurut judul, wilayah, dan jumlah
+- Direktori mitra, penawaran harga layanan, booking, dan laporan
+- Group chat, riwayat, rating, notifikasi dalam aplikasi, ringkasan admin
+
+### In Progress (sebagian tersedia)
+
+- Batch dan inspeksi: API tersedia, halaman input belum ada
+- Transparansi harga: rentang target dan harga per kg ada, pembanding harga pasar belum
+- Profil: tampilan tersedia, penyimpanan perubahan belum
+- Form "Join": tampilan tersedia, pengiriman belum
+
+### Planned
+
+- Pendaftaran dan verifikasi akun
+- Pencarian berbasis lokasi dan jarak
+- Supply-demand matching
+- Manajemen pesanan dan pembelian massal berulang
+- Koordinasi dan pelacakan logistik
+- Dashboard analitik
+- Konfigurasi deployment production dan pengaman akun demo
+
+## Dokumentasi & Kontribusi
+
+- [Spesifikasi produk](docs/PANENBRIDGE_PRODUCT_SPEC.md) · [Roadmap MVP](docs/PANENBRIDGE_MVP_ROADMAP.md) · [Menjalankan dengan Docker](docs/RUN_LOCAL.md)
+- Copy landing page berada di `src/content/landing.ts`, token warna di `src/styles/tokens.css`.
+- Jangan commit `.env`, `.env.docker`, atau kredensial.
+- Sebelum mengirim perubahan: `npm run typecheck && npm test && npm run build`.
+
+## License
+
+[MIT](LICENSE)

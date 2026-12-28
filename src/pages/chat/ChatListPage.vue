@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import { formatDateTime } from '../../lib/format'
 import { apiFetch, ApiError } from '../../lib/http'
 import EmptyState from '../../components/ui/EmptyState.vue'
-import DemoTag from '../../components/ui/DemoTag.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
+import { unreadByChat } from '../../lib/navBadges'
+import { useAuthStore } from '../../stores/auth'
 
 interface ChatItem {
   id: string
@@ -15,24 +19,23 @@ interface ChatItem {
   counterpart: string
   lastMessage: string | null
   lastMessageAt: string
+  incomingAt: string[]
 }
 
 const route = useRoute()
 const chats = ref<ChatItem[]>([])
 const loading = ref(true)
+const auth = useAuthStore()
+const unread = computed(() => (auth.user ? unreadByChat(auth.user.id, chats.value) : {}))
 const error = ref('')
 const base = computed(() => {
   if (route.path.includes('/provider/')) return '/app/provider/chats'
   if (route.path.includes('/supplier/')) return '/app/supplier/chats'
   return '/app/buyer/chats'
 })
-const areaLabel = computed(() => {
-  if (route.path.includes('/provider/')) return 'mitra layanan'
-  if (route.path.includes('/supplier/')) return 'pemasok'
-  return 'pembeli'
-})
-
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = ''
   try {
     const result = await apiFetch<{ data: ChatItem[] }>('/group-chats')
     chats.value = result.data
@@ -41,50 +44,46 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <PageHeader
-      eyebrow="Komunikasi transaksi"
-      title="Chat"
-      :description="`Percakapan yang terhubung ke transaksi sebagai ${areaLabel}. Pesan hanya terlihat oleh anggota transaksi.`"
-    >
-      <template #meta>
-        <DemoTag label="Demo data" />
-      </template>
-    </PageHeader>
+  <section class="space-y-4">
+    <PageHeader title="Chat" />
 
-    <p v-if="loading" class="app-panel p-5 text-sm text-muted-strong">Memuat chat...</p>
-    <p v-else-if="error" class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger">
-      {{ error }}
-    </p>
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="chats.length === 0"
       title="Belum ada chat"
-      description="Chat dapat dibuat Buyer setelah ada penawaran Supplier atau penugasan Service Provider."
+      description="Chat dibuat pembeli dari halaman permintaan."
     />
-
-    <div v-else class="grid gap-3">
-      <RouterLink
-        v-for="chat in chats"
-        :key="chat.id"
-        :to="`${base}/${chat.id}`"
-        class="block rounded-xl border border-border bg-surface p-4 transition-colors hover:border-primary"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="font-display text-base font-bold">{{ chat.title }}</h2>
-            <p class="mt-1 text-sm text-muted-strong">{{ chat.counterpart }}</p>
+    <ul v-else class="card divide-y divide-border">
+      <li v-for="chat in chats" :key="chat.id">
+        <RouterLink
+          :to="`${base}/${chat.id}`"
+          class="block border-l-4 p-4"
+          :class="unread[chat.id] ? 'border-primary bg-primary-soft/50 hover:bg-primary-soft' : 'border-transparent hover:bg-bg'"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <h2 class="min-w-0 truncate font-display text-base font-bold">{{ chat.title }}</h2>
+            <time class="shrink-0 text-xs text-muted">{{ formatDateTime(chat.lastMessageAt) }}</time>
           </div>
-          <time class="shrink-0 text-xs text-muted-strong">
-            {{ new Date(chat.lastMessageAt).toLocaleString('id-ID') }}
-          </time>
-        </div>
-        <p class="mt-3 line-clamp-2 text-sm">{{ chat.lastMessage || 'Belum ada pesan.' }}</p>
-        <p class="mt-2 text-xs font-medium text-primary">Request: {{ chat.requestTitle }}</p>
-      </RouterLink>
-    </div>
+          <div class="flex items-center justify-between gap-3">
+            <p class="min-w-0 truncate text-sm" :class="unread[chat.id] ? 'font-semibold text-text' : 'text-muted-strong'">
+              {{ chat.lastMessage || 'Belum ada pesan' }}
+            </p>
+            <span
+              v-if="unread[chat.id]"
+              class="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md bg-primary px-1.5 text-xs font-semibold text-white tabular-nums"
+            >
+              {{ unread[chat.id] }}
+              <span class="sr-only">pesan baru</span>
+            </span>
+          </div>
+        </RouterLink>
+      </li>
+    </ul>
   </section>
 </template>

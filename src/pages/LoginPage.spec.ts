@@ -45,10 +45,10 @@ afterEach(() => {
 })
 
 describe('LoginPage', () => {
-  it('shows the demo accounts label and form', () => {
+  it('shows the demo accounts and form', () => {
     const wrapper = mount(LoginPage, { global: { plugins: [pinia, testRouter] } })
 
-    expect(wrapper.text()).toContain('Login demo')
+    expect(wrapper.find('[aria-label="Akun demo"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('buyer@demo.panenbridge.id')
     expect(wrapper.find('form').exists()).toBe(true)
   })

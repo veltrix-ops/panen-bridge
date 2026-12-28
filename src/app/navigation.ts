@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import {
+  Briefcase,
   CalendarCheck2,
   ChartNoAxesCombined,
   ClipboardList,
@@ -9,7 +10,6 @@ import {
   MessageSquare,
   PackageCheck,
   Search,
-  Store,
   UserRound,
   FileText,
 } from '@lucide/vue'
@@ -21,6 +21,8 @@ export interface AppNavItem {
   exact?: boolean
   icon: Component
   description?: string
+  /** Turunan menu; induk hanya membuka/menutup daftar. */
+  children?: { label: string; to: string }[]
 }
 
 export interface AppNavGroup {
@@ -29,79 +31,48 @@ export interface AppNavGroup {
   items: AppNavItem[]
 }
 
-export interface AppPrimaryAction {
-  label: string
-  to: string
-}
-
 export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
   buyer: [
     {
       id: 'overview',
-      label: 'Ringkasan',
-      items: [
-        {
-          label: 'Dashboard',
-          to: '/app/buyer',
-          exact: true,
-          icon: LayoutDashboard,
-          description: 'Tindakan dan transaksi aktif',
-        },
-        {
-          label: 'Permintaan (RFQ)',
-          to: '/app/buyer/requests',
-          icon: ClipboardList,
-          description: 'Semua permintaan pembelian',
-        },
-      ],
+      label: 'Utama',
+      items: [{ label: 'Dashboard', to: '/app/buyer', exact: true, icon: LayoutDashboard }],
     },
     {
-      id: 'sourcing',
-      label: 'Pengadaan',
+      id: 'transactions',
+      label: 'Transaksi',
       items: [
         {
-          label: 'Mitra layanan',
-          to: '/app/buyer/partners',
-          icon: Store,
-          description: 'Direktori penyedia layanan',
+          label: 'Permintaan',
+          to: '/app/buyer/requests',
+          icon: ClipboardList,
+          children: [
+            { label: 'Daftar permintaan', to: '/app/buyer/requests' },
+            { label: 'Buat permintaan', to: '/app/buyer/requests/create' },
+          ],
         },
         {
-          label: 'Booking layanan',
-          to: '/app/buyer/bookings',
-          icon: CalendarCheck2,
-          description: 'Jadwal dan laporan layanan',
+          label: 'Layanan',
+          to: '/app/buyer/partners',
+          icon: Briefcase,
+          children: [
+            { label: 'Mitra layanan', to: '/app/buyer/partners' },
+            { label: 'Booking', to: '/app/buyer/bookings' },
+          ],
         },
       ],
     },
     {
       id: 'communication',
       label: 'Komunikasi',
-      items: [
-        {
-          label: 'Chat',
-          to: '/app/buyer/chats',
-          icon: MessageSquare,
-          description: 'Percakapan per transaksi',
-        },
-      ],
+      items: [{ label: 'Chat', to: '/app/buyer/chats', icon: MessageSquare }],
     },
     {
       id: 'account',
       label: 'Akun',
       items: [
-        {
-          label: 'Riwayat',
-          to: '/app/buyer/history',
-          icon: History,
-          description: 'Transaksi selesai dan rating',
-        },
-        {
-          label: 'Profil',
-          to: '/app/profile',
-          exact: true,
-          icon: UserRound,
-          description: 'Identitas dan reputasi',
-        },
+        { label: 'Riwayat', to: '/app/buyer/history', icon: History },
+        { label: 'Profil', to: '/app/profile', exact: true, icon: UserRound },
       ],
     },
   ],
@@ -110,68 +81,29 @@ export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
       id: 'overview',
       label: 'Pasar',
       items: [
-        {
-          label: 'Dashboard',
-          to: '/app/supplier',
-          exact: true,
-          icon: LayoutDashboard,
-          description: 'Peluang dan tindakan',
-        },
-        {
-          label: 'Cari permintaan',
-          to: '/app/supplier/requests',
-          icon: Search,
-          description: 'RFQ terbuka yang cocok',
-        },
+        { label: 'Dashboard', to: '/app/supplier', exact: true, icon: LayoutDashboard },
+        { label: 'Cari permintaan', to: '/app/supplier/requests', icon: Search },
       ],
     },
     {
       id: 'transactions',
       label: 'Transaksi',
       items: [
-        {
-          label: 'Kontribusi saya',
-          to: '/app/supplier/contributions',
-          icon: ListChecks,
-          description: 'Penawaran dan komitmen',
-        },
-        {
-          label: 'Batch & QC',
-          to: '/app/supplier/batches',
-          icon: PackageCheck,
-          description: 'Pengiriman dan hasil mutu',
-        },
+        { label: 'Kontribusi saya', to: '/app/supplier/contributions', icon: ListChecks },
+        { label: 'Batch dan mutu', to: '/app/supplier/batches', icon: PackageCheck },
       ],
     },
     {
       id: 'communication',
       label: 'Komunikasi',
-      items: [
-        {
-          label: 'Chat',
-          to: '/app/supplier/chats',
-          icon: MessageSquare,
-          description: 'Percakapan transaksi',
-        },
-      ],
+      items: [{ label: 'Chat', to: '/app/supplier/chats', icon: MessageSquare }],
     },
     {
       id: 'account',
       label: 'Akun',
       items: [
-        {
-          label: 'Riwayat',
-          to: '/app/supplier/history',
-          icon: History,
-          description: 'Transaksi selesai dan rating',
-        },
-        {
-          label: 'Profil',
-          to: '/app/profile',
-          exact: true,
-          icon: UserRound,
-          description: 'Profil pemasok',
-        },
+        { label: 'Riwayat', to: '/app/supplier/history', icon: History },
+        { label: 'Profil', to: '/app/profile', exact: true, icon: UserRound },
       ],
     },
   ],
@@ -185,13 +117,6 @@ export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
           to: '/app/provider',
           exact: true,
           icon: LayoutDashboard,
-          description: 'Penugasan dan pekerjaan aktif',
-        },
-        {
-          label: 'Penugasan',
-          to: '/app/provider/assignments',
-          icon: ClipboardList,
-          description: 'Penugasan dari RFQ Buyer',
         },
       ],
     },
@@ -203,13 +128,11 @@ export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
           label: 'Permintaan layanan',
           to: '/app/provider/requests',
           icon: FileText,
-          description: 'Kebutuhan yang perlu di-quote',
         },
         {
           label: 'Booking',
           to: '/app/provider/bookings',
           icon: CalendarCheck2,
-          description: 'Pekerjaan terjadwal dan laporan',
         },
       ],
     },
@@ -221,7 +144,6 @@ export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
           label: 'Chat',
           to: '/app/provider/chats',
           icon: MessageSquare,
-          description: 'Percakapan transaksi',
         },
       ],
     },
@@ -233,14 +155,12 @@ export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
           label: 'Riwayat',
           to: '/app/provider/history',
           icon: History,
-          description: 'Layanan selesai dan rating',
         },
         {
           label: 'Profil',
           to: '/app/profile',
           exact: true,
           icon: UserRound,
-          description: 'Profil perusahaan',
         },
       ],
     },
@@ -255,27 +175,18 @@ export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
           to: '/app/admin',
           exact: true,
           icon: ChartNoAxesCombined,
-          description: 'Monitoring pengguna dan transaksi',
         },
       ],
     },
   ],
 }
 
+const flatten = (role: Role): AppNavItem[] =>
+  NAV_GROUPS_BY_ROLE[role].flatMap((group) => group.items)
+
 export const NAV_BY_ROLE: Record<Role, AppNavItem[]> = {
-  buyer: NAV_GROUPS_BY_ROLE.buyer.flatMap((group) => group.items),
-  supplier: NAV_GROUPS_BY_ROLE.supplier.flatMap((group) => group.items),
-  service_provider: NAV_GROUPS_BY_ROLE.service_provider.flatMap((group) => group.items),
-  admin: NAV_GROUPS_BY_ROLE.admin.flatMap((group) => group.items),
-}
-
-export const PRIMARY_ACTION_BY_ROLE: Partial<Record<Role, AppPrimaryAction>> = {
-  buyer: { label: 'Buat permintaan', to: '/app/buyer/requests/create' },
-}
-
-export const ROLE_WORKSPACE_LABEL: Record<Role, string> = {
-  buyer: 'Ruang kerja pembeli',
-  supplier: 'Ruang kerja pemasok',
-  service_provider: 'Ruang kerja mitra layanan',
-  admin: 'Ruang kerja admin',
+  buyer: flatten('buyer'),
+  supplier: flatten('supplier'),
+  service_provider: flatten('service_provider'),
+  admin: flatten('admin'),
 }

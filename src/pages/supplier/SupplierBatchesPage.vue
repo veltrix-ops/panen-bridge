@@ -1,113 +1,104 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { SupplyBatchDetailDto } from '../../../shared/dto'
 import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
-import DemoTag from '../../components/ui/DemoTag.vue'
+import { TONE_CARD } from '../../lib/tone'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import InfoTip from '../../components/ui/InfoTip.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
+import PageHeader from '../../components/ui/PageHeader.vue'
+import SearchInput from '../../components/ui/SearchInput.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
 const rows = ref<SupplyBatchDetailDto[]>([])
 const loading = ref(true)
 const error = ref('')
+const search = ref('')
 
-onMounted(async () => {
+const shown = computed(() =>
+  rows.value.filter((row) =>
+    `${row.code} ${row.requestTitle}`.toLowerCase().includes(search.value.toLowerCase()),
+  ),
+)
+/** Satu status per batch: hasil pemeriksaan bila sudah ada. */
+const status = (row: SupplyBatchDetailDto) =>
+  row.result ? statusMeta('inspectionResult', row.result) : statusMeta('batch', row.status)
+
+async function load() {
+  loading.value = true
+  error.value = ''
   try {
-    const result = await apiFetch<{ data: SupplyBatchDetailDto[] }>('/batches/my')
-    rows.value = result.data
+    rows.value = (await apiFetch<{ data: SupplyBatchDetailDto[] }>('/batches/my')).data
   } catch (caught) {
-    error.value = caught instanceof ApiError ? caught.message : 'Batch supplier gagal dimuat.'
+    error.value = caught instanceof ApiError ? caught.message : 'Batch gagal dimuat.'
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="text-sm font-semibold text-primary">PanenProof</p>
-        <h1 class="mt-1 font-display text-2xl font-bold">Batch & hasil QC saya</h1>
-        <p class="mt-1 text-sm text-muted-strong">
-          Pantau batch milik supplier Anda beserta hasil pemeriksaan mutu terbaru.
-        </p>
-      </div>
-      <DemoTag label="Demo data" />
-    </header>
+  <section class="space-y-4">
+    <PageHeader title="Batch dan mutu">
+      <template #meta>
+        <InfoTip
+          label="Tentang hasil mutu"
+          text="Hasil pemeriksaan mutu di PanenBridge adalah catatan operasional, bukan sertifikat resmi."
+        />
+      </template>
+    </PageHeader>
 
-    <div class="rounded-lg border border-warning-soft bg-warning-soft/50 p-4 text-sm">
-      <p class="font-semibold">Catatan operasional, bukan sertifikat resmi</p>
-      <p class="mt-1 text-muted-strong">
-        Hasil QC di PanenProof adalah catatan operasional internal, bukan sertifikat resmi.
-      </p>
-    </div>
+    <SearchInput v-model="search" label="Cari batch" placeholder="Cari kode batch atau judul" />
 
-    <p
-      v-if="loading"
-      class="rounded-lg border border-border bg-surface p-5 text-sm text-muted-strong"
-    >
-      Memuat batch...
-    </p>
-    <p
-      v-else-if="error"
-      class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger"
-    >
-      {{ error }}
-    </p>
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
-      v-else-if="rows.length === 0"
-      title="Belum ada batch"
-      description="Batch muncul setelah offer Anda dikomitmenkan dan pasokan dicatat."
+      v-else-if="shown.length === 0"
+      :title="rows.length ? 'Tidak ada yang cocok' : 'Belum ada batch'"
+      :description="rows.length ? '' : 'Batch muncul setelah pasokan Anda diterima.'"
     />
-    <div v-else class="grid gap-3">
-      <RouterLink
-        v-for="row in rows"
-        :key="row.id"
-        :to="`/app/supplier/batches/${row.id}`"
-        class="rounded-lg border border-border bg-surface p-4 hover:border-primary"
-      >
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 class="font-display text-lg font-bold">Batch {{ row.code }}</h2>
-            <p class="mt-1 text-sm text-muted-strong">
-              {{ row.requestTitle }} · {{ row.supplierName }}
-            </p>
-            <p class="mt-1 text-xs text-muted-strong">
-              Diterima {{ formatNumber(row.receivedQuantity) }} {{ row.unit }} ·
-              {{ formatDate(row.receivedAt) }} · Lokasi:
-              {{ row.location || row.supplierLocation || '-' }}
-            </p>
+    <ul v-else class="space-y-3">
+      <li v-for="row in shown" :key="row.id">
+        <RouterLink
+          :to="`/app/supplier/batches/${row.id}`"
+          class="block rounded-xl border p-4 transition-colors hover:border-primary"
+          :class="TONE_CARD[status(row).tone]"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="font-display text-base font-bold">Batch {{ row.code }}</h2>
+              <p class="text-sm text-muted-strong">{{ row.requestTitle }}</p>
+            </div>
+            <StatusBadge v-bind="status(row)" />
           </div>
-          <div class="flex shrink-0 flex-col items-end gap-1">
-            <StatusBadge v-bind="statusMeta('batch', row.status)" />
-            <StatusBadge
-              v-if="row.result"
-              v-bind="statusMeta('inspectionResult', row.result)"
-            />
-          </div>
-        </div>
-        <div class="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-          <p>
-            <span class="text-muted-strong">Passed:</span>
-            <span class="font-semibold text-primary">
-              {{ formatNumber(row.passedQuantity) }} {{ row.unit }}
-            </span>
-          </p>
-          <p>
-            <span class="text-muted-strong">Rejected:</span>
-            <span class="font-semibold text-danger">
-              {{ formatNumber(row.rejectedQuantity) }} {{ row.unit }}
-            </span>
-          </p>
-          <p>
-            <span class="text-muted-strong">Pass rate:</span>
-            <span class="font-semibold">{{ formatPercent(row.passRate) }}</span>
-          </p>
-        </div>
-      </RouterLink>
-    </div>
+          <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div>
+              <dt class="text-muted">Diterima {{ formatDate(row.receivedAt) }}</dt>
+              <dd class="font-semibold tabular-nums">{{ formatNumber(row.receivedQuantity) }} kg</dd>
+            </div>
+            <div>
+              <dt class="text-muted">Lolos</dt>
+              <dd class="font-semibold text-primary tabular-nums">{{ formatNumber(row.passedQuantity) }} kg</dd>
+            </div>
+            <div>
+              <dt class="text-muted">Ditolak</dt>
+              <dd class="font-semibold tabular-nums" :class="row.rejectedQuantity ? 'text-danger' : ''">
+                {{ formatNumber(row.rejectedQuantity) }} kg
+              </dd>
+            </div>
+            <div>
+              <dt class="text-muted">Tingkat lolos</dt>
+              <dd class="font-semibold tabular-nums">{{ formatPercent(row.passRate) }}</dd>
+            </div>
+          </dl>
+        </RouterLink>
+      </li>
+    </ul>
   </section>
 </template>

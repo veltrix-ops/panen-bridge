@@ -3,9 +3,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import { useAuthStore } from '../../stores/auth'
-import DemoTag from '../../components/ui/DemoTag.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import { ROLE_LABELS } from '../../../shared/roles'
+import { markChatSeen } from '../../lib/navBadges'
+import { useUnsavedGuard } from '../../lib/unsaved'
 
 interface Message {
   id: string
@@ -50,14 +51,12 @@ const area = computed(() => {
   if (route.path.includes('/provider/')) return 'provider'
   return 'buyer'
 })
-const chatListPath = computed(() => `/app/${area.value}/chats`)
 const contextPath = computed(() => {
   if (!chat.value) return ''
   if (area.value === 'supplier') return `/app/supplier/requests/${chat.value.requestId}`
-  if (area.value === 'provider') return '/app/provider/assignments'
+  if (area.value === 'provider') return '/app/provider/requests'
   return `/app/buyer/requests/${chat.value.requestId}`
 })
-const contextLabel = computed(() => (area.value === 'provider' ? 'Penugasan terkait' : 'Request'))
 
 function roleLabel(role: string): string {
   return ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role
@@ -85,6 +84,8 @@ async function loadMessages() {
     const result = await apiFetch<{ data: Message[] }>(`/group-chats/${chatId.value}/messages`)
     messages.value = result.data
     error.value = ''
+    const last = messages.value.at(-1)
+    if (last && auth.user) markChatSeen(auth.user.id, chatId.value, last.createdAt)
     await scrollToLatest()
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Percakapan gagal dimuat.'
@@ -118,40 +119,22 @@ onMounted(() => {
 onUnmounted(() => {
   if (timer) window.clearInterval(timer)
 })
+
+useUnsavedGuard(() => Boolean(body.value.trim()))
 </script>
 
 <template>
   <section class="space-y-5">
-    <PageHeader
-      :back-to="chatListPath"
-      back-label="Semua chat"
-      eyebrow="Percakapan transaksi"
-      :title="chat?.title || 'Group Chat'"
-      :description="chat ? `Konteks transaksi: ${chat.requestTitle}` : 'Memuat percakapan...'"
-    >
-      <template #meta>
-        <DemoTag label="Demo data" />
+    <PageHeader :title="chat?.title || 'Percakapan'">
+      <template v-if="chat" #actions>
+        <RouterLink :to="contextPath" class="btn btn-soft">
+          Lihat permintaan
+        </RouterLink>
       </template>
     </PageHeader>
-
-    <div v-if="chat" class="space-y-2">
-      <p class="text-sm text-muted-strong">
-        {{ contextLabel }}:
-        <RouterLink :to="contextPath" class="font-semibold text-primary hover:underline">
-          {{ area === 'provider' ? 'Buka penugasan & permintaan layanan' : chat.requestTitle }}
-        </RouterLink>
-      </p>
-      <p class="text-sm text-muted-strong">Lawan bicara: {{ chat.counterpart }}</p>
-      <div v-if="chat.members.length" class="flex flex-wrap gap-2">
-        <span
-          v-for="member in chat.members"
-          :key="member.id"
-          class="rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-muted-strong"
-        >
-          {{ member.name }} ({{ roleLabel(member.role) }})
-        </span>
-      </div>
-    </div>
+    <p v-if="chat?.members.length" class="text-sm text-muted">
+      {{ chat.members.map((member) => `${member.name} (${roleLabel(member.role)})`).join(', ') }}
+    </p>
 
     <p
       v-if="error"
@@ -196,20 +179,17 @@ onUnmounted(() => {
             maxlength="2000"
             rows="2"
             class="min-h-11 flex-1 resize-none rounded-md border border-border bg-surface px-3 py-2 text-sm"
-            placeholder="Tulis pesan... (Enter untuk kirim, Shift+Enter untuk baris baru)"
+            placeholder="Tulis pesan"
             @keydown.enter.exact.prevent="sendMessage"
           />
           <button
             type="submit"
             :disabled="sending || !body.trim()"
-            class="h-11 self-end rounded-md bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-50"
+            class="btn btn-primary !h-11 self-end"
           >
             {{ sending ? 'Mengirim...' : 'Kirim' }}
           </button>
         </div>
-        <p class="mt-1 text-right text-[11px] text-muted-strong" aria-hidden="true">
-          {{ body.length }}/2000
-        </p>
       </form>
     </div>
   </section>

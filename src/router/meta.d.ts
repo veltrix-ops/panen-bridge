@@ -6,6 +6,8 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     guestOnly?: boolean
     roles?: Role[]
+    /** Halaman turunan: tanpa sidebar, dengan breadcrumb dan tombol kembali. */
+    focus?: boolean
   }
 }
 

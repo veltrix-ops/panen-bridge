@@ -2,6 +2,7 @@
 import { nextTick, reactive, ref, watch } from 'vue'
 import { Check } from '@lucide/vue'
 import { content } from '../../content/landing'
+import RoleIcon from '../illustrations/RoleIcon.vue'
 import { joinIntent } from '../../lib/joinIntent'
 import {
   emptyJoinForm,
@@ -13,6 +14,7 @@ import {
 } from '../../lib/validateForm'
 import { submitJoin } from '../../lib/submitJoin'
 import AppButton from '../ui/AppButton.vue'
+import { useUnsavedGuard } from '../../lib/unsaved'
 
 const copy = content.join
 const form = reactive<JoinFormInput>(emptyJoinForm())
@@ -51,7 +53,7 @@ function errorMessage(field: JoinField): string {
 
 function fieldClass(field: JoinField): string[] {
   return [
-    'w-full rounded-md border bg-surface px-3 text-sm text-text placeholder:text-muted',
+    'w-full rounded-xl border bg-surface px-3 text-sm text-text placeholder:text-muted',
     errors.value[field] ? 'border-danger' : 'border-border',
   ]
 }
@@ -77,6 +79,10 @@ async function onSubmit() {
   await submitJoin({ ...form })
   state.value = 'result'
 }
+
+useUnsavedGuard(
+  () => state.value !== 'result' && JSON.stringify(form) !== JSON.stringify(emptyJoinForm()),
+)
 </script>
 
 <template>
@@ -177,7 +183,7 @@ async function onSubmit() {
         <label
           v-for="role in copy.roles"
           :key="role.id"
-          class="cursor-pointer rounded-md border bg-surface p-3 transition-colors duration-150 has-[:checked]:border-primary has-[:checked]:bg-primary-soft/50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
+          class="cursor-pointer rounded-xl border bg-bg p-4 transition-colors duration-150 has-[:checked]:border-primary has-[:checked]:bg-primary-soft/50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary"
           :class="errors.role ? 'border-danger' : 'border-border'"
         >
           <input
@@ -188,6 +194,7 @@ async function onSubmit() {
             class="sr-only"
             @change="clearError('role')"
           />
+          <RoleIcon :role="role.id" class="mb-3 text-primary" />
           <span class="block text-sm font-semibold text-text">{{ role.label }}</span>
           <span class="mt-0.5 block text-xs text-muted-strong">{{ role.hint }}</span>
         </label>
@@ -228,11 +235,11 @@ async function onSubmit() {
         name="message"
         rows="3"
         :placeholder="copy.placeholders.message"
-        class="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted"
+        class="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-muted"
       />
     </div>
 
-    <p class="rounded-md border border-border bg-bg px-3 py-2.5 text-xs leading-relaxed text-muted-strong">
+    <p class="rounded-xl border border-border bg-bg px-3 py-2.5 text-xs leading-relaxed text-muted-strong">
       {{ copy.demoNotice }}
     </p>
 
@@ -242,7 +249,7 @@ async function onSubmit() {
 
     <p
       v-if="state === 'result'"
-      class="flex items-start gap-2 rounded-md border border-primary/30 bg-primary-soft/60 px-3 py-2.5 text-sm text-primary"
+      class="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary-soft/60 px-3 py-2.5 text-sm text-primary"
       role="status"
       aria-live="polite"
     >

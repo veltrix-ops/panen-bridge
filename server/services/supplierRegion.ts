@@ -1,0 +1,64 @@
+import { and, eq } from 'drizzle-orm'
+import { db } from '../db/client'
+import { regions } from '../db/schema'
+import { listWilayah, PARENT_PATTERN, type Wilayah } from './wilayah'
+
+type Level = 'province' | 'regency' | 'district'
+export interface RegionRef {
+  code: string
+  name: string
+}
+
+const normalize = (name: string) => name.toLowerCase().replace(/^kecamatan\s+/, '').trim()
+
+const children = (level: Level, parent: string | null) =>
+  db
+    .select({ code: regions.code, name: regions.name })
+    .from(regions)
+    .where(
+      parent
+        ? and(eq(regions.level, level), eq(regions.parentCode, parent))
+        : eq(regions.level, level),
+    )
+
+/** Pakai baris yang sudah ada agar filter wilayah pemasok tidak terpecah dua. */
+async function ensure(level: Level, source: Wilayah, parent: string | null): Promise<RegionRef> {
+  const rows = await children(level, parent)
+  const found = rows.find((row) =>
+    level === 'province' ? row.code === source.code : normalize(row.name) === normalize(source.name),
+  )
+  if (found) return found
+  const name = level === 'district' ? `Kecamatan ${source.name}` : source.name
+  await db
+    .insert(regions)
+    .values({ code: source.code, name, level, parentCode: parent })
+    .onDuplicateKeyUpdate({ set: { code: source.code } })
+  return { code: source.code, name }
+}
+
+/**
+ * Menerima kode lokal (data lama dan skrip QA) atau kode wilayah.id.
+ * Mengembalikan null bila hierarkinya tidak cocok.
+ */
+export async function resolveSupplierRegion(
+  provinceCode: string,
+  regencyCode: string,
+  districtCode: string,
+): Promise<[RegionRef, RegionRef, RegionRef] | null> {
+  const localProvince = (await children('province', null)).find((row) => row.code === provinceCode)
+  if (localProvince) {
+    const regency = (await children('regency', provinceCode)).find((row) => row.code === regencyCode)
+    const district = regency && (await children('district', regencyCode)).find((row) => row.code === districtCode)
+    if (regency && district) return [localProvince, regency, district]
+  }
+
+  if (!PARENT_PATTERN.regencies.test(provinceCode) || !PARENT_PATTERN.districts.test(regencyCode)) return null
+  const province = (await listWilayah('provinces')).find((row) => row.code === provinceCode)
+  const regency = province && (await listWilayah('regencies', provinceCode)).find((row) => row.code === regencyCode)
+  const district = regency && (await listWilayah('districts', regencyCode)).find((row) => row.code === districtCode)
+  if (!province || !regency || !district) return null
+
+  const savedProvince = await ensure('province', province, null)
+  const savedRegency = await ensure('regency', regency, savedProvince.code)
+  return [savedProvince, savedRegency, await ensure('district', district, savedRegency.code)]
+}

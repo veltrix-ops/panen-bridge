@@ -1,37 +1,29 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Search } from '@lucide/vue'
-import { statusMeta } from '../../../shared/status'
+import { SlidersHorizontal } from '@lucide/vue'
 import { apiFetch, ApiError } from '../../lib/http'
-import { formatDate, formatNumber } from '../../lib/format'
-import AppAlert from '../../components/ui/AppAlert.vue'
-import DemoTag from '../../components/ui/DemoTag.vue'
+import { formatAge, formatDate, formatNumber } from '../../lib/format'
+import { daysUntil } from '../../lib/deadline'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
-import SectionCard from '../../components/ui/SectionCard.vue'
+import SearchInput from '../../components/ui/SearchInput.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
 interface RequestItem {
   id: string
   title: string
-  commodity: string
   targetQuantity: number
   minRequestQuantity: number | null
   unit: string
   destination: string
   deadline: string
-  status: string
-  provinceCode: string | null
-  regencyCode: string | null
-  districtCode: string | null
+  createdAt: string
   provinceName: string | null
   regencyName: string | null
   districtName: string | null
-  useServiceProvider: boolean
-  poolId: string
-  poolStatus: string
-  intakeOpen: boolean
 }
 
 interface RegionOption {
@@ -43,91 +35,96 @@ interface RegionOption {
 
 const rows = ref<RequestItem[]>([])
 const regions = ref<RegionOption[]>([])
+/** Permintaan yang sudah diberi kontribusi aktif. */
+const submitted = ref(new Set<string>())
 const search = ref('')
 const province = ref('')
 const regency = ref('')
 const district = ref('')
-const minQuantity = ref<number | undefined>()
-const maxQuantity = ref<number | undefined>()
-const minOfferQuantity = ref<number | undefined>()
-const maxOfferQuantity = ref<number | undefined>()
+const range = ref({ minQuantity: '', maxQuantity: '', minOfferQuantity: '', maxOfferQuantity: '' })
+const showFilters = ref(false)
 const loading = ref(true)
 const error = ref('')
-const showFilters = ref(true)
+let timer: number | undefined
 
 const provinces = computed(() => regions.value.filter((row) => row.level === 'province'))
-const regencies = computed(
-  () => regions.value.filter((row) => row.level === 'regency' && row.parentCode === province.value),
+const regencies = computed(() =>
+  regions.value.filter((row) => row.level === 'regency' && row.parentCode === province.value),
 )
-const districts = computed(
-  () => regions.value.filter((row) => row.level === 'district' && row.parentCode === regency.value),
+const districts = computed(() =>
+  regions.value.filter((row) => row.level === 'district' && row.parentCode === regency.value),
 )
-const activeFilterCount = computed(() => {
-  let count = 0
-  if (province.value) count += 1
-  if (regency.value) count += 1
-  if (district.value) count += 1
-  if (minQuantity.value !== undefined) count += 1
-  if (maxQuantity.value !== undefined) count += 1
-  if (minOfferQuantity.value !== undefined) count += 1
-  if (maxOfferQuantity.value !== undefined) count += 1
-  return count
-})
+const activeFilterCount = computed(
+  () =>
+    [province.value, regency.value, district.value, ...Object.values(range.value)].filter(
+      (value) => String(value) !== '',
+    ).length,
+)
 
-function regionLabel(row: RequestItem): string {
-  return (
-    [row.districtName, row.regencyName, row.provinceName].filter(Boolean).join(', ') ||
-    'Wilayah belum diisi'
-  )
-}
+const regionLabel = (row: RequestItem) =>
+  [row.districtName, row.regencyName, row.provinceName].filter(Boolean).join(', ') || 'Semua wilayah'
 
-function setQuantityParam(params: URLSearchParams, key: string, value: number | undefined) {
-  if (value === undefined || value === null || String(value).trim() === '') return
-  const parsed = Number(value)
-  if (Number.isFinite(parsed) && parsed >= 0) params.set(key, String(parsed))
-}
+let latest = 0
 
 async function load() {
+  const request = ++latest
   loading.value = true
   error.value = ''
   try {
     const params = new URLSearchParams()
-    if (search.value) params.set('search', search.value)
-    if (province.value) params.set('province', province.value)
-    if (regency.value) params.set('regency', regency.value)
-    if (district.value) params.set('district', district.value)
-    setQuantityParam(params, 'minQuantity', minQuantity.value)
-    setQuantityParam(params, 'maxQuantity', maxQuantity.value)
-    setQuantityParam(params, 'minOfferQuantity', minOfferQuantity.value)
-    setQuantityParam(params, 'maxOfferQuantity', maxOfferQuantity.value)
+    const values = {
+      search: search.value,
+      province: province.value,
+      regency: regency.value,
+      district: district.value,
+      ...range.value,
+    }
+    for (const [key, value] of Object.entries(values)) {
+      if (String(value) !== '') params.set(key, String(value))
+    }
     const result = await apiFetch<{ data: RequestItem[] }>(
       `/pools/requests${params.size ? `?${params}` : ''}`,
     )
+    if (request !== latest) return
     rows.value = result.data
   } catch (caught) {
+    if (request !== latest) return
     error.value = caught instanceof ApiError ? caught.message : 'Permintaan gagal dimuat.'
   } finally {
-    loading.value = false
+    if (request === latest) loading.value = false
   }
 }
 
 function reset() {
-  search.value = ''
   province.value = ''
   regency.value = ''
   district.value = ''
-  minQuantity.value = undefined
-  maxQuantity.value = undefined
-  minOfferQuantity.value = undefined
-  maxOfferQuantity.value = undefined
-  void load()
+  range.value = { minQuantity: '', maxQuantity: '', minOfferQuantity: '', maxOfferQuantity: '' }
 }
+
+watch(
+  [search, province, regency, district, range],
+  () => {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(load, 250)
+  },
+  { deep: true },
+)
+onUnmounted(() => window.clearTimeout(timer))
 
 onMounted(async () => {
   await load()
   try {
-    const result = await apiFetch<{ data: RegionOption[] }>('/pools/regions')
-    regions.value = result.data
+    const [regionResult, offerResult] = await Promise.all([
+      apiFetch<{ data: RegionOption[] }>('/pools/regions'),
+      apiFetch<{ data: { requestId: string; status: string }[] }>('/offers/my'),
+    ])
+    regions.value = regionResult.data
+    submitted.value = new Set(
+      offerResult.data
+        .filter((offer) => !['rejected', 'cancelled', 'failed'].includes(offer.status))
+        .map((offer) => offer.requestId),
+    )
   } catch {
     regions.value = []
   }
@@ -135,186 +132,122 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="space-y-5">
-    <PageHeader
-      eyebrow="Pasar permintaan"
-      title="Cari RFQ"
-      description="Temukan permintaan buyer yang sesuai wilayah, kapasitas, dan minimum offer Anda."
-    >
-      <template #meta>
-        <DemoTag label="Demo data" />
-      </template>
-    </PageHeader>
+  <section class="space-y-4">
+    <PageHeader title="Cari permintaan" />
 
-    <SectionCard>
-      <form class="grid gap-3 md:grid-cols-2 lg:grid-cols-4" @submit.prevent="load">
-        <div class="space-y-1 md:col-span-2 lg:col-span-4">
-          <label class="block space-y-1">
-            <span class="field-label">Cari judul atau komoditas</span>
-            <input
-              v-model="search"
-              autocomplete="off"
-              class="field-input"
-              placeholder="Cari RFQ atau komoditas"
-              @keyup.enter="load"
-            />
-          </label>
-          <div class="flex gap-2">
-            <button
-              type="submit"
-              class="inline-flex h-11 shrink-0 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
-            >
-              <Search class="size-4" aria-hidden="true" />
-              Terapkan
-            </button>
-            <button
-              type="button"
-              class="inline-flex h-11 shrink-0 items-center rounded-md border border-border px-4 text-sm font-semibold hover:border-primary"
-              @click="reset"
-            >
-              Reset
-            </button>
-          </div>
-        </div>
-        <label class="space-y-1">
-          <span class="field-label">Provinsi target</span>
-          <select
-            v-model="province"
-            class="field-select"
-            @change="regency = ''; district = ''"
-          >
+    <form role="search" class="flex flex-wrap gap-2" @submit.prevent>
+      <SearchInput v-model="search" label="Cari judul" placeholder="Cari judul" class="min-w-52 flex-1" />
+      <button
+        type="button"
+        class="btn h-11"
+        :class="showFilters || activeFilterCount ? 'btn-soft' : 'btn-secondary'"
+        :aria-expanded="showFilters"
+        aria-controls="request-filters"
+        @click="showFilters = !showFilters"
+      >
+        <SlidersHorizontal class="size-4" aria-hidden="true" />
+        Filter{{ activeFilterCount ? ` (${activeFilterCount})` : '' }}
+      </button>
+    </form>
+
+    <div v-if="showFilters" id="request-filters" class="card space-y-4 p-4">
+      <div class="grid gap-3 sm:grid-cols-3">
+        <label>
+          <span class="field-label">Provinsi</span>
+          <select v-model="province" class="field-select" @change="regency = ''; district = ''">
             <option value="">Semua provinsi</option>
-            <option v-for="item in provinces" :key="item.code" :value="item.code">
-              {{ item.name }}
-            </option>
+            <option v-for="item in provinces" :key="item.code" :value="item.code">{{ item.name }}</option>
           </select>
         </label>
-        <label class="space-y-1">
+        <label>
           <span class="field-label">Kabupaten/Kota</span>
-          <select v-model="regency" class="field-select" @change="district = ''">
-            <option value="">Semua kabupaten</option>
-            <option v-for="item in regencies" :key="item.code" :value="item.code">
-              {{ item.name }}
-            </option>
+          <select v-model="regency" class="field-select" :disabled="!province" @change="district = ''">
+            <option value="">Semua kabupaten/kota</option>
+            <option v-for="item in regencies" :key="item.code" :value="item.code">{{ item.name }}</option>
           </select>
         </label>
-        <label class="space-y-1">
+        <label>
           <span class="field-label">Kecamatan</span>
-          <select v-model="district" class="field-select">
+          <select v-model="district" class="field-select" :disabled="!regency">
             <option value="">Semua kecamatan</option>
-            <option v-for="item in districts" :key="item.code" :value="item.code">
-              {{ item.name }}
-            </option>
+            <option v-for="item in districts" :key="item.code" :value="item.code">{{ item.name }}</option>
           </select>
         </label>
-        <div class="flex items-end">
-          <button
-            type="button"
-            class="h-11 w-full rounded-md border border-border px-4 text-sm font-semibold hover:border-primary"
-            :aria-expanded="showFilters"
-            aria-controls="supplier-request-quantity-filters"
-            @click="showFilters = !showFilters"
-          >
-            {{
-              showFilters
-                ? 'Sembunyikan filter kuantitas'
-                : `Filter kuantitas${activeFilterCount ? ` (${activeFilterCount})` : ''}`
-            }}
-          </button>
-        </div>
-        <div
-          v-show="showFilters"
-          id="supplier-request-quantity-filters"
-          class="grid gap-3 md:col-span-2 md:grid-cols-2 lg:col-span-4 lg:grid-cols-4"
+      </div>
+      <div class="grid gap-4 md:grid-cols-2">
+        <fieldset
+          v-for="group in [
+            { label: 'Target permintaan (kg)', min: 'minQuantity', max: 'maxQuantity' },
+            { label: 'Minimum kontribusi (kg)', min: 'minOfferQuantity', max: 'maxOfferQuantity' },
+          ] as const"
+          :key="group.min"
         >
-          <label class="space-y-1">
-            <span class="field-label">Min total (target quantity)</span>
+          <legend class="field-label">{{ group.label }}</legend>
+          <div class="flex items-center gap-2">
             <input
-              v-model.number="minQuantity"
+              v-model="range[group.min]"
               type="number"
               min="0"
-              autocomplete="off" class="field-input"
-              placeholder="mis. 1.000"
+              class="field-input"
+              placeholder="Dari"
+              :aria-label="`${group.label} dari`"
             />
-          </label>
-          <label class="space-y-1">
-            <span class="field-label">Max total (target quantity)</span>
+            <span class="text-muted" aria-hidden="true">-</span>
             <input
-              v-model.number="maxQuantity"
+              v-model="range[group.max]"
               type="number"
               min="0"
-              autocomplete="off" class="field-input"
-              placeholder="mis. 2.500"
+              class="field-input"
+              placeholder="Sampai"
+              :aria-label="`${group.label} sampai`"
             />
-          </label>
-          <label class="space-y-1">
-            <span class="field-label">Min offer (minimum quantity)</span>
-            <input
-              v-model.number="minOfferQuantity"
-              type="number"
-              min="0"
-              autocomplete="off" class="field-input"
-              placeholder="mis. 500"
-            />
-          </label>
-          <label class="space-y-1">
-            <span class="field-label">Max offer (minimum quantity)</span>
-            <input
-              v-model.number="maxOfferQuantity"
-              type="number"
-              min="0"
-              autocomplete="off" class="field-input"
-              placeholder="mis. 700"
-            />
-          </label>
-        </div>
-      </form>
-    </SectionCard>
+          </div>
+        </fieldset>
+      </div>
+      <div v-if="activeFilterCount" class="flex justify-end">
+        <button type="button" class="btn btn-ghost" @click="reset">Hapus filter</button>
+      </div>
+    </div>
 
-    <AppAlert v-if="error" tone="danger" title="Permintaan tidak dapat dimuat">{{ error }}</AppAlert>
-    <p v-if="loading" class="text-sm text-muted-strong">Memuat permintaan...</p>
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="rows.length === 0"
-      title="Tidak ada request"
-      description="Coba ubah kombinasi filter atau reset pencarian."
+      title="Tidak ada permintaan"
+      description="Ubah kata kunci atau filter."
     />
 
-    <div v-else class="grid gap-3">
-      <RouterLink
-        v-for="row in rows"
-        :key="row.id"
-        :to="`/app/supplier/requests/${row.id}`"
-        class="group rounded-xl border border-border bg-surface p-4 transition-colors hover:border-primary"
-      >
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="font-display text-lg font-bold">{{ row.title }}</h2>
-            <p class="mt-1 text-sm text-muted-strong">
-              {{ row.commodity }} · {{ formatNumber(row.targetQuantity) }} {{ row.unit }} ·
-              {{ row.destination }}
-            </p>
+    <ul v-else class="grid gap-3 lg:grid-cols-2">
+      <li v-for="row in rows" :key="row.id">
+        <RouterLink
+          :to="`/app/supplier/requests/${row.id}`"
+          class="card block h-full p-4 transition-colors hover:border-primary active:bg-surface-muted"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <h2 class="min-w-0 font-display text-base font-bold">{{ row.title }}</h2>
+            <StatusBadge v-if="submitted.has(row.id)" tone="success" label="Sudah diajukan" />
+            <StatusBadge v-else-if="daysUntil(row.deadline) <= 7" tone="danger" label="Segera ditutup" />
           </div>
-          <div class="flex shrink-0 flex-col items-end gap-1.5">
-            <div class="flex flex-wrap justify-end gap-1.5">
-              <StatusBadge v-bind="statusMeta('rfq', row.status)" />
-              <StatusBadge v-bind="statusMeta('pool', row.poolStatus)" />
-            </div>
-            <span class="text-xs text-muted-strong">Deadline {{ formatDate(row.deadline) }}</span>
-          </div>
-        </div>
-        <div class="mt-3 grid gap-1 border-t border-border pt-3 text-sm text-muted-strong sm:grid-cols-2">
-          <p>
-            Minimum offer
-            <span class="font-semibold text-text">
-              {{ formatNumber(row.minRequestQuantity ?? 0) }} {{ row.unit }}
-            </span>
+          <p class="text-xs text-muted">Dipublikasikan {{ formatAge(row.createdAt) }}</p>
+          <p class="mt-2 font-display text-xl font-bold text-primary tabular-nums">
+            {{ formatNumber(row.targetQuantity) }} {{ row.unit }}
           </p>
-          <p>Wilayah target: {{ regionLabel(row) }}</p>
-        </div>
-        <p v-if="row.useServiceProvider" class="mt-1 text-xs text-primary">
-          Menggunakan Service Provider (opsional)
-        </p>
-      </RouterLink>
-    </div>
+          <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            <div>
+              <dt class="text-muted">Minimum kontribusi</dt>
+              <dd class="font-semibold">{{ formatNumber(row.minRequestQuantity ?? 0) }} {{ row.unit }}</dd>
+            </div>
+            <div>
+              <dt class="text-muted">tenggat</dt>
+              <dd class="font-semibold">{{ formatDate(row.deadline) }}</dd>
+            </div>
+            <div class="col-span-2">
+              <dt class="text-muted">Wilayah pemasok</dt>
+              <dd class="font-semibold">{{ regionLabel(row) }}</dd>
+            </div>
+          </dl>
+        </RouterLink>
+      </li>
+    </ul>
   </section>
 </template>

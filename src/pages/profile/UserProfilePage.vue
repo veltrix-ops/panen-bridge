@@ -1,18 +1,26 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '../../stores/auth'
+import AvatarInitials from '../../components/ui/AvatarInitials.vue'
+import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
+import VerifiedIcon from '../../components/ui/VerifiedIcon.vue'
 import type { RatingDto, UserProfileDto } from '../../../shared/dto'
 import { ROLE_LABELS } from '../../../shared/roles'
 import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
-import DemoTag from '../../components/ui/DemoTag.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import ErrorState from '../../components/ui/ErrorState.vue'
+import LoadingState from '../../components/ui/LoadingState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import RatingStars from '../../components/rating/RatingStars.vue'
 import RatingSummaryComponent from '../../components/rating/RatingSummary.vue'
+import AddressBook from '../../components/buyer/AddressBook.vue'
 
 const route = useRoute()
+const auth = useAuthStore()
+const editing = ref(false)
 const userId = computed(() => (route.params.userId ? String(route.params.userId) : null))
 
 const profile = ref<UserProfileDto | null>(null)
@@ -55,7 +63,7 @@ const stats = computed(() => {
     entries.push({ label: 'Diterima', value: `${formatNumber(value.receivedQuantity)} kg` })
   }
   if (value.passRate !== undefined) {
-    entries.push({ label: 'Pass rate', value: formatPercent(value.passRate) })
+    entries.push({ label: 'Tingkat lolos', value: formatPercent(value.passRate) })
   }
   if (value.bookingsCompleted !== undefined) {
     entries.push({ label: 'Booking selesai', value: String(value.bookingsCompleted) })
@@ -63,11 +71,23 @@ const stats = computed(() => {
   return entries
 })
 
-const reviewTypeLabels: Record<string, string> = {
-  supplier: 'Pemasok',
-  buyer: 'Pembeli',
-  service_provider: 'Mitra Layanan',
-}
+/** Email hanya untuk pemilik akun; API tidak membagikan email pengguna lain. */
+const identity = computed(() => {
+  const value = profile.value
+  if (!value) return [] as { label: string; value: string }[]
+  return [
+    { label: 'Email', value: value.isSelf ? (auth.user?.email ?? '') : '' },
+    { label: 'Narahubung', value: value.contact?.contactPerson ?? '' },
+    { label: 'Telepon', value: value.contact?.phone ?? '' },
+    // Alamat pemasok sudah tampil sebagai Lokasi di "Tentang".
+    { label: 'Alamat', value: value.contact?.address === value.profile.location ? '' : (value.contact?.address ?? '') },
+  ].filter((item) => item.value)
+})
+
+const editFields = computed(() => [
+  { label: 'Nama', value: profile.value?.user.name ?? '' },
+  ...identity.value,
+])
 
 async function load() {
   loading.value = true
@@ -100,140 +120,97 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="space-y-5">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="text-sm font-semibold text-primary">Profil pengguna</p>
-        <h1 class="mt-1 font-display text-2xl font-bold">
-          {{ profile ? profile.user.name : 'Profil' }}
-        </h1>
-        <p class="mt-1 max-w-2xl text-sm text-muted-strong">
-          Profil read-only. Rating ditampilkan lebih dulu sebelum detail profil.
-        </p>
-      </div>
-      <DemoTag label="Demo data" />
-    </header>
+  <section class="space-y-4">
+    <LoadingState v-if="loading" />
+    <ErrorState v-else-if="error" :message="error" @retry="load" />
+    <EmptyState v-else-if="!profile" title="Profil tidak tersedia" />
 
-    <p v-if="loading" class="rounded-lg border border-border bg-surface p-5 text-sm text-muted-strong">
-      Memuat profil...
-    </p>
-    <p
-      v-else-if="error"
-      class="rounded-lg border border-danger-soft bg-danger-soft p-4 text-sm text-danger"
-    >
-      {{ error }}
-    </p>
-    <EmptyState
-      v-else-if="!profile"
-      title="Profil tidak tersedia"
-      description="Admin tidak memiliki profil publik. Pengguna lain dapat dibuka setelah login."
-    />
-    <template v-else>
-      <article class="rounded-lg border border-border bg-surface p-5">
-        <header class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 class="font-display text-xl font-bold">{{ profile.user.name }}</h2>
-            <p class="text-sm text-muted-strong">
-              {{ ROLE_LABELS[profile.user.role] }} · Bergabung {{ formatDate(profile.user.memberSince) }}
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[10px] font-semibold tracking-wide text-muted-strong uppercase">
-              Verifikasi profil
-            </span>
-            <StatusBadge v-bind="statusMeta('verification', profile.verificationStatus)" />
-            <span
-              v-if="profile.isSelf"
-              class="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary"
-            >
-              Profil saya
-            </span>
-          </div>
-        </header>
-
-        <div class="mt-4 rounded-lg border border-primary/30 bg-primary-soft/20 p-4">
-          <p class="text-xs font-semibold tracking-wide text-muted-strong uppercase">
-            Rating pengguna
-          </p>
-          <div class="mt-2">
-            <RatingSummaryComponent :rating="profile.rating" />
-          </div>
+    <div v-else class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <aside class="card overflow-hidden text-sm">
+        <div class="h-20 bg-primary-soft" aria-hidden="true" />
+        <div class="-mt-12 flex flex-col items-center px-5 pb-5 text-center">
+          <AvatarInitials :name="profile.user.name" size="lg" class="ring-4 ring-surface" />
+          <h1 class="mt-3 font-display text-xl font-bold">
+            {{ profile.user.name }}
+            <VerifiedIcon v-if="profile.verificationStatus === 'verified'" class="-mt-1 align-middle" />
+          </h1>
+          <p class="text-muted-strong">{{ ROLE_LABELS[profile.user.role] }}</p>
+          <p class="text-muted">Bergabung {{ formatDate(profile.user.memberSince) }}</p>
+          <RatingSummaryComponent class="mt-2" :rating="profile.rating" />
+          <StatusBadge
+            v-if="profile.verificationStatus !== 'verified'"
+            class="mt-2"
+            v-bind="statusMeta('verification', profile.verificationStatus)"
+          />
+          <button v-if="profile.isSelf" type="button" class="btn btn-primary mt-4 w-full" @click="editing = true">
+            Edit profil
+          </button>
         </div>
-
-        <p v-if="profile.summary" class="mt-4 text-sm leading-relaxed text-muted-strong">
-          {{ profile.summary }}
-        </p>
-
-        <dl v-if="details.length" class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-          <div v-for="item in details" :key="item.label" class="rounded-md border border-border p-3">
-            <dt class="text-xs text-muted-strong">{{ item.label }}</dt>
-            <dd class="mt-1 font-semibold whitespace-pre-line">{{ item.value }}</dd>
-          </div>
-        </dl>
-
-        <dl v-if="stats.length" class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <div v-for="item in stats" :key="item.label" class="rounded-md border border-border p-3">
-            <dt class="text-xs text-muted-strong">{{ item.label }}</dt>
-            <dd class="mt-1 font-display text-lg font-bold">{{ item.value }}</dd>
-          </div>
-        </dl>
-
-        <div class="mt-4 rounded-md border border-border p-3 text-sm">
-          <p class="text-xs font-semibold tracking-wide text-muted-strong uppercase">Kontak</p>
-          <dl v-if="profile.contact" class="mt-2 grid gap-1.5 sm:grid-cols-3">
-            <div>
-              <dt class="text-xs text-muted-strong">Contact person</dt>
-              <dd class="font-semibold">{{ profile.contact.contactPerson || '-' }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Telepon</dt>
-              <dd class="font-semibold">{{ profile.contact.phone || '-' }}</dd>
-            </div>
-            <div>
-              <dt class="text-xs text-muted-strong">Alamat</dt>
-              <dd class="font-semibold">{{ profile.contact.address || '-' }}</dd>
+        <div class="border-t border-border p-5">
+          <h2 class="mb-3 font-display text-base font-bold">Kontak</h2>
+          <dl class="space-y-3">
+            <div v-for="item in identity" :key="item.label">
+              <dt class="text-muted">{{ item.label }}</dt>
+              <dd class="font-semibold break-words">{{ item.value }}</dd>
             </div>
           </dl>
-          <p v-else class="mt-2 text-muted-strong">
-            Kontak dan alamat detail hanya tersedia untuk diri sendiri atau counterparty dengan
-            hubungan transaksi.
+          <p v-if="!profile.contact && !profile.isSelf" class="text-muted">
+            Tersedia setelah ada transaksi bersama.
           </p>
         </div>
-      </article>
+      </aside>
 
-      <article class="rounded-lg border border-border bg-surface p-5">
-        <h2 class="font-display text-lg font-bold">Rating yang diterima</h2>
-        <EmptyState
-          v-if="ratings.length === 0"
-          class="mt-3"
-          title="Belum ada rating"
-          description="Rating bersifat opsional dan hanya dapat diberikan setelah transaksi selesai."
-        />
-        <ul v-else class="mt-3 grid gap-3">
-          <li
-            v-for="rating in ratings"
-            :key="rating.id"
-            class="rounded-md border border-border p-3"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <p class="text-sm font-semibold">
-                {{ rating.reviewerName }}
-                <span class="font-normal text-muted-strong">
-                  · {{ ROLE_LABELS[rating.reviewerRole] }} → {{ reviewTypeLabels[rating.reviewType] }}
-                </span>
-              </p>
-              <span class="text-xs text-muted-strong">{{ formatDate(rating.createdAt) }}</span>
+      <div class="min-w-0 space-y-4">
+        <dl v-if="stats.length" class="card flex flex-wrap gap-x-12 gap-y-3 p-5">
+          <div v-for="item in stats" :key="item.label">
+            <dd class="font-display text-2xl font-bold text-primary tabular-nums">{{ item.value }}</dd>
+            <dt class="text-sm text-muted-strong">{{ item.label }}</dt>
+          </div>
+        </dl>
+
+        <div v-if="details.length" class="card p-5 text-sm">
+          <h2 class="mb-3 font-display text-base font-bold">Tentang</h2>
+          <dl class="grid gap-4 sm:grid-cols-2">
+            <div v-for="item in details" :key="item.label">
+              <dt class="text-muted">{{ item.label }}</dt>
+              <dd class="font-semibold whitespace-pre-line">{{ item.value }}</dd>
             </div>
-            <div class="mt-1.5 flex items-center gap-2">
-              <RatingStars :score="rating.score" :label="`Rating ${rating.score} dari 5`" />
-              <span class="text-sm font-semibold">{{ rating.score }}/5</span>
+          </dl>
+        </div>
+
+        <AddressBook v-if="profile.isSelf && profile.user.role === 'buyer'" />
+
+        <h2 class="pt-2 font-display text-lg font-bold">Ulasan</h2>
+        <EmptyState v-if="ratings.length === 0" title="Belum ada ulasan" />
+        <ul v-else class="card divide-y divide-border text-sm">
+          <li v-for="rating in ratings" :key="rating.id" class="flex gap-3 p-4">
+            <AvatarInitials :name="rating.reviewerName" size="sm" />
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="font-semibold">{{ rating.reviewerName }}</p>
+                <time class="text-muted">{{ formatDate(rating.createdAt) }}</time>
+              </div>
+              <RatingStars :score="rating.score" />
+              <p v-if="rating.message" class="mt-1">{{ rating.message }}</p>
             </div>
-            <p v-if="rating.message" class="mt-2 text-sm text-muted-strong">
-              {{ rating.message }}
-            </p>
           </li>
         </ul>
-      </article>
-    </template>
+      </div>
+    </div>
+
+    <ConfirmDialog
+      :open="editing"
+      title="Edit profil"
+      message="Akun demo tidak dapat diubah."
+      readonly
+      @cancel="editing = false"
+    >
+      <div class="space-y-3">
+        <label v-for="item in editFields" :key="item.label" class="block">
+          <span class="field-label">{{ item.label }}</span>
+          <input class="field-input" :value="item.value" disabled />
+        </label>
+      </div>
+    </ConfirmDialog>
   </section>
 </template>

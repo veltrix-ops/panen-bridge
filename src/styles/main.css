@@ -38,6 +38,12 @@
     text-wrap: pretty;
   }
 
+  button:not(:disabled),
+  select:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
@@ -88,6 +94,78 @@
 }
 
 @layer components {
+  .pop-enter-active,
+  .pop-leave-active {
+    transition:
+      opacity 160ms ease-out,
+      transform 160ms ease-out;
+  }
+
+  .pop-enter-from,
+  .pop-leave-to {
+    opacity: 0;
+    transform: translateY(-0.375rem) scale(0.96);
+  }
+
+  /* Daftar pilihan bergaya sendiri. Browser tanpa `base-select` memakai tampilan bawaannya. */
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+
+    select {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    select::picker-icon {
+      content: '';
+      width: 0.45rem;
+      height: 0.45rem;
+      margin: -0.2rem 0.25rem 0 auto;
+      border: solid var(--color-muted);
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+    }
+
+    ::picker(select) {
+      margin-block: 0.25rem;
+      min-width: anchor-size(width);
+      max-height: 15rem;
+      overflow-y: auto;
+      padding: 0.25rem 0;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-lift);
+    }
+
+    option {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      color: var(--color-text);
+      cursor: pointer;
+    }
+
+    option::checkmark {
+      display: none;
+    }
+
+    option:hover,
+    option:focus-visible {
+      background: var(--color-primary-soft);
+      outline: none;
+    }
+
+    option:checked {
+      font-weight: 600;
+      color: var(--color-primary);
+    }
+  }
+
   .field-label {
     display: block;
     margin-bottom: 0.375rem;
@@ -146,6 +224,149 @@
     margin-top: 0.25rem;
     font-size: 0.75rem;
     color: var(--color-muted-strong);
+  }
+
+  /* Hierarki: primary (aksi utama) > soft (aksi pendukung) > secondary (batal, netral) > ghost (kembali). */
+  .btn {
+    display: inline-flex;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    padding: 0 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease-out,
+      border-color 120ms ease-out,
+      color 120ms ease-out,
+      transform 120ms ease-out;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .btn-primary {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+  }
+
+  .btn-primary:active:not(:disabled) {
+    background-color: #0f3d21;
+  }
+
+  .btn-soft {
+    background-color: var(--color-primary-soft);
+    color: var(--color-primary-hover);
+  }
+
+  .btn-soft:hover:not(:disabled) {
+    background-color: #bbf7d0;
+  }
+
+  .btn-soft:active:not(:disabled) {
+    background-color: #a7efc0;
+  }
+
+  .btn-secondary {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-muted);
+    background-color: var(--color-surface-muted);
+  }
+
+  .btn-secondary:active:not(:disabled) {
+    background-color: var(--color-border);
+  }
+
+  .btn-ghost {
+    color: var(--color-muted-strong);
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background-color: var(--color-surface-muted);
+    color: var(--color-text);
+  }
+
+  .btn-ghost:active:not(:disabled) {
+    background-color: var(--color-border);
+  }
+
+  .btn-danger {
+    background-color: var(--color-danger);
+    color: #fff;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background-color: #b91c1c;
+  }
+
+  .btn-danger:active:not(:disabled) {
+    background-color: #991b1b;
+  }
+
+  .btn-danger-quiet {
+    border-color: var(--color-danger);
+    background-color: var(--color-surface);
+    color: var(--color-danger);
+  }
+
+  .btn-danger-quiet:hover:not(:disabled) {
+    background-color: var(--color-danger-soft);
+  }
+
+  .btn-danger-quiet:active:not(:disabled) {
+    background-color: #fecaca;
+  }
+
+  /* Aksi navigasi sekunder: tautan teks, dipisah garis, agar tombol utama tetap menonjol. */
+  .link-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-primary);
+  }
+
+  .link-row > * {
+    padding: 0.25rem 0.875rem;
+    border-left: 1px solid var(--color-border-strong);
+  }
+
+  .link-row > *:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .link-row > *:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .card {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background-color: var(--color-surface);
   }
 
   .app-panel {
