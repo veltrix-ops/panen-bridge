@@ -34,27 +34,21 @@ Kirana Sekar Ayunda & Noprita Herari · *JCommsci* 8(2), 2025 · Ngawi, Jawa Tim
 - **Temuan:** Petani memahami potensi pemasaran digital, tetapi terhambat oleh motivasi, akses fisik dan material, literasi digital, serta ketergantungan pada saluran tradisional dan tengkulak.
 - **Implikasi:** Platform perlu sederhana dan disertai pendampingan. Aplikasi saja tidak menutup kesenjangan ini.
 
-**3. [Saluran Pemasaran dan Metode Pembayaran pada Petani Sayuran di Kecamatan Pangalengan](https://jurnal.unigal.ac.id/agroinfogaluh/article/view/17814/0)**
-Muhammad Dafa Abdurrahman & Eliana Wulandari · *AGROINFO GALUH* 12(2), 2025 · Pangalengan, Jawa Barat
-
-- **Temuan:** Survei 52 petani menemukan tiga saluran pasar (pasar lokal, bandar, perusahaan). Saluran pemasaran dan pendidikan berpengaruh signifikan terhadap metode pembayaran.
-- **Implikasi:** Akses ke saluran lain, termasuk pembeli perusahaan, relevan bagi kondisi pembayaran petani.
-
 ### Pemberitaan & publikasi resmi
 
-**4. [Jalan Panjang Menuju Pasar: Ketersediaan Pupuk Melimpah, Petani Katingan Kuala Terjerat Hambatan Logistik Panen](https://dprd.kalteng.go.id/jalan-panjang-menuju-pasar-ketersediaan-pupuk-melimpah-petani-katingan-kuala-terjerat-hambatan-logistik-panen/)**
+**3. [Jalan Panjang Menuju Pasar: Ketersediaan Pupuk Melimpah, Petani Katingan Kuala Terjerat Hambatan Logistik Panen](https://dprd.kalteng.go.id/jalan-panjang-menuju-pasar-ketersediaan-pupuk-melimpah-petani-katingan-kuala-terjerat-hambatan-logistik-panen/)**
 DPRD Provinsi Kalimantan Tengah, 28 Februari 2026 · Katingan Kuala, Kalimantan Tengah
 
 - **Temuan:** Jalan rusak dan akses air yang terbatas menambah biaya angkut serta berisiko menurunkan mutu gabah. Akses pasar yang terisolasi memaksa petani menjual kepada tengkulak di bawah Harga Pembelian Pemerintah.
 - **Implikasi:** Koordinasi logistik perlu menjadi bagian transaksi. Platform tidak dapat memperbaiki infrastruktur fisik.
 
-**5. [Petani Malinau Curhat Diminta Pemda Tanam Vanili, tapi Bingung Jual Ke Mana](https://www.detik.com/kalimantan/bisnis/d-8567893/petani-malinau-curhat-diminta-pemda-tanam-vanili-tapi-bingung-jual-ke-mana/amp)**
+**4. [Petani Malinau Curhat Diminta Pemda Tanam Vanili, tapi Bingung Jual Ke Mana](https://www.detik.com/kalimantan/bisnis/d-8567893/petani-malinau-curhat-diminta-pemda-tanam-vanili-tapi-bingung-jual-ke-mana/amp)**
 detikKalimantan, 10 Juli 2026 · Kayan Selatan, Kalimantan Utara
 
 - **Temuan:** Petani vanili Desa Lidung Payau kesulitan menemukan pembeli setelah panen, sehingga sebagian beralih fokus ke kakao yang pembelinya datang ke desa.
 - **Implikasi:** Kepastian permintaan sebelum atau saat panen sama pentingnya dengan kemampuan produksi.
 
-**6. [SPPG di Kuningan menyerap hasil panen petani lokal](https://jabar.antaranews.com/berita/723263/sppg-di-kuningan-menyerap-hasil-panen-petani-lokal)**
+**5. [SPPG di Kuningan menyerap hasil panen petani lokal](https://jabar.antaranews.com/berita/723263/sppg-di-kuningan-menyerap-hasil-panen-petani-lokal)**
 ANTARA News Jawa Barat, 6 Desember 2026 · Hantara, Kabupaten Kuningan
 
 - **Temuan:** SPPG Citapen membeli semangka, buncis, dan melon langsung dari petani setempat. Seorang petani menyebut sekitar 4,5 kuintal semangkanya terbeli seluruhnya.

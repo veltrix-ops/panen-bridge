@@ -24,6 +24,14 @@ export interface FaqItem {
   answer: string
 }
 
+const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER?.trim()
+
+if (!whatsappNumber) {
+  throw new Error('VITE_WHATSAPP_NUMBER is required')
+}
+
+const whatsappBaseUrl = `https://wa.me/${whatsappNumber}`
+
 export const content = {
   brand: {
     name: 'PanenBridge',
@@ -217,8 +225,7 @@ export const content = {
   },
   faq: {
     asideCta: 'Tanya lewat WhatsApp',
-    // Ganti 62XXX dengan nomor WhatsApp tujuan (format internasional, tanpa +, spasi, atau 0 di depan).
-    whatsappUrl: 'https://wa.me/6285868080278?text=Halo%2C%20saya%20ingin%20bertanya%20lebih%20lanjut.',
+    whatsappUrl: `${whatsappBaseUrl}?text=Halo%2C%20saya%20ingin%20bertanya%20lebih%20lanjut.`,
     eyebrow: 'FAQ',
     h2: 'Pertanyaan yang sering muncul.',
     lead: 'Jawaban singkat, tanpa klaim yang belum terbukti.',
@@ -299,7 +306,7 @@ export const content = {
     contactBody: 'Ada pertanyaan? Hubungi kami.',
     // Ganti tautan Instagram, TikTok, dan alamat email dengan akun resmi.
     socials: [
-      { id: 'whatsapp', label: 'WhatsApp', href: 'https://wa.me/6285868080278' },
+      { id: 'whatsapp', label: 'WhatsApp', href: whatsappBaseUrl },
       { id: 'instagram', label: 'Instagram', href: 'https://www.instagram.com/' },
       { id: 'email', label: 'Email', href: 'mailto:' },
       { id: 'tiktok', label: 'TikTok', href: 'https://www.tiktok.com/' },
