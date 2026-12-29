@@ -69,7 +69,7 @@ onUnmounted(() => {
         :class="scrolled ? 'h-16' : 'h-18'"
       >
         <a href="#top" class="flex items-center gap-2.5" @click="closeMenu">
-          <img src="/images/logo.webp" alt="PanenBridge" width="144" height="32" class="h-8 w-auto" />
+          <img src="/images/logo.webp" alt="PanenBridge" width="180" height="40" class="h-10 w-auto" />
         </a>
 
         <nav class="hidden items-center gap-7 text-sm text-muted-strong lg:flex" :aria-label="content.nav.ariaLabel">
@@ -119,7 +119,7 @@ onUnmounted(() => {
             v-for="item in content.nav.items"
             :key="item.href"
             :href="item.href"
-            class="rounded-xl px-3 py-2.5 hover:bg-primary-soft/60"
+            class="rounded-xl px-3 py-2.5 text-center hover:bg-primary-soft/60"
             :class="active === item.href ? 'bg-primary-soft font-semibold text-primary' : 'text-text'"
             @click="closeMenu"
           >

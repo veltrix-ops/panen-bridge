@@ -8,6 +8,7 @@ import S04Ecosystem from '../components/sections/S04Ecosystem.vue'
 import S05HowItWorks from '../components/sections/S05HowItWorks.vue'
 import S07Audiences from '../components/sections/S07Audiences.vue'
 import S07bConversation from '../components/sections/S07bConversation.vue'
+import S09Testimonials from '../components/sections/S09Testimonials.vue'
 import S10Faq from '../components/sections/S10Faq.vue'
 import S11Join from '../components/sections/S11Join.vue'
 import S12Footer from '../components/sections/S12Footer.vue'
@@ -34,6 +35,7 @@ onUnmounted(() => cleanup())
       <S05HowItWorks />
       <S07Audiences />
       <S07bConversation />
+      <S09Testimonials />
       <S10Faq />
       <S11Join />
     </main>

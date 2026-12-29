@@ -105,53 +105,56 @@ useUnsavedGuard(
       />
     </div>
 
-    <div class="grid gap-5 sm:grid-cols-2">
-      <div>
-        <label for="join-name" class="mb-1.5 block text-sm font-medium text-text">
-          {{ copy.fields.name }}
-        </label>
-        <input
-          id="join-name"
-          v-model="form.name"
-          name="name"
-          type="text"
-          autocomplete="name"
-          :placeholder="copy.placeholders.name"
-          :class="fieldClass('name')"
-          :aria-invalid="Boolean(errors.name)"
-          :aria-describedby="errors.name ? 'join-name-error' : undefined"
-          class="h-11"
-          @input="clearError('name')"
-        />
-        <p v-if="errors.name" id="join-name-error" class="mt-1 text-xs font-medium text-danger">
-          {{ errorMessage('name') }}
-        </p>
-      </div>
+    <!-- Dua kolom hanya bila form cukup lebar agar placeholder tidak terpotong. -->
+    <div class="@container">
+      <div class="grid gap-5 sm:@min-[29rem]:grid-cols-2">
+        <div>
+          <label for="join-name" class="mb-1.5 block text-sm font-medium text-text">
+            {{ copy.fields.name }}
+          </label>
+          <input
+            id="join-name"
+            v-model="form.name"
+            name="name"
+            type="text"
+            autocomplete="name"
+            :placeholder="copy.placeholders.name"
+            :class="fieldClass('name')"
+            :aria-invalid="Boolean(errors.name)"
+            :aria-describedby="errors.name ? 'join-name-error' : undefined"
+            class="h-11"
+            @input="clearError('name')"
+          />
+          <p v-if="errors.name" id="join-name-error" class="mt-1 text-xs font-medium text-danger">
+            {{ errorMessage('name') }}
+          </p>
+        </div>
 
-      <div>
-        <label for="join-organisation" class="mb-1.5 block text-sm font-medium text-text">
-          {{ copy.fields.organisation }}
-        </label>
-        <input
-          id="join-organisation"
-          v-model="form.organisation"
-          name="organisation"
-          type="text"
-          autocomplete="organization"
-          :placeholder="copy.placeholders.organisation"
-          :class="fieldClass('organisation')"
-          :aria-invalid="Boolean(errors.organisation)"
-          :aria-describedby="errors.organisation ? 'join-organisation-error' : undefined"
-          class="h-11"
-          @input="clearError('organisation')"
-        />
-        <p
-          v-if="errors.organisation"
-          id="join-organisation-error"
-          class="mt-1 text-xs font-medium text-danger"
-        >
-          {{ errorMessage('organisation') }}
-        </p>
+        <div>
+          <label for="join-organisation" class="mb-1.5 block text-sm font-medium text-text">
+            {{ copy.fields.organisation }}
+          </label>
+          <input
+            id="join-organisation"
+            v-model="form.organisation"
+            name="organisation"
+            type="text"
+            autocomplete="organization"
+            :placeholder="copy.placeholders.organisation"
+            :class="fieldClass('organisation')"
+            :aria-invalid="Boolean(errors.organisation)"
+            :aria-describedby="errors.organisation ? 'join-organisation-error' : undefined"
+            class="h-11"
+            @input="clearError('organisation')"
+          />
+          <p
+            v-if="errors.organisation"
+            id="join-organisation-error"
+            class="mt-1 text-xs font-medium text-danger"
+          >
+            {{ errorMessage('organisation') }}
+          </p>
+        </div>
       </div>
     </div>
 

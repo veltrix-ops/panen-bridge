@@ -94,7 +94,6 @@ const messages = [
   --primary: #166534;
   --muted: #55675d;
   padding: clamp(40px, 7vw, 96px) 20px;
-  background: #f3f7f4;
   font-family: var(--font-display);
   color: var(--ink);
 }
@@ -379,7 +378,6 @@ const messages = [
   display: flex;
   flex-direction: column;
   padding: 24px 6px 0;
-  background: #f3f7f4;
 }
 .ks-art {
   margin-top: auto;

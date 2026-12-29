@@ -3,7 +3,7 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
 /** Peta perjalanan cabai yang mengikuti scroll. Mengembalikan fungsi pembersih. */
-export function initJourneyStory(story: HTMLElement, cv: SVGSVGElement): () => void {
+export function initJourneyStory(story: HTMLElement, world: HTMLElement, cv: SVGSVGElement): () => void {
 // jsdom tidak punya matchMedia: biarkan teksnya saja yang tampil
 if(typeof window.matchMedia!=='function')return()=>{}
 const NS='http://www.w3.org/2000/svg',secs=[...story.querySelectorAll('.pbs-step')]
@@ -17,59 +17,125 @@ function truck(g){[-38,20].forEach(y=>{box(g,-25,y,50,16,'#171717',3)});box(g,-2
 function house(x,y,k){const g=el('g',{transform:`translate(${x} ${y}) scale(${k})`});box(g,-60,-30,120,75,'#e5e7eb');el('path',{d:'M-70-30L0-70 70-30z',fill:'#166534'},g);box(g,-22,5,44,40,'#171717')}
 function farm(x,y,k){const g=el('g',{transform:`translate(${x} ${y}) scale(${k})`});box(g,-70,-48,140,96,'#166534',4);el('path',{d:'M-55-30H55M-55-6H55M-55 18H55',stroke:'#22C55E','stroke-width':8,'stroke-dasharray':'4 10','stroke-linecap':'round'},g);
 el('circle',{cx:-28,cy:8,r:22,fill:'#FACC15',stroke:'#171717','stroke-width':2},g);el('circle',{cx:-28,cy:8,r:8,fill:'#c68642'},g);crate(g,30,22)}
-const clamp=v=>Math.max(0,Math.min(1,v));
-let run,pos=null,frame=0,last=0,lastW=0,lastH=0,alive=true
-function build(){if(!alive)return;cv.textContent='';const W=story.clientWidth,H=story.clientHeight,m=W<=800;lastW=W;lastH=H;cv.setAttribute('viewBox',`0 0 ${W} ${H}`)
-const k=m?.6:1,o=m?14:24,bend=70;
+/* aset tampak atas; dimuat dulu. Yang gagal dimuat memakai gambar SVG lama */
+const art={}
+const loaded=Promise.all(['kebun-cabai','gudang-pembeli','kantor-mitra','petani','pickup','truk','peti-cabai','pohon-rindang','semak','batu'].map(name=>new Promise(done=>{const i=new Image(),src=`${import.meta.env.BASE_URL}landing/${name}.webp`;i.onload=()=>{art[name]={src,ratio:i.naturalWidth/i.naturalHeight};done()};i.onerror=done;i.src=src})))
+/* elemen <image> dibuat sekali lalu dipakai ulang saat peta digambar ulang */
+const pool=new Map(),used={}
+function sprite(p,name,x,y,width,height=width/art[name].ratio){const list=pool.get(name)??pool.set(name,[]).get(name),n=used[name]=(used[name]??-1)+1;
+const e=list[n]??(list[n]=document.createElementNS(NS,'image'));e.setAttribute('href',art[name].src);
+for(const [key,v] of Object.entries({x:x-width/2,y:y-height/2,width,height}))e.setAttribute(key,v);p.appendChild(e);return e}
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const HEADER=80 /* navbar mengambang (pt-3 + h-16) */
+let ctx,tl,alive=true,lastW=0,lastH=0,lastView=0
+if(!still){gsap.registerPlugin(ScrollTrigger);ScrollTrigger.config({ignoreMobileResize:true});story.classList.add('is-pinned')}
+
+function build(){
+if(!alive)return
+/* bangun ulang: ingat posisi di dalam pin agar pengunjung tidak terlempar */
+const st=tl?.scrollTrigger,keep=st?.isActive?st.progress:null
+ctx?.revert();tl=null;cv.textContent='';for(const key in used)delete used[key]
+const W=world.clientWidth,H=world.clientHeight,viewH=story.clientHeight,m=W<=800;lastW=W;lastH=H;lastView=viewH;cv.setAttribute('viewBox',`0 0 ${W} ${H}`)
+const k=m?.6:1,o=m?15:25,park=108*k;
 /* simpul selalu di sisi seberang teks: pembeli kanan, Petani A kiri, Petani B kanan, pengumpul kiri, pembeli kanan */
-const P=secs.map(s=>{const right=!s.classList.contains('r');return{x:W*(right?(m?.81:.72):(m?.19:.28)),y:s.offsetTop+s.offsetHeight/2,top:s.offsetTop}});
+const P=secs.map(s=>{const right=!s.classList.contains('r'),text=s.firstElementChild,y=s.offsetTop+s.offsetHeight/2,top=s.offsetTop+text.offsetTop;
+return{x:W*(right?(m?.81:.72):(m?.19:.28)),y,top,bottom:top+text.offsetHeight,left:text.offsetLeft,width:text.offsetWidth}});
 const [y0,fa,fb,hy,ye]=P.map(p=>p.y),[x0,xa,xb,xh,xe]=P.map(p=>p.x);
-/* ruas i ke i+1: turun, lalu berkelok di jeda antar bagian agar tidak menabrak teks */
-const leg=(i,dx=0)=>{const a=P[i],b=P[i+1],c=b.top;return`V${c-bend}C${a.x+dx} ${c} ${b.x+dx} ${c} ${b.x+dx} ${c+bend}V${b.y}`};
-const route=(from,to,dx=0)=>{let d=`M${P[from].x+dx} ${P[from].y}`;for(let i=from;i<to;i++)d+=leg(i,dx);return d};
-/* kemajuan tiap ruas dihitung dari scroll, lalu dipakai pada panjang jalur agar laju di kelokan tetap rata */
-const done=(i,y)=>clamp((y-P[i].y)/(P[i+1].y-P[i].y));
+/* satu jalan menerus; kelokan S diletakkan di celah antara dua blok teks */
+let d=`M${x0} ${y0}`
+for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];let from=Math.max(a.bottom-20,a.y+40),to=Math.min(b.top+20,b.y-40);
+if(to-from<180){const mid=(from+to)/2;from=mid-90;to=mid+90}
+const mid=(from+to)/2;d+=`V${from}C${a.x} ${mid} ${b.x} ${mid} ${b.x} ${to}V${b.y}`}
+
+const ground=el('g',{});
+const path=el('path',{d,fill:'none'},ground),total=path.getTotalLength();
+/* y jalan selalu naik, jadi panjang pada ketinggian tertentu bisa dicari dengan bagi dua */
+const lengthAt=y=>{let lo=0,hi=total;for(let n=0;n<24;n++){const mid=(lo+hi)/2;if(path.getPointAtLength(mid).y<y)lo=mid;else hi=mid}return lo};
+const stopY=[y0,fa+park,fb+park,hy+park,ye],S=stopY.map((y,i)=>i===0?0:i===4?total:lengthAt(y));
 const colors=['#22C55E','#EF4444','#EF4444','#2563EB'];
-colors.forEach((c,i)=>el('path',{d:route(i,i+1),stroke:'#e9ebe4','stroke-width':7,fill:'none'}));
-const fills=colors.map((c,i)=>{const p=el('path',{d:route(i,i+1),stroke:c,'stroke-width':7,fill:'none'}),L=p.getTotalLength();p.style.strokeDasharray=`${L} ${L}`;return y=>{const f=done(i,y);p.style.strokeDashoffset=L*(1-f);p.style.opacity=f?1:0}});
-/* satu pickup A, satu pickup B, satu truk untuk seluruh cerita */
-const mover=(draw,from,to,dx=0,tag,upright)=>{const path=el('path',{d:route(from,to,dx),fill:'none'}),g=el('g',{});draw(g);const L=path.getTotalLength(),at=l=>path.getPointAtLength(Math.max(0,Math.min(L,l)));
-const lens=[];for(let i=from;i<to;i++){path.setAttribute('d',route(i,i+1,dx));lens.push(path.getTotalLength())}path.setAttribute('d',route(from,to,dx));
-const name=tag&&el('text',{'text-anchor':'middle'});if(name)name.textContent=tag;
-return(y,show)=>{const lo=lens.reduce((sum,len,n)=>sum+len*done(from+n,y),0),q=at(lo),a=at(Math.min(lo,L-8)-8),b=at(Math.max(lo,8)+8);
-g.setAttribute('transform',`translate(${q.x} ${q.y}) rotate(${upright?0:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI-90}) scale(${k*1.1})`);g.style.opacity=show;
-if(name){name.setAttribute('x',q.x+(tag==='A'?-30:30)*k*1.3);name.setAttribute('y',q.y+5);name.style.opacity=show}return q}};
-const A=mover(pickup,1,3,-o,'A'),B=mover(pickup,2,3,o,'B'),T=mover(truck,3,4);
-const D=mover(g=>{const i=g;box(i,-16,-21,32,42,'#fff',3).setAttribute('stroke','#166534');el('path',{d:'M-8-8H8M-8 1H8M-8 10H3',stroke:'#166534','stroke-width':3},i);
-(m?['Permintaan','pembeli','1.000 kg']:['Permintaan pembeli','1.000 kg']).forEach((t,n)=>el('text',{y:40+n*(m?21:19),'text-anchor':'middle',style:m?'font-size:18.5px':''},i).textContent=t)},0,1,0,'',true);
-farm(xa,fa,k);farm(xb,fb,k);house(x0,y0,k);house(xh,hy,k);house(xe,ye,k);
+/* garis tengah dipotong per ruas dari jalan yang sama */
+const fills=colors.map((c,i)=>{const L=S[i+1]-S[i],pts=[];for(let l=S[i];l<S[i+1];l+=8)pts.push(path.getPointAtLength(l));pts.push(path.getPointAtLength(S[i+1]));
+const line={d:'M'+pts.map(p=>`${p.x} ${p.y}`).join('L'),stroke:c,'stroke-width':m?5:7,fill:'none','stroke-linejoin':'round'};
+el('path',{...line,opacity:.22},ground);const p=el('path',line,ground),len=p.getTotalLength();p.style.strokeDasharray=`${len} ${len}`;
+return at=>{const f=clamp((at-S[i])/L);p.style.strokeDashoffset=len*(1-f);p.style.opacity=f?1:0}});
+
+const decor=el('g',{}) /* diisi di bawah, setelah semua area terlarang diketahui */
+cv.insertBefore(decor,ground)
+const field=(x,y)=>{if(art['kebun-cabai'])sprite(cv,'kebun-cabai',x,y,136*k);else farm(x,y,k);
+if(art.petani)sprite(cv,'petani',x-44*k,y+22*k,62*art.petani.ratio*k,62*k)};
+const building=(name,x,y,w)=>{if(art[name])sprite(cv,name,x,y,w*k);else house(x,y,k)};
+field(xa,fa);field(xb,fb);building('gudang-pembeli',x0,y0,165);building('kantor-mitra',xh,hy,130);building('gudang-pembeli',xe,ye,165);
 const label=(lx,y,t)=>{el('text',{x:lx,y,'text-anchor':'middle'}).textContent=t};
 label(x0,y0-78*k,'Gudang pembeli');label(xh,hy-78*k,'Mitra pengumpul');label(xe,ye-78*k,'Gudang pembeli');
-label(xa,fa-60*k,'Petani A');label(xb,fb-60*k,'Petani B');
+label(xa,fa-66*k,'Petani A');label(xb,fb-66*k,'Petani B');
 /* 10 kotak cabai, muncul satu per satu saat truk sampai */
 const stock=el('g',{class:'stock',transform:`translate(${xe} ${ye+72*k}) scale(${k})`});
-for(let i=0;i<10;i++){const g=el('g',{},stock);g.style.transitionDelay=`${i*.18}s`;crate(g,(i%5-2)*30,Math.floor(i/5)*32)}
-/* jeda singgah: selama simpul masih di sekitar tengah layar, kendaraan diam terparkir tepat di bawahnya */
-const keys=[[y0,y0]];[fa,fb,hy].forEach((n,i)=>{const hold=(n-P[i].y)*.18,park=n+108*k;keys.push([n-hold,park],[n+hold,park])});keys.push([ye,ye]);
-const pace=v=>{let i=1;while(i<keys.length-1&&v>keys[i][0])i++;const [a,from]=keys[i-1],[b,to]=keys[i];return from+(to-from)*clamp((v-a)/(b-a))};
-run=v=>{const y=pace(v);stock.classList.toggle('on',y>=ye-2);fills.forEach(f=>f(y));
-const inHub=clamp((hy-y)/40),out=from=>clamp((y-from-20)/30);A(y,inHub*out(fa));B(y,inHub*out(fb));T(y,clamp((y-hy)/60)*clamp((ye-y)/40));
-/* pudar dokumen mengikuti posisinya sendiri, bukan posisi scroll */
-const q=D(y,1);D(y,clamp((q.y-y0-30)/40)*clamp((fa-110*k-30-q.y)/30))};
-run.min=y0;run.max=ye;pos=null;kick()}
-/* gerak halus: posisi mengejar titik 55% layar, berhenti menghitung saat sudah sampai */
-const target=()=>Math.max(run.min,Math.min(run.max,innerHeight*.55-story.getBoundingClientRect().top))
-function tick(t){const goal=target(),dt=Math.min(.05,(t-last)/1000||.016);last=t
-/* laju dibatasi supaya usapan cepat tidak membuat kendaraan melompat */
-pos=pos===null||still||Math.abs(goal-pos)>innerHeight?goal:pos+Math.max(-dt*700,Math.min(dt*700,(goal-pos)*(1-Math.exp(-dt*10))));if(Math.abs(goal-pos)<.3)pos=goal;run(pos);frame=pos===goal?0:requestAnimationFrame(tick)}
-function kick(){if(run&&!frame){last=performance.now();frame=requestAnimationFrame(tick)}}
-addEventListener('scroll',kick,{passive:true})
-const sizes=new ResizeObserver(()=>{if(run&&(story.clientWidth!==lastW||story.clientHeight!==lastH))build()})
-sizes.observe(story)
-;(document.fonts?document.fonts.ready:Promise.resolve()).then(build)
-/* teks masuk dari sisi tempatnya berada: kiri atau kanan */
-let ctx
-if(!still){gsap.registerPlugin(ScrollTrigger)
-ctx=gsap.context(()=>{secs.forEach(sec=>{const box=sec.firstElementChild;gsap.from(box.children,{x:()=>(innerWidth<=800||sec.classList.contains('r')?1:-1)*90,autoAlpha:0,duration:.9,ease:'power3.out',stagger:.14,scrollTrigger:{trigger:box,start:'top 80%',toggleActions:'play none none reverse'}})})},story)}
-return()=>{alive=false;cancelAnimationFrame(frame);removeEventListener('scroll',kick);sizes.disconnect();ctx?.revert()}
+const crates=[];for(let i=0;i<10;i++){const g=el('g',{},stock);const x=(i%5-2)*30,y=Math.floor(i/5)*32;if(art['peti-cabai'])sprite(g,'peti-cabai',x,y,28);else crate(g,x,y);crates.push(g)}
+
+/* dekorasi di kiri-kanan jalan: acak dengan seed tetap, tidak menimpa jalan, objek, label, atau teks */
+const blocked=[];const block=(x,y,w,h)=>blocked.push([x,y,x+w,y+h]);
+P.forEach(p=>{block(p.left-16,p.top-16,p.width+32,p.bottom-p.top+32);block(p.x-100*k,p.y-100*k,200*k,(100+170)*k)});
+block(x0-100,y0,200,130);
+const road=[];for(let l=0;l<=total;l+=10)road.push(path.getPointAtLength(l));
+const kinds=[['pohon-rindang',92],['semak',52],['batu',44]].filter(([name])=>art[name]);
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const gap=m?32:58;
+for(let n=0,tries=0,want=kinds.length?Math.round(H/(m?330:130)):0;n<want&&tries<want*40;tries++){
+const [name,base]=kinds[n%kinds.length],w=base*(0.8+rnd()*0.35)*(m?.55:1),h=w/art[name].ratio,y=h/2+rnd()*(H-h),
+near=road.reduce((a,p)=>Math.abs(p.y-y)<Math.abs(a.y-y)?p:a).x,x=near+(rnd()<.5?-1:1)*(gap+w/2+rnd()*W*.4),box=[x-w/2,y-h/2,x+w/2,y+h/2];
+if(box[0]<4||box[2]>W-4||blocked.some(b=>box[0]<b[2]&&box[2]>b[0]&&box[1]<b[3]&&box[3]>b[1])||road.some(p=>p.x>box[0]-gap&&p.x<box[2]+gap&&p.y>box[1]-gap&&p.y<box[3]+gap))continue;
+sprite(decor,name,x,y,w,h);blocked.push(box);n++}
+
+/* satu pickup A, satu pickup B, satu truk untuk seluruh cerita */
+const mover=(draw,from,to,dx=0,tag,upright)=>{const holder=el('g',{}),g=el('g',{},holder);draw(g);
+/* bayangan dipasang di pembungkus agar arahnya tetap saat kendaraan berputar */
+if(!upright)holder.setAttribute('class','shade');
+const name=tag&&el('text',{'text-anchor':'middle'});if(name)name.textContent=tag;
+return(at,show)=>{const l=clamp(at,S[from],S[to]),q=path.getPointAtLength(l),a=path.getPointAtLength(clamp(l-8,0,total-16)),b=path.getPointAtLength(clamp(l+8,16,total)),
+angle=Math.atan2(b.y-a.y,b.x-a.x),x=q.x+dx*Math.sin(angle),y=q.y-dx*Math.cos(angle);
+g.setAttribute('transform',`translate(${x} ${y}) rotate(${upright?0:angle*180/Math.PI-90}) scale(${k*1.1})`);holder.style.opacity=show;
+if(name){name.setAttribute('x',x+(tag==='A'?-30:30)*k*1.3);name.setAttribute('y',y+5);name.style.opacity=show}}};
+/* dx positif = sisi kanan layar saat jalan menurun */
+const vehicle=(name,height,fallback)=>g=>{if(art[name])sprite(g,name,0,0,height*art[name].ratio,height);else fallback(g)};
+const small=vehicle('pickup',90,pickup);
+const A=mover(small,1,3,-o,'A'),B=mover(small,2,3,o,'B'),T=mover(vehicle('truk',118,truck),3,4);
+const D=mover(g=>{box(g,-16,-21,32,42,'#fff',3).setAttribute('stroke','#166534');el('path',{d:'M-8-8H8M-8 1H8M-8 10H3',stroke:'#166534','stroke-width':3},g);
+(m?['Permintaan','pembeli','1.000 kg']:['Permintaan pembeli','1.000 kg']).forEach((t,n)=>el('text',{y:40+n*(m?21:19),'text-anchor':'middle',style:m?'font-size:18.5px':''},g).textContent=t)},0,1,0,'',true);
+
+const state={p:0,u:0,D:0,A:0,B:0,T:0};
+/* posisi kendaraan di layar pada tiap stasiun; kamera diturunkan dari sini sehingga kendaraan tidak bisa keluar layar */
+const centre=(HEADER+viewH)/2,offset=stopY.map((y,i)=>clamp(y-clamp(P[i].y-centre,0,Math.max(0,H-viewH)),HEADER+60,viewH-70));
+const draw=()=>{fills.forEach(f=>f(state.p));D(state.p,state.D);A(state.p,state.A);B(state.p,state.B);T(state.p,state.T)};
+if(still){Object.assign(state,{p:total,D:1,A:1,B:1,T:1});draw();return}
+
+const render=()=>{draw();const i=Math.min(3,Math.floor(state.u)),off=offset[i]+(offset[i+1]-offset[i])*(state.u-i);
+gsap.set(world,{y:-Math.max(0,path.getPointAtLength(state.p).y-off)})};
+ctx=gsap.context(()=>{
+const side=sec=>()=>(innerWidth<=800||sec.classList.contains('r')?1:-1)*90;
+/* teks pertama sudah ada saat panggung mulai menempel */
+gsap.from(secs[0].firstElementChild.children,{x:side(secs[0]),opacity:0,duration:.9,ease:'power3.out',stagger:.14,scrollTrigger:{trigger:story,start:'top 70%',toggleActions:'play none none reverse'}});
+/* durasi memakai satuan piksel scroll: perjalanan lalu singgah */
+const dwell=Math.round(viewH*.55),fade=dwell*.35;
+tl=gsap.timeline({defaults:{ease:'none'},onUpdate:render,scrollTrigger:{trigger:story,start:'top top',end:()=>'+='+tl.duration(),pin:true,scrub:1,anticipatePin:1,refreshPriority:1}});
+tl.to({},{duration:dwell*.4});
+for(let i=0;i<4;i++){
+const travel=Math.max(S[i+1]-S[i],viewH*.7),start=tl.duration();
+tl.to(state,{p:S[i+1],u:i+1,duration:travel,ease:'sine.inOut'},start);
+if(i===0)tl.to(state,{D:1,duration:travel*.15},start);
+const arrive=start+travel,sec=secs[i+1];
+tl.fromTo(sec.firstElementChild.children,{x:side(sec),opacity:0},{x:0,opacity:1,duration:dwell*.5,stagger:dwell*.08,ease:'power2.out'},arrive-dwell*.25);
+if(i===0)tl.to(state,{D:0,duration:fade},arrive).to(state,{A:1,duration:fade},arrive+fade);
+if(i===1)tl.to(state,{B:1,duration:fade},arrive+fade);
+if(i===2)tl.to(state,{A:0,B:0,duration:fade},arrive).to(state,{T:1,duration:fade},arrive+fade);
+if(i===3){tl.to(state,{T:0,duration:fade},arrive);tl.fromTo(crates,{opacity:0},{opacity:1,duration:dwell*.12,stagger:dwell*.09},arrive+fade)}
+tl.to({},{duration:dwell},arrive)}
+},story)
+render()
+ScrollTrigger.sort();ScrollTrigger.refresh()
+if(keep!==null){const next=tl.scrollTrigger;window.scrollTo({top:next.start+keep*(next.end-next.start),behavior:'instant'});ScrollTrigger.update()}}
+
+const sizes=new ResizeObserver(()=>{if(lastW&&(world.clientWidth!==lastW||world.clientHeight!==lastH||story.clientHeight!==lastView))build()})
+sizes.observe(story);sizes.observe(world)
+;Promise.all([loaded,document.fonts?.ready]).then(build)
+return()=>{alive=false;sizes.disconnect();ctx?.revert();story.classList.remove('is-pinned');cv.textContent=''}
 }

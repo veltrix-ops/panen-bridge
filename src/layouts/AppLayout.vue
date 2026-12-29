@@ -102,7 +102,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         <component :is="menuOpen ? X : Menu" class="size-5" aria-hidden="true" />
       </button>
       <RouterLink :to="auth.homePath" class="flex items-center">
-        <BrandLogo />
+        <BrandLogo :role="auth.role" />
       </RouterLink>
       <div class="ml-auto flex items-center gap-1">
         <NotificationBell v-if="hasHelp" />

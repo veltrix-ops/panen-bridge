@@ -1,5 +1,47 @@
 import { canScrollAnimate } from './scroll'
 
+const MOBILE_QUERY = '(max-width: 767px), (pointer: coarse)'
+
+export function isMobileMap(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(MOBILE_QUERY).matches
+}
+
+/**
+ * Intro ringan untuk ponsel: satu animasi di container, tanpa getBBox dan tanpa
+ * animasi per heksagon. Animasi dibuat dalam keadaan jeda (frame awal sudah
+ * tersembunyi, jadi tidak berkedip), lalu diputar setelah dua frame agar layout
+ * hero selesai dirender.
+ */
+function playMobileIntro(root: HTMLElement): void {
+  const animations: Animation[] = []
+  const add = (element: Element | null, frames: Keyframe[], duration: number, delay = 0) => {
+    if (!element) return
+    const animation = element.animate(frames, { duration, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' })
+    animation.pause()
+    animations.push(animation)
+  }
+
+  add(
+    root,
+    [
+      { opacity: 0, transform: 'translateY(16px) scale(0.98)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+    ],
+    700,
+  )
+  ;['Indonesia', 'Singapura', 'Malaysia'].forEach((name, index) =>
+    add(
+      root.querySelector(`[data-c="${name}"]`),
+      [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'translateY(0)' }],
+      500,
+      450 + index * 120,
+    ),
+  )
+  for (const element of root.querySelectorAll('.arc, .leg')) add(element, [{ opacity: 0 }, { opacity: 1 }], 400, 700)
+
+  requestAnimationFrame(() => requestAnimationFrame(() => animations.forEach((animation) => animation.play())))
+}
+
 /**
  * Animasi pembuka peta, sekali saat halaman dibuka: heksagon menjalar dari tengah,
  * lalu kartu negara naik dari arah pulau. Memakai Web Animations API agar tampilan
@@ -7,6 +49,7 @@ import { canScrollAnimate } from './scroll'
  */
 export function playMapIntro(root: HTMLElement): void {
   if (!canScrollAnimate() || typeof root.animate !== 'function') return
+  if (isMobileMap()) return playMobileIntro(root)
 
   const hexes = [...root.querySelectorAll<SVGGraphicsElement>('.hx')]
   const points = hexes.map((hex) => {

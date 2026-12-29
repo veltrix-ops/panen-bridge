@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { ArrowRight, MapPin, Sprout, Users } from '@lucide/vue'
 import { content } from '../../content/landing'
 import { formatNumber } from '../../lib/format'
-import { playMapIntro } from '../../lib/mapIntro'
+import { isMobileMap, playMapIntro } from '../../lib/mapIntro'
 import mapSvg from '../../assets/hero-map.svg?raw'
 import AppButton from '../ui/AppButton.vue'
 import AppContainer from '../ui/AppContainer.vue'
@@ -28,7 +28,8 @@ function onOver(event: PointerEvent) {
   const hex = closest(event, '.hx')
   const card = closest(event, '.card')
 
-  if (hex) {
+  // Sorot tetangga mengukur ratusan heksagon; dilewati di ponsel.
+  if (hex && !isMobileMap()) {
     const box = hex.getBBox()
     for (const other of hex.parentElement!.querySelectorAll<SVGGraphicsElement>('.hx')) {
       const next = other.getBBox()
@@ -47,6 +48,7 @@ function onOver(event: PointerEvent) {
 }
 
 function onMove(event: PointerEvent) {
+  if (event.pointerType === 'touch') return
   tip.value = { ...tip.value, x: event.clientX, y: event.clientY }
 }
 

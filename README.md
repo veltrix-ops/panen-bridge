@@ -95,10 +95,14 @@ Status: **Aktif** (UI terhubung ke API dan database) · **Parsial** (belum lengk
 
 | Route | Fungsi | Status |
 |---|---|---|
-| `/` | Landing page: hero, masalah, ekosistem, cara kerja, FAQ, kontak WhatsApp | Aktif |
+| `/` | Landing page: hero, masalah, ekosistem, cara kerja, peran, testimoni ilustratif, FAQ, kontak WhatsApp | Aktif |
 | `/` form "Join" | Validasi isian di browser. Data **tidak dikirim** ke mana pun | Prototype |
 | `/login` | Masuk dengan akun demo | Aktif |
 | `/403`, halaman 404 | Akses ditolak dan halaman tidak ditemukan | Aktif |
+
+Testimoni di landing page fiktif dan diberi keterangan "Testimoni ilustratif, bukan dari pengguna asli".
+
+![Section testimoni](docs/screenshots/landing-testimoni.jpg)
 
 ![Halaman login demo](docs/screenshots/login-demo.jpg)
 
@@ -108,6 +112,7 @@ Status: **Aktif** (UI terhubung ke API dan database) · **Parsial** (belum lengk
 - **Target user:** pembeli (`/app/buyer`), pemasok (`/app/supplier`), mitra layanan (`/app/provider`).
 - **Functionality:** ringkasan angka, daftar tindakan, kalender agenda, notifikasi dan panduan.
 - **Business value:** pengguna langsung tahu langkah berikutnya.
+- **Identitas modul:** logo di header mengikuti peran: PanenPool (pembeli), PanenProof (pemasok), PanenPartner (mitra layanan). Admin dan halaman publik memakai PanenBridge.
 
 | Pembeli | Pemasok | Mitra layanan |
 |---|---|---|
@@ -230,6 +235,7 @@ shared/     tipe, status, aturan workflow, skema Zod (dipakai dua sisi)
 database/   schema.sql dan seed.sql
 scripts/    utilitas database dan pemeriksaan
 docs/       spesifikasi produk, roadmap, panduan lokal, screenshot
+public/     images/ (logo, favicon), landing/ (ilustrasi), landing/rating/ (foto kolase testimoni)
 ```
 
 ## Instalasi & Local Development
@@ -307,6 +313,8 @@ npm run dev         # web + API sekaligus
 
 - Web: <http://localhost:5173>
 - Cek API: <http://localhost:5173/api/health>
+
+**Database lama** (dibuat sebelum ada chat pribadi): jika muncul error `Table '...private_chats' doesn't exist`, jalankan `npm run db:migrate:chat`. Data yang ada tetap dipertahankan.
 
 ### Cara B: Docker Compose
 
@@ -453,6 +461,10 @@ Tidak ada flag khusus: demo mode adalah database yang sudah diisi `npm run db:in
 - Copy landing page berada di `src/content/landing.ts`, token warna di `src/styles/tokens.css`.
 - Jangan commit `.env`, `.env.docker`, atau kredensial.
 - Sebelum mengirim perubahan: `npm run typecheck && npm test && npm run build`.
+
+## Kredit
+
+Foto kolase testimoni (`public/landing/rating/`): Pinterest. Hak cipta milik masing-masing pemilik dan tidak tercakup lisensi MIT proyek ini.
 
 ## License
 

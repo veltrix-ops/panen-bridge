@@ -7,12 +7,13 @@ const props = withDefaults(
     title: string
     message?: string
     confirmLabel?: string
+    cancelLabel?: string
     danger?: boolean
     busy?: boolean
     /** Dialog informasi saja: tanpa tombol konfirmasi. */
     readonly?: boolean
   }>(),
-  { message: '', confirmLabel: 'Ya, lanjutkan', danger: false, busy: false, readonly: false },
+  { message: '', confirmLabel: 'Ya, lanjutkan', cancelLabel: 'Batal', danger: false, busy: false, readonly: false },
 )
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -43,7 +44,7 @@ watch(
       <div v-if="$slots.default" class="mt-3"><slot /></div>
       <div class="mt-5 flex justify-end gap-2">
         <button type="button" class="btn btn-secondary" :disabled="busy" @click="emit('cancel')">
-          {{ readonly ? 'Tutup' : 'Batal' }}
+          {{ readonly ? 'Tutup' : cancelLabel }}
         </button>
         <button
           v-if="!readonly"

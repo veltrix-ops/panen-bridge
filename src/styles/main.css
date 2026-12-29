@@ -4,6 +4,8 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* diwariskan ke semua area gulir */
+    scrollbar-color: var(--color-primary) #eef0ee;
     -webkit-text-size-adjust: 100%;
   }
 

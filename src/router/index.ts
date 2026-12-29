@@ -27,7 +27,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       path: '/',
       name: 'landing',
       component: () => import('../pages/LandingPage.vue'),
-      meta: { title: 'Landing page' },
+      meta: { title: 'Panen Bersama, Tumbuh Merata' },
     },
     {
       path: '/login',
@@ -375,7 +375,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
 
   router.afterEach((to) => {
     const title = to.meta.title
-    document.title = title ? `${title} — PanenBridge` : 'PanenBridge'
+    document.title = `PanenBridge — ${title ?? 'Panen Bersama, Tumbuh Merata'}`
   })
 
   return router
