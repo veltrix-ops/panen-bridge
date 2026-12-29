@@ -369,8 +369,8 @@ Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat satu 
    - `MYSQL_CONNECTION_LIMIT=2`
    - `MYSQL_SSL_CA` bila perlu verifikasi penuh (isi **PEM langsung**, bukan path file)
    - `APP_ORIGIN=https://<domain-vercel>` (opsional; request same-origin sudah diizinkan)
-   - `VITE_WHATSAPP_NUMBER` bila dipakai frontend
-3. Deploy dengan import repo GitHub (framework preset **Vite**); `vercel.json` mengatur `npm run build`, output `dist`, dispatcher `/api/*`, serta fallback SPA untuk rute seperti `/login`.
+   - `VITE_WHATSAPP_NUMBER` (wajib untuk build frontend; isi nomor WhatsApp internasional tanpa `+`, spasi, atau tanda baca)
+3. Deploy dengan import repo GitHub (framework preset **Vite**); `vercel.json` mengatur `npm run build`, output `dist`, dispatcher `/api/*`, serta fallback SPA untuk rute seperti `/login`. Build akan gagal jika `VITE_WHATSAPP_NUMBER` belum diisi; setelah menambah atau mengubahnya, redeploy.
 4. Verifikasi: `GET /api/health` mengembalikan JSON, login berhasil, satu alur database berjalan, dan refresh di rute dalam tidak 404.
 
 Catatan:

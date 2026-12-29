@@ -25,6 +25,7 @@ import { isPositiveQuantity, sumCommitted } from '../../shared/quantities.js'
 import { closePoolSchema } from '../../shared/schemas.js'
 import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status.js'
 import { canClosePool } from '../../shared/workflow.js'
+import { isIsoCalendarDate, utcDateString } from '../lib/date.js'
 import { notImplemented } from './helpers.js'
 
 function poolValidationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
@@ -85,8 +86,11 @@ async function submitOffer(c: Context<AppEnv>) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Quantity penawaran tidak valid.' } }, 400)
   }
   const availabilityDate = body.availabilityDate
-  if (availabilityDate && !/^\d{4}-\d{2}-\d{2}$/.test(availabilityDate)) {
+  if (availabilityDate && !isIsoCalendarDate(availabilityDate)) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Tanggal ketersediaan tidak valid.' } }, 400)
+  }
+  if (availabilityDate && availabilityDate < utcDateString()) {
+    return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Tanggal ketersediaan tidak boleh lampau.' } }, 400)
   }
   const proposedPrice = Number(body.proposedPrice)
   if (!Number.isFinite(proposedPrice) || proposedPrice <= 0) {
@@ -132,6 +136,9 @@ async function submitOffer(c: Context<AppEnv>) {
         .for('update')
       const request = requestRows[0]
       if (!request) throw new PoolHttpError(404, 'NOT_FOUND', 'Permintaan tidak ditemukan.')
+      if (request.deadline < utcDateString()) {
+        throw new PoolHttpError(409, 'REQUEST_CLOSED', 'Tenggat permintaan sudah lewat.')
+      }
       if (request.status !== 'open' && request.status !== 'partially_fulfilled') {
         throw new PoolHttpError(409, 'REQUEST_CLOSED', 'Permintaan sudah tidak menerima penawaran.')
       }

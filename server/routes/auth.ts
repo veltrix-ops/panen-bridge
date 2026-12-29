@@ -6,7 +6,7 @@ import { loginSchema } from '../../shared/schemas.js'
 import { db } from '../db/client.js'
 import { users } from '../db/schema.js'
 import { sessionCookieName } from '../env.js'
-import { checkRateLimit } from '../lib/rateLimit.js'
+import { checkRateLimit, recordRateLimitFailure } from '../lib/rateLimit.js'
 import { verifyPassword } from '../lib/password.js'
 import { createSession, deleteSession } from '../lib/session.js'
 import { requireAuth } from '../middleware/auth.js'
@@ -49,6 +49,7 @@ authRoutes.post(
     const passwordOk = user ? await verifyPassword(user.passwordHash, password) : false
 
     if (!user || user.accountStatus !== 'active' || !passwordOk) {
+      recordRateLimitFailure(`login:${clientKey}`)
       return c.json(
         { error: { code: 'INVALID_CREDENTIALS', message: 'Email atau password tidak cocok.' } },
         401,
