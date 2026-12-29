@@ -3,6 +3,11 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/**": {
+      "includeFiles": "node_modules/@node-rs/argon2-linux-x64-gnu/**"
+    }
+  },
   "rewrites": [
     {
       "source": "/((?!api/).*)",

@@ -346,7 +346,7 @@ npm run db:verify
 
 ### Cara D: Vercel + MySQL remote
 
-Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat Vercel Function `api/[[...route]].ts`.
+Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat Vercel Function `api/[...route].ts` (catch-all untuk seluruh `/api/*`).
 
 1. Siapkan database MySQL remote (Railway, Aiven, atau provider lain), lalu isi schema + seed dari lokal dengan `DATABASE_URL` mengarah ke database remote:
 
@@ -367,6 +367,8 @@ Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat Verce
 Catatan:
 
 - Jangan set `COOKIE_SECURE=false` di production HTTPS; `PORT` tidak dipakai di Vercel.
+- Perubahan Environment Variables di Vercel baru berlaku setelah redeploy.
+- `DATABASE_URL` yang kosong/tidak valid tidak lagi mematikan `/api/health` (pool dibuat saat pertama dipakai), tetapi endpoint yang memakai database akan gagal dengan error di Runtime Logs.
 - Rate limit login masih in-memory per instance function (best-effort).
 - `db:init` menghapus dan membuat ulang tabel — jangan dijalankan ke database berisi data production.
 - Untuk uji lokal dengan runtime Vercel: `npx vercel dev`.
