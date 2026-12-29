@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { requireAuth } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { listWilayah, PARENT_PATTERN, WilayahUnavailableError, type WilayahLevel } from '../services/wilayah'
+import { requireAuth } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { listWilayah, PARENT_PATTERN, WilayahUnavailableError, type WilayahLevel } from '../services/wilayah.js'
 
 export const wilayahRoutes = new Hono<AppEnv>()
 

@@ -1,4 +1,4 @@
-import type { SessionUser } from '../shared/roles'
+import type { SessionUser } from '../shared/roles.js'
 
 export interface AppEnv {
   Variables: {

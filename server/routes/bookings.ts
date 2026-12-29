@@ -2,25 +2,25 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { eq } from 'drizzle-orm'
-import { requireAuth, requireRole } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   serviceBookings,
   serviceProviderProfiles,
   serviceReports,
-} from '../db/schema'
+} from '../db/schema.js'
 import {
   getBookingDetail,
   listBookingSummaries,
-} from '../repositories/bookings'
-import { createServiceReportSchema, updateBookingStatusSchema } from '../../shared/schemas'
+} from '../repositories/bookings.js'
+import { createServiceReportSchema, updateBookingStatusSchema } from '../../shared/schemas.js'
 import {
   canProviderUpdateBookingStatus,
   canSubmitReportForStatus,
   isTerminalBookingStatus,
-} from '../../shared/workflow'
+} from '../../shared/workflow.js'
 
 class BookingHttpError extends Error {
   constructor(

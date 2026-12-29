@@ -1,9 +1,9 @@
 import { createMiddleware } from 'hono/factory'
 import { getCookie } from 'hono/cookie'
-import type { Role } from '../../shared/roles'
-import { sessionCookieName } from '../env'
-import { findSessionUser } from '../lib/session'
-import type { AppEnv } from '../types'
+import type { Role } from '../../shared/roles.js'
+import { sessionCookieName } from '../env.js'
+import { findSessionUser } from '../lib/session.js'
+import type { AppEnv } from '../types.js'
 
 export const loadSession = createMiddleware<AppEnv>(async (c, next) => {
   const token = getCookie(c, sessionCookieName())

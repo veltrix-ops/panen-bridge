@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
-import { db } from '../db/client'
-import { regions } from '../db/schema'
-import { listWilayah, PARENT_PATTERN, type Wilayah } from './wilayah'
+import { db } from '../db/client.js'
+import { regions } from '../db/schema.js'
+import { listWilayah, PARENT_PATTERN, type Wilayah } from './wilayah.js'
 
 type Level = 'province' | 'regency' | 'district'
 export interface RegionRef {

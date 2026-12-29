@@ -3,7 +3,7 @@
  * Dipakai oleh API, tes, dan (bila perlu) UI — jangan diduplikasi di halaman.
  */
 
-import { COMMITTED_OFFER_STATUSES } from './status'
+import { COMMITTED_OFFER_STATUSES } from './status.js'
 
 const committedStatuses = new Set<string>(COMMITTED_OFFER_STATUSES)
 

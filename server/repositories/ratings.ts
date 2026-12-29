@@ -4,15 +4,15 @@ import type {
   PendingReviewDto,
   RatingDto,
   RatingSummaryDto,
-} from '../../shared/dto'
+} from '../../shared/dto.js'
 import {
   isValidRatingScore,
   summarizeRatings,
   type RatingReviewType,
-} from '../../shared/ratings'
-import { COMMITTED_OFFER_STATUSES } from '../../shared/status'
-import type { Role } from '../../shared/roles'
-import { db } from '../db/client'
+} from '../../shared/ratings.js'
+import { COMMITTED_OFFER_STATUSES } from '../../shared/status.js'
+import type { Role } from '../../shared/roles.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -24,7 +24,7 @@ import {
   supplierOffers,
   supplierProfiles,
   users,
-} from '../db/schema'
+} from '../db/schema.js'
 
 export class RatingHttpError extends Error {
   constructor(

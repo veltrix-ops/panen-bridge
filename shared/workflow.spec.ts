@@ -8,7 +8,7 @@ import {
   isTerminalBookingStatus,
   isTerminalPoolStatus,
   providerBookingTargets,
-} from './workflow'
+} from './workflow.js'
 
 describe('booking workflow', () => {
   it('validates known booking statuses', () => {

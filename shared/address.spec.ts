@@ -5,7 +5,7 @@ import {
   fullAddressLines,
   publicDestination,
   type DeliveryAddress,
-} from './address'
+} from './address.js'
 
 const address: DeliveryAddress = {
   countryCode: 'ID',

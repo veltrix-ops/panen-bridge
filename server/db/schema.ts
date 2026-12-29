@@ -18,7 +18,7 @@ import {
   varchar,
 } from 'drizzle-orm/mysql-core'
 import { sql } from 'drizzle-orm'
-import type { DeliveryAddress } from '../../shared/address'
+import type { DeliveryAddress } from '../../shared/address.js'
 
 const uuidPk = () =>
   char('id', { length: 36 })

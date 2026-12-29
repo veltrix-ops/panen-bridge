@@ -1,14 +1,14 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { createRatingSchema } from '../../shared/schemas'
-import { requireAuth, requireRole } from '../middleware/auth'
-import type { AppEnv } from '../types'
+import { createRatingSchema } from '../../shared/schemas.js'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
 import {
   createRating,
   listPendingReviews,
   RatingHttpError,
-} from '../repositories/ratings'
+} from '../repositories/ratings.js'
 
 function validationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
   const fields: Record<string, string> = {}

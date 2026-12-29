@@ -1,6 +1,6 @@
 import { count, isNotNull } from 'drizzle-orm'
-import type { DemoCountsDto, DemoSummaryDto } from '../../shared/dto'
-import { db } from '../db/client'
+import type { DemoCountsDto, DemoSummaryDto } from '../../shared/dto.js'
+import { db } from '../db/client.js'
 import {
   buyerRequests,
   groupChatMembers,
@@ -19,8 +19,8 @@ import {
   supplierOffers,
   supplyBatches,
   users,
-} from '../db/schema'
-import { getPoolSummary } from './poolSummary'
+} from '../db/schema.js'
+import { getPoolSummary } from './poolSummary.js'
 
 async function countRows(query: Promise<{ value: number }[]>): Promise<number> {
   const rows = await query

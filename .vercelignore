@@ -1,0 +1,6 @@
+# Never upload local credentials, cookies, or Vercel project state.
+.env
+.env.*
+*.local
+cookies.txt
+.vercel

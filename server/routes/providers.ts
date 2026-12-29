@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 import { and, eq, inArray } from 'drizzle-orm'
-import { requireAuth, requireRole } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   panenPools,
   requestServiceAssignments,
@@ -10,14 +10,14 @@ import {
   serviceProviderProfiles,
   serviceQuotations,
   serviceRequests,
-} from '../db/schema'
+} from '../db/schema.js'
 import {
   getProviderAssignmentDetail,
   getProviderDetail,
   getProviderOfferings,
   listProviderAssignments,
   listProviderDirectory,
-} from '../repositories/providers'
+} from '../repositories/providers.js'
 
 /**
  * Fase 6 — direktori, detail provider, dan penugasan layanan Provider.

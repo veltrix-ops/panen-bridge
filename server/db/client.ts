@@ -1,7 +1,7 @@
 import mysql from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
-import * as schema from './schema'
-import { resolveMysqlConnectionOptions } from './mysql-options'
+import * as schema from './schema.js'
+import { resolveMysqlConnectionOptions } from './mysql-options.js'
 
 function connectionLimit(): number {
   const raw = process.env.MYSQL_CONNECTION_LIMIT

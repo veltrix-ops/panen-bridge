@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt } from 'drizzle-orm'
-import type { SessionUser } from '../../shared/roles'
-import { db } from '../db/client'
-import { sessions, users } from '../db/schema'
+import type { SessionUser } from '../../shared/roles.js'
+import { db } from '../db/client.js'
+import { sessions, users } from '../db/schema.js'
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 

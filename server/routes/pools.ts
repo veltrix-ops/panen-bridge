@@ -3,9 +3,9 @@ import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
-import { requireAuth, requireRole } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -17,15 +17,15 @@ import {
   serviceRequests,
   supplierOffers,
   supplierProfiles,
-} from '../db/schema'
-import { getPanenProof } from '../repositories/panenProof'
-import { committedDeliveryAddress } from '../repositories/deliveryAccess'
-import { getPoolSummary } from '../repositories/poolSummary'
-import { isPositiveQuantity, sumCommitted } from '../../shared/quantities'
-import { closePoolSchema } from '../../shared/schemas'
-import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status'
-import { canClosePool } from '../../shared/workflow'
-import { notImplemented } from './helpers'
+} from '../db/schema.js'
+import { getPanenProof } from '../repositories/panenProof.js'
+import { committedDeliveryAddress } from '../repositories/deliveryAccess.js'
+import { getPoolSummary } from '../repositories/poolSummary.js'
+import { isPositiveQuantity, sumCommitted } from '../../shared/quantities.js'
+import { closePoolSchema } from '../../shared/schemas.js'
+import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status.js'
+import { canClosePool } from '../../shared/workflow.js'
+import { notImplemented } from './helpers.js'
 
 function poolValidationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
   const fields: Record<string, string> = {}

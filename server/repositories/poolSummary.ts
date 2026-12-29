@@ -4,14 +4,14 @@ import {
   computePoolTotals,
   type BatchQuantityRow,
   type OfferQuantityRow,
-} from '../../shared/quantities'
+} from '../../shared/quantities.js'
 import type {
   BatchBreakdownDto,
   OfferBreakdownDto,
   PoolSummaryDto,
   ServiceAssignmentDto,
-} from '../../shared/dto'
-import { db } from '../db/client'
+} from '../../shared/dto.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -23,8 +23,8 @@ import {
   supplierOffers,
   supplierProfiles,
   supplyBatches,
-} from '../db/schema'
-import { getProfilePreviews } from './profiles'
+} from '../db/schema.js'
+import { getProfilePreviews } from './profiles.js'
 
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')

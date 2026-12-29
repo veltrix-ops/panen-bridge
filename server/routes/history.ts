@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { requireAuth } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { getHistory } from '../repositories/history'
+import { requireAuth } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { getHistory } from '../repositories/history.js'
 
 export const historyRoutes = new Hono<AppEnv>()
 

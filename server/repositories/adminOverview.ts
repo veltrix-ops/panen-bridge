@@ -3,8 +3,8 @@ import type {
   AdminAttentionDto,
   AdminOverviewDto,
   AdminRequestItemDto,
-} from '../../shared/dto'
-import { db } from '../db/client'
+} from '../../shared/dto.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -15,9 +15,9 @@ import {
   supplierOffers,
   supplierProfiles,
   users,
-} from '../db/schema'
-import { getDemoOverview } from './demoOverview'
-import { listBookingSummaries } from './bookings'
+} from '../db/schema.js'
+import { getDemoOverview } from './demoOverview.js'
+import { listBookingSummaries } from './bookings.js'
 
 async function countRows(query: Promise<{ value: number }[]>): Promise<number> {
   const rows = await query

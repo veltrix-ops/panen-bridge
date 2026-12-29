@@ -6,7 +6,7 @@ import {
   isValidReviewType,
   splitRatingsByActivity,
   summarizeRatings,
-} from './ratings'
+} from './ratings.js'
 
 describe('rating rules', () => {
   it('only accepts integer scores 1-5', () => {

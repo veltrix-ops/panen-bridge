@@ -4,13 +4,13 @@ import {
   passRate,
   type BatchQuantityRow,
   type OfferQuantityRow,
-} from '../../shared/quantities'
+} from '../../shared/quantities.js'
 import type {
   InspectionDto,
   PanenProofDto,
   SupplyBatchDetailDto,
-} from '../../shared/dto'
-import { db } from '../db/client'
+} from '../../shared/dto.js'
+import { db } from '../db/client.js'
 import {
   buyerRequests,
   panenPools,
@@ -20,9 +20,9 @@ import {
   supplierProfiles,
   supplyBatches,
   users,
-} from '../db/schema'
-import { getPoolSummary } from './poolSummary'
-import { getProfilePreviews } from './profiles'
+} from '../db/schema.js'
+import { getPoolSummary } from './poolSummary.js'
+import { getProfilePreviews } from './profiles.js'
 
 type BatchRow = Awaited<ReturnType<typeof selectBatchRows>>[number]
 

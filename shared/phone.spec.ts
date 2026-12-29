@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPhone } from './phone'
+import { formatPhone } from './phone.js'
 
 describe('formatPhone', () => {
   it('drops letters and groups local and +62 numbers', () => {

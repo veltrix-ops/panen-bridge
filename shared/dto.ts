@@ -1,6 +1,6 @@
-import type { DeliveryAddress } from './address'
-import type { PoolTotals } from './quantities'
-import type { Role } from './roles'
+import type { DeliveryAddress } from './address.js'
+import type { PoolTotals } from './quantities.js'
+import type { Role } from './roles.js'
 
 export interface RatingSummaryDto {
   average: number | null

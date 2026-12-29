@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
-import { requireAuth } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { getProfile } from '../repositories/profiles'
-import { listRatingsForUser } from '../repositories/ratings'
+import { requireAuth } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { getProfile } from '../repositories/profiles.js'
+import { listRatingsForUser } from '../repositories/ratings.js'
 
 export const profileRoutes = new Hono<AppEnv>()
 

@@ -3,9 +3,9 @@ import type {
   ServiceBookingDetailDto,
   ServiceBookingSummaryDto,
   ServiceReportDto,
-} from '../../shared/dto'
-import { db } from '../db/client'
-import { canViewContact } from './profiles'
+} from '../../shared/dto.js'
+import { db } from '../db/client.js'
+import { canViewContact } from './profiles.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -16,7 +16,7 @@ import {
   serviceReports,
   serviceRequests,
   users,
-} from '../db/schema'
+} from '../db/schema.js'
 
 const iso = (value: Date | string) => new Date(value).toISOString()
 

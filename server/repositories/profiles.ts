@@ -2,11 +2,11 @@ import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
 import type {
   ProfilePreviewDto,
   UserProfileDto,
-} from '../../shared/dto'
-import type { Role } from '../../shared/roles'
-import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES, COMMITTED_OFFER_STATUSES } from '../../shared/status'
-import { passRate } from '../../shared/quantities'
-import { db } from '../db/client'
+} from '../../shared/dto.js'
+import type { Role } from '../../shared/roles.js'
+import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES, COMMITTED_OFFER_STATUSES } from '../../shared/status.js'
+import { passRate } from '../../shared/quantities.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -20,8 +20,8 @@ import {
   supplierProfiles,
   supplyBatches,
   users,
-} from '../db/schema'
-import { getRatingSummaries, getRatingSummary } from './ratings'
+} from '../db/schema.js'
+import { getRatingSummaries, getRatingSummary } from './ratings.js'
 
 const iso = (value: Date | string) => new Date(value).toISOString()
 

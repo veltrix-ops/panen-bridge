@@ -1,6 +1,6 @@
 import type { z } from 'zod'
-import { countryName, type DeliveryAddress, type deliveryAddressInputSchema } from '../../shared/address'
-import { listWilayah, PARENT_PATTERN, type WilayahLevel } from './wilayah'
+import { countryName, type DeliveryAddress, type deliveryAddressInputSchema } from '../../shared/address.js'
+import { listWilayah, PARENT_PATTERN, type WilayahLevel } from './wilayah.js'
 
 type Input = z.output<typeof deliveryAddressInputSchema>
 

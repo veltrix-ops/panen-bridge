@@ -3,7 +3,7 @@
  * Rating = bintang 1-5 + pesan opsional; satu rating per counterparty per aktivitas.
  */
 
-import type { RatingSummaryDto } from './dto'
+import type { RatingSummaryDto } from './dto.js'
 
 export interface HistoryRatingProgress {
   counterpartyCount: number

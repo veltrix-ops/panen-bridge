@@ -5,9 +5,9 @@ import type {
   ServiceRequestAssignmentDto,
   ServiceRequestDetailDto,
   ServiceRequestSummaryDto,
-} from '../../shared/dto'
-import { db } from '../db/client'
-import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status'
+} from '../../shared/dto.js'
+import { db } from '../db/client.js'
+import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -17,8 +17,8 @@ import {
   serviceProviderProfiles,
   serviceQuotations,
   serviceRequests,
-} from '../db/schema'
-import { loadBookingSummariesByRequestIds } from './bookings'
+} from '../db/schema.js'
+import { loadBookingSummariesByRequestIds } from './bookings.js'
 
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')

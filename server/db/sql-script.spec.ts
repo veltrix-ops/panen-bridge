@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyDatabaseName, quoteMysqlIdentifier } from './sql-script'
+import { applyDatabaseName, quoteMysqlIdentifier } from './sql-script.js'
 
 const SCHEMA_FIXTURE = `-- komentar
 CREATE DATABASE IF NOT EXISTS panenbridge

@@ -2,9 +2,9 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { and, desc, eq, inArray, like } from 'drizzle-orm'
-import { requireAuth, requireRole } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -17,26 +17,26 @@ import {
   supplierOffers,
   supplierProfiles,
   supplyBatches,
-} from '../db/schema'
+} from '../db/schema.js'
 import {
   getBatchInspections,
   getSupplyBatchDetail,
   listSupplierBatches,
-} from '../repositories/panenProof'
+} from '../repositories/panenProof.js'
 import {
   createBatchSchema,
   createInspectionSchema,
   updateBatchReceiptSchema,
-} from '../../shared/schemas'
+} from '../../shared/schemas.js'
 import {
   deriveBatchStatus,
   deriveInspectionResult,
   validateInspectionQuantities,
-} from '../../shared/quantities'
+} from '../../shared/quantities.js'
 import {
   ACTIVE_SERVICE_ASSIGNMENT_STATUSES,
   COMMITTED_OFFER_STATUSES,
-} from '../../shared/status'
+} from '../../shared/status.js'
 
 const INSPECTION_SERVICE_TYPE = 'Quality Inspection'
 

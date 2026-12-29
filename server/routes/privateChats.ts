@@ -3,9 +3,9 @@ import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { and, asc, desc, eq, inArray, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
-import { requireAuth } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireAuth } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   buyerRequests,
   groupChatMembers,
@@ -13,7 +13,7 @@ import {
   privateChatMessages,
   privateChats,
   users,
-} from '../db/schema'
+} from '../db/schema.js'
 
 export const privateChatRoutes = new Hono<AppEnv>()
 privateChatRoutes.use('*', requireAuth)

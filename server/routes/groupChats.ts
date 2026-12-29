@@ -3,9 +3,9 @@ import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import { z } from 'zod'
-import { requireAuth } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireAuth } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -15,8 +15,8 @@ import {
   supplierOffers,
   supplierProfiles,
   users,
-} from '../db/schema'
-import { CHAT_ELIGIBLE_OFFER_STATUSES } from '../../shared/status'
+} from '../db/schema.js'
+import { CHAT_ELIGIBLE_OFFER_STATUSES } from '../../shared/status.js'
 
 export const groupChatRoutes = new Hono<AppEnv>()
 groupChatRoutes.use('*', requireAuth)

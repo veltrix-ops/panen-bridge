@@ -4,9 +4,9 @@ import { zValidator } from '@hono/zod-validator'
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
 import { z } from 'zod'
-import { requireRole } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireRole } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   buyerAddresses,
   buyerProfiles,
@@ -23,25 +23,25 @@ import {
   supplierOffers,
   supplierProfiles,
   users,
-} from '../db/schema'
-import { getPoolSummary } from '../repositories/poolSummary'
-import { resolveSupplierRegion } from '../services/supplierRegion'
-import { resolveDeliveryAddress } from '../services/deliveryAddress'
-import { WilayahUnavailableError } from '../services/wilayah'
-import { defaultAddressLabel, deliveryAddressInputSchema, publicDestination } from '../../shared/address'
-import { getProfilePreviews } from '../repositories/profiles'
-import { getRatingSummaries } from '../repositories/ratings'
-import { listBookingSummaries } from '../repositories/bookings'
-import { listServiceRequests } from '../repositories/serviceRequests'
-import type { QuotationSummaryDto } from '../../shared/dto'
+} from '../db/schema.js'
+import { getPoolSummary } from '../repositories/poolSummary.js'
+import { resolveSupplierRegion } from '../services/supplierRegion.js'
+import { resolveDeliveryAddress } from '../services/deliveryAddress.js'
+import { WilayahUnavailableError } from '../services/wilayah.js'
+import { defaultAddressLabel, deliveryAddressInputSchema, publicDestination } from '../../shared/address.js'
+import { getProfilePreviews } from '../repositories/profiles.js'
+import { getRatingSummaries } from '../repositories/ratings.js'
+import { listBookingSummaries } from '../repositories/bookings.js'
+import { listServiceRequests } from '../repositories/serviceRequests.js'
+import type { QuotationSummaryDto } from '../../shared/dto.js'
 import {
   ACTIVE_SERVICE_ASSIGNMENT_STATUSES, EDITABLE_OFFER_STATUSES, COMMITTED_OFFER_STATUSES,
   CHAT_ELIGIBLE_OFFER_STATUSES,
-} from '../../shared/status'
-import type { OfferChangeDto } from '../../shared/dto'
-import { buildAutoServiceRequestDraft, defaultServiceSchedule, MIN_DEADLINE_DAYS, shiftDate } from '../../shared/serviceRequests'
-import { minimumOfferFloor } from '../../shared/quantities'
-import { notImplemented } from './helpers'
+} from '../../shared/status.js'
+import type { OfferChangeDto } from '../../shared/dto.js'
+import { buildAutoServiceRequestDraft, defaultServiceSchedule, MIN_DEADLINE_DAYS, shiftDate } from '../../shared/serviceRequests.js'
+import { minimumOfferFloor } from '../../shared/quantities.js'
+import { notImplemented } from './helpers.js'
 
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')

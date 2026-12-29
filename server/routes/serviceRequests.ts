@@ -2,9 +2,9 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { and, eq, inArray } from 'drizzle-orm'
-import { requireAuth, requireRole } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -16,20 +16,20 @@ import {
   serviceQuotations,
   serviceRequests,
   users,
-} from '../db/schema'
+} from '../db/schema.js'
 import {
   getServiceRequestContext,
   getServiceRequestDetail,
   isServiceRequestVisibleToProvider,
   listServiceRequests,
-} from '../repositories/serviceRequests'
-import { getBookingDetail } from '../repositories/bookings'
-import { createQuotationSchema, createServiceRequestSchema } from '../../shared/schemas'
-import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status'
+} from '../repositories/serviceRequests.js'
+import { getBookingDetail } from '../repositories/bookings.js'
+import { createQuotationSchema, createServiceRequestSchema } from '../../shared/schemas.js'
+import { ACTIVE_SERVICE_ASSIGNMENT_STATUSES } from '../../shared/status.js'
 import {
   canSubmitQuotationForStatus,
   QUOTABLE_REQUEST_STATUSES,
-} from '../../shared/workflow'
+} from '../../shared/workflow.js'
 
 class ServiceHttpError extends Error {
   constructor(

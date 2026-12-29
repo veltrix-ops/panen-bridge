@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { app } from './app'
+import { app } from './app.js'
 
 const originalAppOrigin = process.env.APP_ORIGIN
 

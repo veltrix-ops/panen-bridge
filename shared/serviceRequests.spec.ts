@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { buildAutoServiceRequestDraft, deriveServiceLocation } from './serviceRequests'
-import { defaultServiceSchedule } from './serviceRequests'
-import { minimumOfferFloor } from './quantities'
+import { buildAutoServiceRequestDraft, deriveServiceLocation } from './serviceRequests.js'
+import { defaultServiceSchedule } from './serviceRequests.js'
+import { minimumOfferFloor } from './quantities.js'
 
 describe('auto service request draft', () => {
   it('uses the target region as the service location', () => {

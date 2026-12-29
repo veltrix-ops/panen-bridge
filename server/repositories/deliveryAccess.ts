@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
-import { db } from '../db/client'
-import { buyerRequests, panenPools, supplierOffers, supplierProfiles } from '../db/schema'
-import { COMMITTED_OFFER_STATUSES } from '../../shared/status'
+import { db } from '../db/client.js'
+import { buyerRequests, panenPools, supplierOffers, supplierProfiles } from '../db/schema.js'
+import { COMMITTED_OFFER_STATUSES } from '../../shared/status.js'
 
 export async function committedDeliveryAddress(supplierUserId: string, poolId: string) {
   const rows = await db

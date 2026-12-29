@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Context } from 'hono'
-import { requireAuth, requireRole } from '../middleware/auth'
-import type { AppEnv } from '../types'
-import { db } from '../db/client'
+import { requireAuth, requireRole } from '../middleware/auth.js'
+import type { AppEnv } from '../types.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -11,9 +11,9 @@ import {
   supplierOffers,
   supplierProfiles,
   supplyBatches,
-} from '../db/schema'
-import { computeCommitmentOutcome, isPositiveQuantity, sumCommitted } from '../../shared/quantities'
-import { COMMITTED_OFFER_STATUSES, EDITABLE_OFFER_STATUSES } from '../../shared/status'
+} from '../db/schema.js'
+import { computeCommitmentOutcome, isPositiveQuantity, sumCommitted } from '../../shared/quantities.js'
+import { COMMITTED_OFFER_STATUSES, EDITABLE_OFFER_STATUSES } from '../../shared/status.js'
 
 /**
  * Fase 4 - keputusan buyer atas offer dan konfirmasi supplier.

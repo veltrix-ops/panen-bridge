@@ -9,8 +9,8 @@ import type {
   ProviderLocationDto,
   ProviderOfferingDto,
   RatingSummaryDto,
-} from '../../shared/dto'
-import { db } from '../db/client'
+} from '../../shared/dto.js'
+import { db } from '../db/client.js'
 import {
   buyerRequests,
   panenPools,
@@ -20,11 +20,11 @@ import {
   serviceOfferings,
   serviceProviderProfiles,
   users,
-} from '../db/schema'
-import { listBookingSummaries } from './bookings'
-import { canViewContact } from './profiles'
-import { getRatingSummaries } from './ratings'
-import { listServiceRequests } from './serviceRequests'
+} from '../db/schema.js'
+import { listBookingSummaries } from './bookings.js'
+import { canViewContact } from './profiles.js'
+import { getRatingSummaries } from './ratings.js'
+import { listServiceRequests } from './serviceRequests.js'
 
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')

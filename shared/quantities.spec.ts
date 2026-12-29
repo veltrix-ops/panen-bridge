@@ -11,7 +11,7 @@ import {
   validateInspectionQuantities,
   type BatchQuantityRow,
   type OfferQuantityRow,
-} from './quantities'
+} from './quantities.js'
 
 const offers: OfferQuantityRow[] = [
   { offeredQuantity: 500, acceptedQuantity: 500, committedQuantity: 500, status: 'received' },

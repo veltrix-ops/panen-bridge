@@ -1,8 +1,8 @@
 import 'dotenv/config'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { app } from './app'
-import { apiPort } from './env'
+import { app } from './app.js'
+import { apiPort } from './env.js'
 
 const withStatic = process.argv.includes('--static')
 

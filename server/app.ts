@@ -1,25 +1,25 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
-import { appOrigins } from './env'
-import { loadSession } from './middleware/auth'
-import { adminRoutes } from './routes/admin'
-import { authRoutes } from './routes/auth'
-import { batchRoutes } from './routes/batches'
-import { bookingRoutes } from './routes/bookings'
-import { groupChatRoutes } from './routes/groupChats'
-import { privateChatRoutes } from './routes/privateChats'
-import { buyerAddressRoutes } from './routes/buyerAddresses'
-import { buyerRequestRoutes } from './routes/buyerRequests'
-import { demoRoutes } from './routes/demo'
-import { historyRoutes } from './routes/history'
-import { offerRoutes } from './routes/offers'
-import { poolRoutes } from './routes/pools'
-import { profileRoutes } from './routes/profiles'
-import { providerRoutes } from './routes/providers'
-import { reviewRoutes } from './routes/reviews'
-import { wilayahRoutes } from './routes/wilayah'
-import { quotationRoutes, serviceRequestRoutes } from './routes/serviceRequests'
-import type { AppEnv } from './types'
+import { appOrigins } from './env.js'
+import { loadSession } from './middleware/auth.js'
+import { adminRoutes } from './routes/admin.js'
+import { authRoutes } from './routes/auth.js'
+import { batchRoutes } from './routes/batches.js'
+import { bookingRoutes } from './routes/bookings.js'
+import { groupChatRoutes } from './routes/groupChats.js'
+import { privateChatRoutes } from './routes/privateChats.js'
+import { buyerAddressRoutes } from './routes/buyerAddresses.js'
+import { buyerRequestRoutes } from './routes/buyerRequests.js'
+import { demoRoutes } from './routes/demo.js'
+import { historyRoutes } from './routes/history.js'
+import { offerRoutes } from './routes/offers.js'
+import { poolRoutes } from './routes/pools.js'
+import { profileRoutes } from './routes/profiles.js'
+import { providerRoutes } from './routes/providers.js'
+import { reviewRoutes } from './routes/reviews.js'
+import { wilayahRoutes } from './routes/wilayah.js'
+import { quotationRoutes, serviceRequestRoutes } from './routes/serviceRequests.js'
+import type { AppEnv } from './types.js'
 
 export const app = new Hono<AppEnv>()
 
@@ -47,11 +47,18 @@ app.use('/api/*', async (c, next) => {
   await next()
 })
 
+// Endpoint publik
+app.get('/api/health', (c) =>
+  c.json({
+    ok: true,
+    service: 'panenbridge-api',
+    time: new Date().toISOString(),
+  }),
+)
+
+// Middleware autentikasi sesi
 app.use('/api/*', loadSession)
 
-app.get('/api/health', (c) =>
-  c.json({ ok: true, service: 'panenbridge-api', time: new Date().toISOString() }),
-)
 
 app.route('/api', authRoutes)
 app.route('/api/admin', adminRoutes)
@@ -84,3 +91,5 @@ app.onError((error, c) => {
     500,
   )
 })
+
+export default app;

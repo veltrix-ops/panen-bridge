@@ -5,12 +5,12 @@ import type {
   HistoryCounterpartyDto,
   HistoryPoolItemDto,
   HistoryResponseDto,
-} from '../../shared/dto'
-import { passRate, sumPassed, sumRejected, sumReceived } from '../../shared/quantities'
-import { buildRatingProgress, splitRatingsByActivity } from '../../shared/ratings'
-import type { Role } from '../../shared/roles'
-import { COMMITTED_OFFER_STATUSES } from '../../shared/status'
-import { db } from '../db/client'
+} from '../../shared/dto.js'
+import { passRate, sumPassed, sumRejected, sumReceived } from '../../shared/quantities.js'
+import { buildRatingProgress, splitRatingsByActivity } from '../../shared/ratings.js'
+import type { Role } from '../../shared/roles.js'
+import { COMMITTED_OFFER_STATUSES } from '../../shared/status.js'
+import { db } from '../db/client.js'
 import {
   buyerProfiles,
   buyerRequests,
@@ -21,11 +21,11 @@ import {
   supplierOffers,
   supplierProfiles,
   supplyBatches,
-} from '../db/schema'
-import { listBookingSummaries } from './bookings'
-import { getPoolSummary } from './poolSummary'
-import { getProfilePreviews } from './profiles'
-import { listRatingsForActivities, getRatingSummaries } from './ratings'
+} from '../db/schema.js'
+import { listBookingSummaries } from './bookings.js'
+import { getPoolSummary } from './poolSummary.js'
+import { getProfilePreviews } from './profiles.js'
+import { listRatingsForActivities, getRatingSummaries } from './ratings.js'
 
 const iso = (value: Date | string) => new Date(value).toISOString()
 const committedStatuses: string[] = [...COMMITTED_OFFER_STATUSES]

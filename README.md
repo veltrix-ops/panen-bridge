@@ -225,6 +225,7 @@ flowchart LR
 ```text
 src/        aplikasi Vue (pages, components, router, stores, lib, content)
 server/     API Hono (routes, repositories, middleware, db/schema.ts)
+api/        Vercel Function dispatcher untuk seluruh rute /api/*
 shared/     tipe, status, aturan workflow, skema Zod (dipakai dua sisi)
 database/   schema.sql dan seed.sql
 scripts/    utilitas database dan pemeriksaan
@@ -346,7 +347,7 @@ npm run db:verify
 
 ### Cara D: Vercel + MySQL remote
 
-Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat Vercel Function `api/[...route].ts` (catch-all untuk seluruh `/api/*`).
+Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat satu Vercel Function, `api/dispatch.ts`. `vercel.json` mengarahkan semua `/api/*` ke dispatcher sambil mempertahankan path aslinya; fallback SPA hanya menangani rute non-API.
 
 1. Siapkan database MySQL remote (Railway, Aiven, atau provider lain), lalu isi schema + seed dari lokal dengan `DATABASE_URL` mengarah ke database remote:
 
@@ -361,7 +362,7 @@ Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat Verce
    - `MYSQL_SSL_CA` bila perlu verifikasi penuh (isi **PEM langsung**, bukan path file)
    - `APP_ORIGIN=https://<domain-vercel>` (opsional; request same-origin sudah diizinkan)
    - `VITE_WHATSAPP_NUMBER` bila dipakai frontend
-3. Deploy dengan import repo GitHub (framework preset **Vite**); `vercel.json` sudah mengatur `npm run build`, output `dist`, dan fallback SPA untuk rute seperti `/login`.
+3. Deploy dengan import repo GitHub (framework preset **Vite**); `vercel.json` mengatur `npm run build`, output `dist`, dispatcher `/api/*`, serta fallback SPA untuk rute seperti `/login`.
 4. Verifikasi: `GET /api/health` mengembalikan JSON, login berhasil, satu alur database berjalan, dan refresh di rute dalam tidak 404.
 
 Catatan:

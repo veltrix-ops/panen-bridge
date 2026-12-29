@@ -6,7 +6,7 @@ import {
   isLocalDatabaseHost,
   resolveMysqlConnectionOptions,
   shouldAllowPublicKeyRetrieval,
-} from './mysql-options'
+} from './mysql-options.js'
 
 describe('shouldAllowPublicKeyRetrieval', () => {
   it.each(['localhost', '127.0.0.1', '::1', '[::1]', 'LOCALHOST'])(
