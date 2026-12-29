@@ -218,6 +218,64 @@ check('login admin diarahkan ke /app/admin', adminLogin.ok, adminLogin.path)
   await visit(page, `/app/buyer/bookings/${BUYER_BOOKING_ID}`, /Quality Inspection/, 'buyer booking detail')
   await visit(page, '/app/buyer/chats', 'Chat', 'buyer chat list')
   await visit(page, `/app/buyer/chats/${CHAT_ID}`, 'Cabai Merah 2.000 kg', 'buyer chat detail')
+  const incomingGroupBubble = page
+    .locator('[aria-label="Daftar pesan"] > div')
+    .filter({ hasText: 'Tani Makmur' })
+    .first()
+  check(
+    'chat grup: bubble lawan bicara memakai warna netral',
+    (await incomingGroupBubble.getAttribute('class'))?.includes('bg-surface-muted') ?? false,
+  )
+  const memberTrigger = page.getByRole('button', { name: /Lihat anggota grup/ })
+  await memberTrigger.click()
+  const memberDialog = page.getByRole('dialog', { name: 'Anggota grup' })
+  await memberDialog.waitFor({ state: 'visible', timeout: 10000 })
+  const memberDialogText = await memberDialog.innerText()
+  check(
+    'chat grup: popup menampilkan daftar anggota lengkap',
+    memberDialogText.includes('Nusantara Fresh Export') && memberDialogText.includes('Tani Makmur'),
+  )
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => {
+    const dialog = document.querySelector<HTMLDialogElement>('#group-members-dialog')
+    return dialog !== null && !dialog.open
+  })
+  check(
+    'chat grup: popup anggota ditutup Escape dan fokus kembali',
+    await memberTrigger.evaluate((element) => element === document.activeElement),
+  )
+  const privateChatsRoute = '**/api/private-chats'
+  await page.route(privateChatsRoute, async (requestRoute) => {
+    if (requestRoute.request().method() !== 'GET') {
+      await requestRoute.continue()
+      return
+    }
+    await requestRoute.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          {
+            id: 'abababab-abab-4bab-8bab-ababababab02',
+            requestId: BUYER_REQUEST_ID,
+            requestTitle: 'Kimpul 1 Ton',
+            poolId: BUYER_POOL_ID,
+            counterpart: 'Nusantara Fresh Export',
+            lastMessage: 'halo',
+            lastMessageAt: '2026-12-29T08:00:00.000Z',
+            incomingAt: [],
+          },
+        ],
+      }),
+    })
+  })
+  await page.goto(`${baseUrl}/app/buyer/chats/private`, { waitUntil: 'networkidle' })
+  const privateChatItem = page.getByRole('link', { name: /Nusantara Fresh Export/ })
+  const privateChatItemText = await privateChatItem.innerText()
+  check(
+    'chat pribadi: judul permintaan tidak tampil meski DM berasal dari grup',
+    privateChatItemText.includes('Percakapan pribadi') && !privateChatItemText.includes('Kimpul 1 Ton'),
+  )
+  await page.unroute(privateChatsRoute)
   await visit(page, '/app/buyer/history', 'Riwayat Pembeli', 'buyer history')
   await visit(page, '/app/profile', 'Nusantara Fresh Export', 'buyer profile')
   await visit(page, `/app/profile/${SUPPLIER_A_USER_ID}`, 'Tani Makmur', 'buyer view supplier profile')
@@ -291,6 +349,51 @@ check('login admin diarahkan ke /app/admin', adminLogin.ok, adminLogin.path)
 
   await page.goto(`${baseUrl}/app/profile/${SUPPLIER_C_USER_ID}`, { waitUntil: 'networkidle' })
   check('profil supplier C: empty rating tampil', await visible(page, 'Belum ada rating'))
+  await page.getByRole('button', { name: 'Chat', exact: true }).click()
+  await page.waitForURL(/\/app\/buyer\/chats\/private\/[0-9a-f-]+$/, { timeout: 10000 })
+  await page.getByRole('region', { name: 'Profil lawan bicara' }).waitFor({
+    state: 'visible',
+    timeout: 10000,
+  })
+  const privateProfileRegion = page.getByRole('region', { name: 'Profil lawan bicara' })
+  const privateProfileBox = await privateProfileRegion.boundingBox()
+  const privateAvatarBox = await privateProfileRegion.getByRole('link', { name: /Lihat profil/ }).boundingBox()
+  check(
+    'profil: tombol Chat membuka DM dengan avatar kiri saja, tanpa tautan konteks',
+    !(await page.getByText('Peserta chat pribadi', { exact: true }).count()) &&
+      await privateProfileRegion.isVisible() &&
+      await privateProfileRegion.getByRole('heading', { name: /Koperasi Agro Mandiri/ }).isVisible() &&
+      Boolean(
+        privateProfileBox &&
+          privateAvatarBox &&
+          privateAvatarBox.x - privateProfileBox.x < 40,
+      ) &&
+      !(await page.getByRole('link', { name: 'Lihat permintaan' }).count()) &&
+      !(await page.getByRole('link', { name: 'Lihat chat grup' }).count()),
+  )
+  await privateProfileRegion.getByRole('link', { name: /Lihat profil/ }).click()
+  await page.waitForURL(new RegExp(`/app/profile/${SUPPLIER_C_USER_ID}$`), { timeout: 10000 })
+  await page.getByRole('heading', { name: /Koperasi Agro Mandiri/ }).waitFor({
+    state: 'visible',
+    timeout: 10000,
+  })
+  check('chat pribadi: klik avatar membuka profil lawan bicara', true)
+
+  await page.goto(`${baseUrl}/app/profile/${SUPPLIER_C_USER_ID}`, { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Buat grup saja' }).click()
+  const createGroupDialog = page.getByRole('dialog', { name: 'Buat grup bersama' })
+  await createGroupDialog.waitFor({ state: 'visible', timeout: 10000 })
+  await createGroupDialog.getByLabel('Nama grup').fill('QA UI grup bebas dengan Supplier C')
+  await createGroupDialog.getByRole('button', { name: 'Buat grup', exact: true }).click()
+  await page.waitForURL(/\/app\/buyer\/chats\/[0-9a-f-]+$/, { timeout: 10000 })
+  await page
+    .getByRole('heading', { name: 'QA UI grup bebas dengan Supplier C' })
+    .waitFor({ timeout: 10000 })
+  check(
+    'profil: grup bebas dibuat dan tidak menampilkan link permintaan',
+    (await visible(page, 'QA UI grup bebas dengan Supplier C')) &&
+      !(await page.getByRole('link', { name: 'Lihat permintaan' }).count()),
+  )
 
   // Validasi form create request (tanpa menyimpan) + picker provider rating-first
   await page.goto(`${baseUrl}/app/buyer/requests/create`, { waitUntil: 'networkidle' })
@@ -384,6 +487,14 @@ check('login admin diarahkan ke /app/admin', adminLogin.ok, adminLogin.path)
     await visible(page, 'Permintaan ini sudah tidak menerima penawaran baru'),
   )
   await ratingBeforeLink(page, 'preview buyer supplier request', page.locator('main'))
+  await page.getByRole('button', { name: 'Chat dengan pembuat permintaan' }).click()
+  await page.waitForURL(/\/app\/supplier\/chats\/private\/[0-9a-f-]+$/, { timeout: 10000 })
+  const buyerChatHeader = page.getByRole('region', { name: 'Profil lawan bicara' })
+  await buyerChatHeader.waitFor({ state: 'visible', timeout: 10000 })
+  check(
+    'supplier request detail: chat membuka DM dengan buyer pembuat permintaan',
+    (await buyerChatHeader.innerText()).includes('Nusantara Fresh Export'),
+  )
 
   await page.goto(`${baseUrl}/app/supplier/contributions`, { waitUntil: 'networkidle' })
   check(
@@ -525,6 +636,25 @@ for (const viewport of viewports) {
     await buyer.page.goto(`${baseUrl}${path}`, { waitUntil: 'networkidle' })
     await checkNoOverflow(buyer.page, `${viewport.name} ${path}`)
   }
+  await buyer.page.goto(`${baseUrl}/app/profile/${SUPPLIER_A_USER_ID}`, { waitUntil: 'networkidle' })
+  const createGroupButton = buyer.page.getByRole('button', { name: 'Buat grup saja' })
+  const createGroupButtonWidth = await createGroupButton.evaluate((button) => ({
+    clientWidth: button.clientWidth,
+    scrollWidth: button.scrollWidth,
+  }))
+  check(
+    `${viewport.name} profile create-group button text fits`,
+    createGroupButtonWidth.scrollWidth <= createGroupButtonWidth.clientWidth + 1,
+  )
+  await createGroupButton.click()
+  const groupDialog = buyer.page.getByRole('dialog', { name: 'Buat grup bersama' })
+  await groupDialog.waitFor({ state: 'visible', timeout: 10000 })
+  await checkNoOverflow(buyer.page, `${viewport.name} profile create-group dialog`)
+  await buyer.page.keyboard.press('Escape')
+  check(
+    `${viewport.name} profile create-group dialog closes with Escape`,
+    (await buyer.page.getByRole('dialog').count()) === 0,
+  )
   await buyer.context.close()
 
   const supplier = await contextWith(supplierALogin.state, viewport.width, viewport.height)

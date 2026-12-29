@@ -22,6 +22,8 @@ USE panenbridge;
 SET FOREIGN_KEY_CHECKS = 0;
 
 TRUNCATE TABLE ratings;
+TRUNCATE TABLE private_chat_messages;
+TRUNCATE TABLE private_chats;
 TRUNCATE TABLE group_chat_messages;
 TRUNCATE TABLE group_chat_members;
 TRUNCATE TABLE group_chats;

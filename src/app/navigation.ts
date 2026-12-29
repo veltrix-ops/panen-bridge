@@ -139,13 +139,7 @@ export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
     {
       id: 'communication',
       label: 'Komunikasi',
-      items: [
-        {
-          label: 'Chat',
-          to: '/app/provider/chats',
-          icon: MessageSquare,
-        },
-      ],
+      items: [{ label: 'Chat', to: '/app/provider/chats', icon: MessageSquare }],
     },
     {
       id: 'account',

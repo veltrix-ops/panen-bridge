@@ -110,7 +110,19 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'chats',
           name: 'buyer-chats',
           component: () => import('../pages/chat/ChatListPage.vue'),
-          meta: appMeta(['buyer'], 'Chat'),
+          meta: appMeta(['buyer'], 'Chat grup'),
+        },
+        {
+          path: 'chats/private',
+          name: 'buyer-private-chats',
+          component: () => import('../pages/chat/ChatListPage.vue'),
+          meta: appMeta(['buyer'], 'Chat pribadi'),
+        },
+        {
+          path: 'chats/private/:id',
+          name: 'buyer-private-chat-detail',
+          component: () => import('../pages/chat/ChatDetailPage.vue'),
+          meta: { ...appMeta(['buyer'], 'Chat pribadi'), focus: true },
         },
         {
           path: 'chats/:id',
@@ -183,7 +195,19 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'chats',
           name: 'supplier-chats',
           component: () => import('../pages/chat/ChatListPage.vue'),
-          meta: appMeta(['supplier'], 'Chat'),
+          meta: appMeta(['supplier'], 'Chat grup'),
+        },
+        {
+          path: 'chats/private',
+          name: 'supplier-private-chats',
+          component: () => import('../pages/chat/ChatListPage.vue'),
+          meta: appMeta(['supplier'], 'Chat pribadi'),
+        },
+        {
+          path: 'chats/private/:id',
+          name: 'supplier-private-chat-detail',
+          component: () => import('../pages/chat/ChatDetailPage.vue'),
+          meta: { ...appMeta(['supplier'], 'Chat pribadi'), focus: true },
         },
         {
           path: 'chats/:id',
@@ -249,7 +273,19 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           path: 'chats',
           name: 'provider-chats',
           component: () => import('../pages/chat/ChatListPage.vue'),
-          meta: appMeta(['service_provider'], 'Chat'),
+          meta: appMeta(['service_provider'], 'Chat grup'),
+        },
+        {
+          path: 'chats/private',
+          name: 'provider-private-chats',
+          component: () => import('../pages/chat/ChatListPage.vue'),
+          meta: appMeta(['service_provider'], 'Chat pribadi'),
+        },
+        {
+          path: 'chats/private/:id',
+          name: 'provider-private-chat-detail',
+          component: () => import('../pages/chat/ChatDetailPage.vue'),
+          meta: { ...appMeta(['service_provider'], 'Chat pribadi'), focus: true },
         },
         {
           path: 'chats/:id',

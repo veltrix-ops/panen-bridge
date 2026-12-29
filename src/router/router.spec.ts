@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { router } from './index'
+import { NAV_GROUPS_BY_ROLE } from '../app/navigation'
 
 const expectedPaths = [
   '/',
@@ -15,6 +16,10 @@ const expectedPaths = [
   '/app/buyer/partners/:id',
   '/app/buyer/bookings',
   '/app/buyer/bookings/:id',
+  '/app/buyer/chats',
+  '/app/buyer/chats/:id',
+  '/app/buyer/chats/private',
+  '/app/buyer/chats/private/:id',
   '/app/supplier',
   '/app/supplier/requests',
   '/app/supplier/requests/:id',
@@ -22,6 +27,10 @@ const expectedPaths = [
   '/app/supplier/contributions/:id',
   '/app/supplier/batches',
   '/app/supplier/batches/:id',
+  '/app/supplier/chats',
+  '/app/supplier/chats/:id',
+  '/app/supplier/chats/private',
+  '/app/supplier/chats/private/:id',
   '/app/provider',
   '/app/provider/assignments',
   '/app/provider/assignments/:id',
@@ -29,6 +38,10 @@ const expectedPaths = [
   '/app/provider/requests/:id',
   '/app/provider/bookings',
   '/app/provider/bookings/:id',
+  '/app/provider/chats',
+  '/app/provider/chats/:id',
+  '/app/provider/chats/private',
+  '/app/provider/chats/private/:id',
   '/app/admin',
 ]
 
@@ -51,5 +64,34 @@ describe('router template', () => {
 
     const provider = router.getRoutes().find((route) => route.path === '/app/provider')
     expect(provider?.meta.roles).toEqual(['service_provider'])
+  })
+
+  it('keeps private and group chat routes separate and role-scoped', () => {
+    const privateBuyer = router
+      .getRoutes()
+      .find((route) => route.path === '/app/buyer/chats/private')
+    const groupSupplier = router
+      .getRoutes()
+      .find((route) => route.path === '/app/supplier/chats/:id')
+
+    expect(privateBuyer?.meta.roles).toEqual(['buyer'])
+    expect(groupSupplier?.meta.roles).toEqual(['supplier'])
+    expect(
+      NAV_GROUPS_BY_ROLE.buyer
+        .find((group) => group.id === 'communication')
+        ?.items.map((item) => item.label),
+    ).toEqual(['Chat'])
+    expect(
+      NAV_GROUPS_BY_ROLE.buyer
+        .find((group) => group.id === 'communication')
+        ?.items[0]?.to,
+    ).toBe('/app/buyer/chats')
+    for (const role of ['supplier', 'service_provider'] as const) {
+      expect(
+        NAV_GROUPS_BY_ROLE[role]
+          .find((group) => group.id === 'communication')
+          ?.items.map((item) => item.label),
+      ).toEqual(['Chat'])
+    }
   })
 })

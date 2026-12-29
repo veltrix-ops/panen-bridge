@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth'
 import { batchRoutes } from './routes/batches'
 import { bookingRoutes } from './routes/bookings'
 import { groupChatRoutes } from './routes/groupChats'
+import { privateChatRoutes } from './routes/privateChats'
 import { buyerAddressRoutes } from './routes/buyerAddresses'
 import { buyerRequestRoutes } from './routes/buyerRequests'
 import { demoRoutes } from './routes/demo'
@@ -66,6 +67,7 @@ app.route('/api/service-requests', serviceRequestRoutes)
 app.route('/api/quotations', quotationRoutes)
 app.route('/api/bookings', bookingRoutes)
 app.route('/api/group-chats', groupChatRoutes)
+app.route('/api/private-chats', privateChatRoutes)
 app.route('/api/history', historyRoutes)
 app.route('/api/wilayah', wilayahRoutes)
 app.route('/api', reviewRoutes)
