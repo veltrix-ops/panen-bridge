@@ -1,4 +1,3 @@
-import 'dotenv/config'
 import mysql from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import * as schema from './schema'
@@ -12,10 +11,20 @@ if (!databaseUrl) {
   )
 }
 
+function connectionLimit(): number {
+  const raw = process.env.MYSQL_CONNECTION_LIMIT
+  if (raw === undefined || raw.trim() === '') return 5
+  const parsed = Number(raw)
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    throw new Error(`MYSQL_CONNECTION_LIMIT harus bilangan bulat positif (diterima: "${raw}").`)
+  }
+  return parsed
+}
+
 export const pool = mysql.createPool({
   ...resolveMysqlConnectionOptions(databaseUrl, process.env),
   waitForConnections: true,
-  connectionLimit: 5,
+  connectionLimit: connectionLimit(),
   timezone: 'Z',
 })
 

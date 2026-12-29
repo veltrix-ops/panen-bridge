@@ -210,7 +210,7 @@ flowchart TD
 | Keamanan dasar | Pemeriksaan origin (CSRF), rate limit login in-memory |
 | Integrasi eksternal | [wilayah.id](https://wilayah.id) (data wilayah, lewat server), tautan WhatsApp `wa.me` |
 | Test | Vitest, Vue Test Utils, Playwright Core untuk audit UI |
-| Deployment | Docker Compose untuk **development**. Belum ada konfigurasi production |
+| Deployment | Docker Compose untuk **development**; Vercel (frontend statis + Vercel Functions) untuk production dengan MySQL remote |
 
 ```mermaid
 flowchart LR
@@ -263,6 +263,7 @@ cd panen-bridge
 | `MYSQL_SSL` | `auto` (default): TLS otomatis untuk host remote, tanpa TLS untuk loopback/Docker `db`. `true`/`false` untuk memaksa | Tidak |
 | `MYSQL_SSL_CA` | Path file atau isi PEM CA untuk verifikasi sertifikat TLS. Tanpa ini, TLS remote memakai sertifikat self-signed (`rejectUnauthorized: false`) | Tidak |
 | `MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL` | `true`/`false` untuk memaksa pengambilan RSA public key. Default: aktif hanya untuk loopback/Docker `db` | Tidak |
+| `MYSQL_CONNECTION_LIMIT` | Batas koneksi pool MySQL per proses, default `5`. Di Vercel/serverless set `2` | Tidak |
 
 Tidak ada `AUTH_SECRET` atau `API_BASE_URL`: sesi disimpan di database dan frontend memanggil `/api` pada origin yang sama. Encode karakter khusus pada password (`@` menjadi `%40`, `#` menjadi `%23`).
 
@@ -342,6 +343,33 @@ npm run db:verify
 - Database yang sudah ada tidak perlu hak `CREATE DATABASE` — `db:init` melewati langkah itu bila database sudah tersedia.
 - Server remote yang tidak mendukung TLS: set `MYSQL_SSL=false` dan `MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=true` (koneksi **tidak terenkripsi**).
 - Saat deploy, isi variabel lewat environment provider; jangan commit `.env` yang berisi kredensial remote.
+
+### Cara D: Vercel + MySQL remote
+
+Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat Vercel Function `api/[[...route]].ts`.
+
+1. Siapkan database MySQL remote (Railway, Aiven, atau provider lain), lalu isi schema + seed dari lokal dengan `DATABASE_URL` mengarah ke database remote:
+
+   ```bash
+   npm run db:init
+   npm run db:verify
+   ```
+
+2. Di Project Settings Vercel, tambahkan Environment Variables:
+   - `DATABASE_URL` (wajib, host remote — TLS aktif otomatis)
+   - `MYSQL_CONNECTION_LIMIT=2`
+   - `MYSQL_SSL_CA` bila perlu verifikasi penuh (isi **PEM langsung**, bukan path file)
+   - `APP_ORIGIN=https://<domain-vercel>` (opsional; request same-origin sudah diizinkan)
+   - `VITE_WHATSAPP_NUMBER` bila dipakai frontend
+3. Deploy dengan import repo GitHub (framework preset **Vite**); `vercel.json` sudah mengatur `npm run build`, output `dist`, dan fallback SPA untuk rute seperti `/login`.
+4. Verifikasi: `GET /api/health` mengembalikan JSON, login berhasil, satu alur database berjalan, dan refresh di rute dalam tidak 404.
+
+Catatan:
+
+- Jangan set `COOKIE_SECURE=false` di production HTTPS; `PORT` tidak dipakai di Vercel.
+- Rate limit login masih in-memory per instance function (best-effort).
+- `db:init` menghapus dan membuat ulang tabel — jangan dijalankan ke database berisi data production.
+- Untuk uji lokal dengan runtime Vercel: `npx vercel dev`.
 
 ### Perintah lain
 
