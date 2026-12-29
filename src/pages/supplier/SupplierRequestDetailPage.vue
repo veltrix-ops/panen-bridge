@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { MessageCircle } from '@lucide/vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { ProfilePreviewDto } from '../../../shared/dto'
 import { statusMeta } from '../../../shared/status'
 import type { DeliveryAddress } from '../../../shared/address'
@@ -50,6 +51,7 @@ interface MyOffer {
 }
 
 const route = useRoute()
+const router = useRouter()
 const requestId = computed(() => String(route.params.id))
 const summary = ref<Summary | null>(null)
 const myOffer = ref<MyOffer | null>(null)
@@ -59,8 +61,10 @@ const price = ref<number | undefined>()
 const notes = ref('')
 const loading = ref(true)
 const submitting = ref(false)
+const startingChat = ref(false)
 const loadError = ref('')
 const error = ref('')
+const chatError = ref('')
 
 /** Kontribusi yang gugur boleh diajukan ulang. */
 const active = computed(() =>
@@ -142,6 +146,24 @@ async function submit() {
     error.value = caught instanceof ApiError ? caught.message : 'Kontribusi gagal diajukan.'
   } finally {
     submitting.value = false
+  }
+}
+
+async function startBuyerChat() {
+  const buyer = summary.value?.request.buyerProfile
+  if (!buyer || startingChat.value) return
+  startingChat.value = true
+  chatError.value = ''
+  try {
+    const result = await apiFetch<{ data: { id: string } }>('/private-chats', {
+      method: 'POST',
+      body: JSON.stringify({ userId: buyer.userId }),
+    })
+    await router.push(`/app/supplier/chats/private/${result.data.id}`)
+  } catch (caught) {
+    chatError.value = caught instanceof ApiError ? caught.message : 'Chat pribadi gagal dibuka.'
+  } finally {
+    startingChat.value = false
   }
 }
 
@@ -295,6 +317,20 @@ useUnsavedGuard(dirty)
             </form>
           </template>
         </div>
+      </div>
+
+      <div v-if="summary.request.buyerProfile" class="space-y-2">
+        <p v-if="chatError" class="text-sm text-danger" role="alert">{{ chatError }}</p>
+        <button
+          type="button"
+          class="btn btn-primary w-full sm:w-auto"
+          :disabled="startingChat"
+          :aria-busy="startingChat"
+          @click="startBuyerChat"
+        >
+          <MessageCircle class="size-4" aria-hidden="true" />
+          {{ startingChat ? 'Membuka chat...' : 'Chat dengan pembuat permintaan' }}
+        </button>
       </div>
     </template>
   </section>

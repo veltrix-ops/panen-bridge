@@ -556,7 +556,6 @@ export const groupChats = mysqlTable(
   {
     id: uuidPk(),
     buyerRequestId: char('buyer_request_id', { length: 36 })
-      .notNull()
       .references(() => buyerRequests.id, { onDelete: 'cascade' }),
     panenPoolId: char('panen_pool_id', { length: 36 }).references(() => panenPools.id, {
       onDelete: 'set null',
@@ -606,6 +605,52 @@ export const groupChatMessages = mysqlTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
   },
   (table) => [index('idx_group_chat_messages_chat').on(table.chatId, table.createdAt)],
+)
+
+export const privateChats = mysqlTable(
+  'private_chats',
+  {
+    id: uuidPk(),
+    groupChatId: char('group_chat_id', { length: 36 }).references(() => groupChats.id, {
+      onDelete: 'cascade',
+    }),
+    userOneId: char('user_one_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    userTwoId: char('user_two_id', { length: 36 })
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdByUserId: char('created_by_user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex('uq_private_chats_group_pair').on(
+      table.groupChatId,
+      table.userOneId,
+      table.userTwoId,
+    ),
+    index('idx_private_chats_user_one').on(table.userOneId),
+    index('idx_private_chats_user_two').on(table.userTwoId),
+    check('chk_private_chats_distinct_users', sql`${table.userOneId} <> ${table.userTwoId}`),
+  ],
+)
+
+export const privateChatMessages = mysqlTable(
+  'private_chat_messages',
+  {
+    id: uuidPk(),
+    chatId: char('chat_id', { length: 36 })
+      .notNull()
+      .references(() => privateChats.id, { onDelete: 'cascade' }),
+    senderUserId: char('sender_user_id', { length: 36 })
+      .notNull()
+      .references(() => users.id),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [index('idx_private_chat_messages_chat').on(table.chatId, table.createdAt)],
 )
 
 export type UserRow = typeof users.$inferSelect

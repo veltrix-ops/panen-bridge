@@ -420,6 +420,11 @@ async function main() {
     cookie: supplierA,
     body: { offeredQuantity: 500, availabilityDate: '2026-12-28', proposedPrice: 15000 },
   })
+  const lateMemberChatResponse = await request('POST', `/requests/${requestId}/group-chats`, {
+    cookie: buyer,
+  })
+  equals('group chat dapat dibuat sebelum pemasok berikutnya mengajukan offer', lateMemberChatResponse.status, 201)
+  const lateMemberChatId = lateMemberChatResponse.body?.data?.id
   const offerB = await request('POST', `/pools/${poolId}/offers`, {
     cookie: supplierB,
     body: { offeredQuantity: 700, availabilityDate: '2026-12-28', proposedPrice: 15000 },
@@ -456,6 +461,160 @@ async function main() {
   check('buyer dapat membuat lebih dari satu Group Chat', chatOne.status === 201 && chatTwo.status === 201)
   const chatId = chatOne.body?.data?.id
   const chatTwoId = chatTwo.body?.data?.id
+
+  const lateCandidates = await request('GET', `/group-chats/${lateMemberChatId}/candidates`, {
+    cookie: buyer,
+  })
+  check(
+    'daftar kandidat hanya berisi pemasok dengan offer aktif yang belum menjadi anggota',
+    lateCandidates.status === 200 &&
+      lateCandidates.body?.data?.some((candidate: any) => candidate.id === '11111111-1111-4111-8111-111111111103') &&
+      lateCandidates.body?.data?.some((candidate: any) => candidate.id === '11111111-1111-4111-8111-111111111104') &&
+      !lateCandidates.body?.data?.some((candidate: any) => candidate.id === '11111111-1111-4111-8111-111111111102'),
+  )
+  equals(
+    'supplier tidak dapat mengelola kandidat grup',
+    (await request('GET', `/group-chats/${lateMemberChatId}/candidates`, { cookie: supplierA })).status,
+    403,
+  )
+  const addLateSupplier = await request('POST', `/group-chats/${lateMemberChatId}/members`, {
+    cookie: buyer,
+    body: { userId: '11111111-1111-4111-8111-111111111103' },
+  })
+  equals('buyer dapat menambahkan pemasok yang terlambat mengajukan offer', addLateSupplier.status, 201)
+  equals(
+    'anggota grup yang sama tidak dapat ditambahkan dua kali',
+    (
+      await request('POST', `/group-chats/${lateMemberChatId}/members`, {
+        cookie: buyer,
+        body: { userId: '11111111-1111-4111-8111-111111111103' },
+      })
+    ).status,
+    409,
+  )
+  check(
+    'pemasok baru dapat membuka grup setelah ditambahkan',
+    (
+      await request('GET', `/group-chats/${lateMemberChatId}`, { cookie: supplierB })
+    ).body?.data?.members?.some((member: any) => member.id === '11111111-1111-4111-8111-111111111103'),
+  )
+
+  const privateChat = await request('POST', '/private-chats', {
+    cookie: buyer,
+    body: { groupChatId: lateMemberChatId, userId: '11111111-1111-4111-8111-111111111103' },
+  })
+  equals('anggota grup dapat memulai chat pribadi', privateChat.status, 201)
+  const privateChatId = privateChat.body?.data?.id
+  const repeatedPrivateChat = await request('POST', '/private-chats', {
+    cookie: supplierB,
+    body: { groupChatId: lateMemberChatId, userId: '11111111-1111-4111-8111-111111111101' },
+  })
+  check(
+    'chat pribadi yang sama dibuka kembali, bukan diduplikasi',
+    repeatedPrivateChat.status === 200 && repeatedPrivateChat.body?.data?.id === privateChatId,
+  )
+  check(
+    'daftar chat pribadi hanya menampilkan percakapan peserta',
+    (await request('GET', '/private-chats', { cookie: buyer })).body?.data?.some(
+      (row: any) => row.id === privateChatId && row.requestId === requestId,
+    ) &&
+      !(await request('GET', '/private-chats', { cookie: supplierC })).body?.data?.some(
+        (row: any) => row.id === privateChatId,
+      ),
+  )
+  equals(
+    'supplier yang bukan peserta tidak dapat membuka chat pribadi',
+    (await request('GET', `/private-chats/${privateChatId}`, { cookie: supplierC })).status,
+    403,
+  )
+  equals(
+    'anggota grup yang belum diundang tidak dapat membuka chat pribadi',
+    (
+      await request('POST', '/private-chats', {
+        cookie: supplierC,
+        body: { groupChatId: lateMemberChatId, userId: '11111111-1111-4111-8111-111111111101' },
+      })
+    ).status,
+    403,
+  )
+  const privateBuyerMessage = await request('POST', `/private-chats/${privateChatId}/messages`, {
+    cookie: buyer,
+    body: { body: 'QA rehearsal: saya akan mengirim detail jadwal lewat chat pribadi.' },
+  })
+  const privateSupplierMessage = await request('POST', `/private-chats/${privateChatId}/messages`, {
+    cookie: supplierB,
+    body: { body: 'QA rehearsal: baik, detail sudah saya terima.' },
+  })
+  check(
+    'pesan pribadi dapat dikirim dan dibaca kedua peserta',
+    privateBuyerMessage.status === 201 &&
+      privateSupplierMessage.status === 201 &&
+      (await request('GET', `/private-chats/${privateChatId}/messages`, { cookie: buyer })).body?.data?.length === 2,
+  )
+  equals(
+    'pesan pribadi kosong ditolak 400',
+    (
+      await request('POST', `/private-chats/${privateChatId}/messages`, {
+        cookie: buyer,
+        body: { body: '   ' },
+      })
+    ).status,
+    400,
+  )
+
+  const freePrivateChat = await request('POST', '/private-chats', {
+    cookie: buyer,
+    body: { userId: '11111111-1111-4111-8111-111111111104' },
+  })
+  equals('DM bebas dapat dimulai tanpa grup bersama', freePrivateChat.status, 201)
+  const freePrivateChatId = freePrivateChat.body?.data?.id
+  const freePrivateChatDetail = await request('GET', `/private-chats/${freePrivateChatId}`, {
+    cookie: buyer,
+  })
+  check(
+    'DM bebas tidak memerlukan konteks grup atau request',
+    freePrivateChatDetail.status === 200 &&
+      freePrivateChatDetail.body?.data?.groupChatId === null &&
+      freePrivateChatDetail.body?.data?.requestId === null &&
+      freePrivateChatDetail.body?.data?.members?.length === 2,
+  )
+  const repeatedFreePrivateChat = await request('POST', '/private-chats', {
+    cookie: supplierC,
+    body: { userId: '11111111-1111-4111-8111-111111111101' },
+  })
+  check(
+    'DM bebas yang sama dibuka kembali, bukan diduplikasi',
+    repeatedFreePrivateChat.status === 200 &&
+      repeatedFreePrivateChat.body?.data?.id === freePrivateChatId,
+  )
+  equals(
+    'pengguna di luar DM bebas tidak dapat membacanya',
+    (await request('GET', `/private-chats/${freePrivateChatId}`, { cookie: supplierA })).status,
+    403,
+  )
+
+  const freeGroup = await request('POST', '/group-chats', {
+    cookie: buyer,
+    body: {
+      userId: '11111111-1111-4111-8111-111111111104',
+      title: 'QA group bebas dengan Supplier C',
+    },
+  })
+  equals('grup bebas dapat dibuat dari profil pengguna', freeGroup.status, 201)
+  const freeGroupId = freeGroup.body?.data?.id
+  const freeGroupDetail = await request('GET', `/group-chats/${freeGroupId}`, { cookie: buyer })
+  check(
+    'grup bebas memiliki dua anggota dan tanpa konteks request/pool',
+    freeGroupDetail.status === 200 &&
+      freeGroupDetail.body?.data?.requestId === null &&
+      freeGroupDetail.body?.data?.poolId === null &&
+      freeGroupDetail.body?.data?.members?.length === 2,
+  )
+  equals(
+    'grup bebas tetap menolak pengguna non-anggota',
+    (await request('GET', `/group-chats/${freeGroupId}`, { cookie: supplierA })).status,
+    403,
+  )
 
   const buyerChats = await request('GET', '/group-chats', { cookie: buyer })
   check(
