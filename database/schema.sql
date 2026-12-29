@@ -3,6 +3,8 @@
 -- ----------------------------------------------------------------------------
 -- File ini adalah DDL yang dapat dibaca langsung di GitHub.
 -- Jalankan lewat: `npm run db:init` (butuh MySQL lokal sudah berjalan).
+-- `db:init` mengganti nama database `panenbridge` di bawah dengan nama dari `DATABASE_URL`;
+-- file ini sendiri tetap menargetkan `panenbridge` bila dijalankan manual.
 -- Skema Drizzle di server/db/schema.ts mencerminkan file ini.
 -- ============================================================================
 

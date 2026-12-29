@@ -233,7 +233,7 @@ docs/       spesifikasi produk, roadmap, panduan lokal, screenshot
 
 ## Instalasi & Local Development
 
-> **Peringatan:** `db:init` menghapus dan membuat ulang tabel di database `panenbridge`. Nama database ini tertulis tetap di `database/schema.sql` dan `seed.sql`, sehingga `DATABASE_URL` harus menunjuk ke `panenbridge`. Jangan jalankan pada database berisi data yang ingin dipertahankan.
+> **Peringatan:** `db:init` menghapus dan membuat ulang tabel di database yang dituju `DATABASE_URL` (nama database diambil dari URL, tidak harus `panenbridge`); `db:reset` juga menghapus database tersebut lalu membuatnya ulang. Jangan jalankan pada database berisi data yang ingin dipertahankan.
 
 ### Prerequisites
 
@@ -259,7 +259,10 @@ cd panen-bridge
 | `SESSION_COOKIE_NAME` | Nama cookie sesi, default `pb_session` | Tidak |
 | `COOKIE_SECURE` | `false` untuk mengizinkan cookie di HTTP saat `NODE_ENV=production` | Tidak |
 | `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | Inisialisasi container MySQL | Hanya Docker |
-| `DOCKER_MYSQL_NETWORK` | `true` untuk koneksi ke host internal `db` | Hanya Docker |
+| `DOCKER_MYSQL_NETWORK` | `true` untuk koneksi ke host internal `db` (tanpa TLS, public key retrieval aktif) | Hanya Docker |
+| `MYSQL_SSL` | `auto` (default): TLS otomatis untuk host remote, tanpa TLS untuk loopback/Docker `db`. `true`/`false` untuk memaksa | Tidak |
+| `MYSQL_SSL_CA` | Path file atau isi PEM CA untuk verifikasi sertifikat TLS. Tanpa ini, TLS remote memakai sertifikat self-signed (`rejectUnauthorized: false`) | Tidak |
+| `MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL` | `true`/`false` untuk memaksa pengambilan RSA public key. Default: aktif hanya untuk loopback/Docker `db` | Tidak |
 
 Tidak ada `AUTH_SECRET` atau `API_BASE_URL`: sesi disimpan di database dan frontend memanggil `/api` pada origin yang sama. Encode karakter khusus pada password (`@` menjadi `%40`, `#` menjadi `%23`).
 
@@ -319,6 +322,26 @@ docker compose exec app npm run db:verify
 ```
 
 Buka <http://localhost:5173>. `docker compose down` menghentikan container; `docker compose down -v` juga **menghapus seluruh data database**. Panduan lengkap: [docs/RUN_LOCAL.md](docs/RUN_LOCAL.md).
+
+### Cara C: database remote (Railway, MySQL hosting lain)
+
+Cukup arahkan `DATABASE_URL` ke database remote, termasuk nama database yang diberikan provider (mis. `railway`):
+
+```bash
+DATABASE_URL=mysql://USER:PASSWORD@HOST:PORT/NAMA_DATABASE
+```
+
+```bash
+npm run db:up       # cek koneksi + status TLS
+npm run db:init     # schema + seed ke database di URL
+npm run db:verify
+```
+
+- Host selain loopback/Docker `db` otomatis memakai TLS, sehingga login `caching_sha2_password` (MySQL 8+) berjalan tanpa `allowPublicKeyRetrieval`.
+- Sertifikat self-signed (umum di Railway) diterima dalam mode terenkripsi; isi `MYSQL_SSL_CA` bila ingin verifikasi penuh.
+- Database yang sudah ada tidak perlu hak `CREATE DATABASE` — `db:init` melewati langkah itu bila database sudah tersedia.
+- Server remote yang tidak mendukung TLS: set `MYSQL_SSL=false` dan `MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL=true` (koneksi **tidak terenkripsi**).
+- Saat deploy, isi variabel lewat environment provider; jangan commit `.env` yang berisi kredensial remote.
 
 ### Perintah lain
 

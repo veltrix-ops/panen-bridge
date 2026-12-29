@@ -1,6 +1,6 @@
 import 'dotenv/config'
 import mysql from 'mysql2/promise'
-import { shouldAllowPublicKeyRetrieval } from '../server/db/mysql-options'
+import { resolveMysqlConnectionOptions } from '../server/db/mysql-options'
 
 const databaseUrl = process.env.DATABASE_URL
 
@@ -9,29 +9,22 @@ if (!databaseUrl) {
   process.exit(1)
 }
 
-let parsed: URL
-try {
-  parsed = new URL(databaseUrl)
-} catch {
-  console.error('Format DATABASE_URL tidak valid. Contoh: mysql://user:password@127.0.0.1:3306/panenbridge')
-  process.exit(1)
+function resolveOptions(databaseUrl: string) {
+  try {
+    return resolveMysqlConnectionOptions(databaseUrl, process.env)
+  } catch (error) {
+    console.error((error as Error).message)
+    process.exit(1)
+  }
 }
 
-const host = parsed.hostname
-const port = Number(parsed.port || 3306)
-const user = decodeURIComponent(parsed.username)
-const password = decodeURIComponent(parsed.password)
+const options = resolveOptions(databaseUrl)
+const { host, port } = options
 
 try {
   const connection = await mysql.createConnection({
-    host,
-    port,
-    user,
-    password,
-    allowPublicKeyRetrieval: shouldAllowPublicKeyRetrieval(
-      host,
-      process.env.DOCKER_MYSQL_NETWORK === 'true',
-    ),
+    ...options,
+    database: undefined,
     connectTimeout: 5000,
   })
 

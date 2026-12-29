@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import mysql from 'mysql2/promise'
-import { shouldAllowPublicKeyRetrieval } from '../server/db/mysql-options'
+import { resolveMysqlConnectionOptions } from '../server/db/mysql-options'
+import { applyDatabaseName, quoteMysqlIdentifier } from '../server/db/sql-script'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const databaseUrl = process.env.DATABASE_URL
@@ -13,61 +14,81 @@ if (!databaseUrl) {
   process.exit(1)
 }
 
-const url = new URL(databaseUrl)
-const databaseName = url.pathname.replace(/^\//, '') || 'panenbridge'
 const reset = process.argv.includes('--reset')
+
+function resolveOptions(databaseUrl: string) {
+  try {
+    return resolveMysqlConnectionOptions(databaseUrl, process.env)
+  } catch (error) {
+    console.error((error as Error).message)
+    process.exit(1)
+  }
+}
+
+const { database: databaseName, ...connectionOptions } = resolveOptions(databaseUrl)
 
 function readSql(file: string): Promise<string> {
   return readFile(path.join(root, 'database', file), 'utf8')
 }
 
+try {
+  quoteMysqlIdentifier(databaseName)
+} catch (error) {
+  console.error((error as Error).message)
+  process.exit(1)
+}
+
 const connection = await mysql.createConnection({
-  host: url.hostname,
-  port: Number(url.port || 3306),
-  user: decodeURIComponent(url.username),
-  password: decodeURIComponent(url.password),
-  allowPublicKeyRetrieval: shouldAllowPublicKeyRetrieval(
-    url.hostname,
-    process.env.DOCKER_MYSQL_NETWORK === 'true',
-  ),
+  ...connectionOptions,
   multipleStatements: true,
 })
 
 try {
   if (reset) {
-    await connection.query(`DROP DATABASE IF EXISTS \`${databaseName}\``)
+    await connection.query(`DROP DATABASE IF EXISTS ${quoteMysqlIdentifier(databaseName)}`)
     console.log(`Database \`${databaseName}\` dihapus (mode reset).`)
   }
 
-  console.log('Menjalankan database/schema.sql ...')
-  await connection.query(await readSql('schema.sql'))
+  const [databaseRows] = await connection.query<mysql.RowDataPacket[]>(
+    'SHOW DATABASES LIKE ?',
+    [databaseName],
+  )
+  const databaseExists = databaseRows.length > 0
 
-  console.log('Menjalankan database/seed.sql ...')
-  await connection.query(await readSql('seed.sql'))
+  console.log(`Menjalankan database/schema.sql (database \`${databaseName}\`) ...`)
+  await connection.query(
+    applyDatabaseName(await readSql('schema.sql'), databaseName, {
+      createDatabase: !databaseExists,
+    }),
+  )
 
+  console.log(`Menjalankan database/seed.sql (database \`${databaseName}\`) ...`)
+  await connection.query(applyDatabaseName(await readSql('seed.sql'), databaseName))
+
+  const quotedDatabase = quoteMysqlIdentifier(databaseName)
   const [userRows] = await connection.query<mysql.RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.users`,
+    `SELECT COUNT(*) AS total FROM ${quotedDatabase}.users`,
   )
   const [offerRows] = await connection.query<mysql.RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.supplier_offers`,
+    `SELECT COUNT(*) AS total FROM ${quotedDatabase}.supplier_offers`,
   )
   const [batchRows] = await connection.query<mysql.RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.supply_batches`,
+    `SELECT COUNT(*) AS total FROM ${quotedDatabase}.supply_batches`,
   )
   const [regionRows] = await connection.query<mysql.RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.regions`,
+    `SELECT COUNT(*) AS total FROM ${quotedDatabase}.regions`,
   )
   const [assignmentRows] = await connection.query<mysql.RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.request_service_assignments`,
+    `SELECT COUNT(*) AS total FROM ${quotedDatabase}.request_service_assignments`,
   )
   const [chatRows] = await connection.query<mysql.RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.group_chats`,
+    `SELECT COUNT(*) AS total FROM ${quotedDatabase}.group_chats`,
   )
   const [ratingRows] = await connection.query<mysql.RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.ratings`,
+    `SELECT COUNT(*) AS total FROM ${quotedDatabase}.ratings`,
   )
   const [closedRows] = await connection.query<mysql.RowDataPacket[]>(
-    `SELECT COUNT(*) AS total FROM \`${databaseName}\`.panen_pools WHERE closed_at IS NOT NULL`,
+    `SELECT COUNT(*) AS total FROM ${quotedDatabase}.panen_pools WHERE closed_at IS NOT NULL`,
   )
 
   console.log(
