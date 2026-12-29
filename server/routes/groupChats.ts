@@ -1,19 +1,31 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { zValidator } from '@hono/zod-validator'
 import { and, desc, eq, inArray, ne } from 'drizzle-orm'
+import { z } from 'zod'
 import { requireAuth } from '../middleware/auth'
 import type { AppEnv } from '../types'
 import { db } from '../db/client'
 import {
+  buyerProfiles,
   buyerRequests,
   groupChatMembers,
   groupChatMessages,
   groupChats,
+  supplierOffers,
+  supplierProfiles,
   users,
 } from '../db/schema'
+import { CHAT_ELIGIBLE_OFFER_STATUSES } from '../../shared/status'
 
 export const groupChatRoutes = new Hono<AppEnv>()
 groupChatRoutes.use('*', requireAuth)
+
+type ChatMemberRole = 'buyer' | 'supplier' | 'service_provider'
+
+function chatMemberRole(role: string): ChatMemberRole | null {
+  return role === 'buyer' || role === 'supplier' || role === 'service_provider' ? role : null
+}
 
 async function isMember(chatId: string, userId: string) {
   const rows = await db
@@ -30,6 +42,45 @@ async function getMembers(chatId: string) {
     .from(groupChatMembers)
     .innerJoin(users, eq(groupChatMembers.userId, users.id))
     .where(eq(groupChatMembers.chatId, chatId))
+}
+
+async function getBuyerOwnedChat(chatId: string, userId: string) {
+  const rows = await db
+    .select({
+      id: groupChats.id,
+      buyerRequestId: groupChats.buyerRequestId,
+      poolId: groupChats.panenPoolId,
+    })
+    .from(groupChats)
+    .leftJoin(buyerRequests, eq(groupChats.buyerRequestId, buyerRequests.id))
+    .innerJoin(buyerProfiles, eq(buyerRequests.buyerProfileId, buyerProfiles.id))
+    .where(and(eq(groupChats.id, chatId), eq(buyerProfiles.userId, userId)))
+    .limit(1)
+  return rows[0]
+}
+
+async function eligibleSuppliers(poolId: string, chatId: string) {
+  const [offers, memberships] = await Promise.all([
+    db
+      .selectDistinct({ id: users.id, name: users.name, role: users.role })
+      .from(supplierOffers)
+      .innerJoin(supplierProfiles, eq(supplierOffers.supplierProfileId, supplierProfiles.id))
+      .innerJoin(users, eq(supplierProfiles.userId, users.id))
+      .where(
+        and(
+          eq(supplierOffers.panenPoolId, poolId),
+          inArray(supplierOffers.status, [...CHAT_ELIGIBLE_OFFER_STATUSES]),
+          eq(users.role, 'supplier'),
+          eq(users.accountStatus, 'active'),
+        ),
+      ),
+    db
+      .select({ userId: groupChatMembers.userId })
+      .from(groupChatMembers)
+      .where(eq(groupChatMembers.chatId, chatId)),
+  ])
+  const existing = new Set(memberships.map((member) => member.userId))
+  return offers.filter((supplier) => !existing.has(supplier.id))
 }
 
 function counterpartLabel(members: { id: string; name: string }[], currentUserId: string): string {
@@ -66,7 +117,7 @@ groupChatRoutes.get('/', async (c) => {
       createdAt: groupChats.createdAt,
     })
     .from(groupChats)
-    .innerJoin(buyerRequests, eq(groupChats.buyerRequestId, buyerRequests.id))
+    .leftJoin(buyerRequests, eq(groupChats.buyerRequestId, buyerRequests.id))
     .where(inArray(groupChats.id, chatIds))
     .orderBy(desc(groupChats.updatedAt))
 
@@ -98,6 +149,130 @@ groupChatRoutes.get('/', async (c) => {
   return c.json({ data })
 })
 
+groupChatRoutes.post(
+  '/',
+  zValidator(
+    'json',
+    z.object({
+      userId: z.string().uuid(),
+      title: z.string().trim().min(1).max(160).optional(),
+    }),
+  ),
+  async (c) => {
+    const user = c.get('user')!
+    if (user.role === 'admin') {
+      return c.json({ error: { code: 'FORBIDDEN', message: 'Admin tidak dapat membuat percakapan.' } }, 403)
+    }
+
+    const { userId, title } = c.req.valid('json')
+    if (userId === user.id) {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Pilih pengguna lain untuk grup.' } }, 400)
+    }
+
+    const targetRows = await db
+      .select({ id: users.id, name: users.name, role: users.role, accountStatus: users.accountStatus })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+    const target = targetRows[0]
+    if (!target || target.accountStatus !== 'active') {
+      return c.json({ error: { code: 'NOT_FOUND', message: 'Pengguna tidak ditemukan atau tidak aktif.' } }, 404)
+    }
+    if (target.role === 'admin') {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Admin tidak dapat ditambahkan ke grup.' } }, 400)
+    }
+    const creatorRole = chatMemberRole(user.role)
+    const targetRole = chatMemberRole(target.role)
+    if (!creatorRole || !targetRole) {
+      return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Role pengguna tidak dapat menjadi anggota grup.' } }, 400)
+    }
+
+    const groupTitle = title ?? `${user.name} & ${target.name}`.slice(0, 160)
+    const created = await db.transaction(async (tx) => {
+      const rows = await tx
+        .insert(groupChats)
+        .values({
+          buyerRequestId: null,
+          panenPoolId: null,
+          title: groupTitle,
+          createdByUserId: user.id,
+        })
+        .$returningId()
+      const chatId = rows[0].id
+      await tx
+        .insert(groupChatMembers)
+        .values({ chatId, userId: user.id, memberRole: creatorRole })
+      await tx
+        .insert(groupChatMembers)
+        .values({ chatId, userId: target.id, memberRole: targetRole })
+      return chatId
+    })
+
+    return c.json({ data: { id: created, title: groupTitle } }, 201)
+  },
+)
+
+groupChatRoutes.get('/:id/candidates', async (c) => {
+  const user = c.get('user')!
+  if (user.role !== 'buyer') {
+    return c.json({ error: { code: 'FORBIDDEN', message: 'Hanya Buyer pemilik request yang dapat mengelola anggota.' } }, 403)
+  }
+  const chat = await getBuyerOwnedChat(c.req.param('id'), user.id)
+  if (!chat || !chat.poolId) {
+    return c.json({ error: { code: 'NOT_FOUND', message: 'Group chat tidak ditemukan.' } }, 404)
+  }
+  return c.json({ data: await eligibleSuppliers(chat.poolId, chat.id) })
+})
+
+groupChatRoutes.post(
+  '/:id/members',
+  zValidator('json', z.object({ userId: z.string().uuid() })),
+  async (c) => {
+    const user = c.get('user')!
+    if (user.role !== 'buyer') {
+      return c.json({ error: { code: 'FORBIDDEN', message: 'Hanya Buyer pemilik request yang dapat mengelola anggota.' } }, 403)
+    }
+    const chat = await getBuyerOwnedChat(c.req.param('id'), user.id)
+    if (!chat || !chat.poolId) {
+      return c.json({ error: { code: 'NOT_FOUND', message: 'Group chat tidak ditemukan.' } }, 404)
+    }
+    const poolId = chat.poolId
+    const { userId } = c.req.valid('json')
+    const result = await db.transaction(async (tx) => {
+      await tx
+        .select({ id: groupChats.id })
+        .from(groupChats)
+        .where(eq(groupChats.id, chat.id))
+        .for('update')
+      const membership = await tx
+        .select({ userId: groupChatMembers.userId })
+        .from(groupChatMembers)
+        .where(and(eq(groupChatMembers.chatId, chat.id), eq(groupChatMembers.userId, userId)))
+        .limit(1)
+      if (membership[0]) return 'already-member'
+      const isEligible = (await eligibleSuppliers(poolId, chat.id)).some(
+        (supplier) => supplier.id === userId,
+      )
+      if (!isEligible) return 'ineligible'
+      await tx.insert(groupChatMembers).values({
+        chatId: chat.id,
+        userId,
+        memberRole: 'supplier',
+      })
+      return 'added'
+    })
+    if (result !== 'added') {
+      return c.json(
+        result === 'already-member'
+          ? { error: { code: 'ALREADY_MEMBER', message: 'Pemasok sudah menjadi anggota grup.' } }
+          : { error: { code: 'INELIGIBLE_MEMBER', message: 'Pemasok harus memiliki penawaran aktif pada permintaan ini.' } },
+        409,
+      )
+    }
+    return c.json({ data: { ok: true } }, 201)
+  },
+)
+
 groupChatRoutes.get('/:id', async (c) => {
   const chatId = c.req.param('id')
   const user = c.get('user')!
@@ -114,7 +289,7 @@ groupChatRoutes.get('/:id', async (c) => {
       createdAt: groupChats.createdAt,
     })
     .from(groupChats)
-    .innerJoin(buyerRequests, eq(groupChats.buyerRequestId, buyerRequests.id))
+    .leftJoin(buyerRequests, eq(groupChats.buyerRequestId, buyerRequests.id))
     .where(eq(groupChats.id, chatId))
     .limit(1)
   const chat = chatRows[0]

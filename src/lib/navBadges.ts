@@ -26,7 +26,7 @@ let viewer = ''
 const newMessages = (chat: ChatSummary, seen: Record<string, string>) =>
   chat.incomingAt.filter((at) => at > (seen[chat.id] ?? '')).length
 
-/** Jumlah pesan baru per chat, untuk menandai grup di daftar chat. */
+/** Jumlah pesan baru per chat, untuk menandai percakapan pada daftar chat. */
 export function unreadByChat(userId: string, list: ChatSummary[]): Record<string, number> {
   const seen = readSeen(userId)
   return Object.fromEntries(list.map((chat) => [chat.id, newMessages(chat, seen)]))
@@ -48,11 +48,15 @@ export function markChatSeen(userId: string, chatId: string, at: string) {
 
 export async function refreshNavBadges(userId: string) {
   viewer = userId
-  const [chatResult, reviewResult] = await Promise.allSettled([
+  const [groupResult, privateResult, reviewResult] = await Promise.allSettled([
     apiFetch<{ data: ChatSummary[] }>('/group-chats'),
+    apiFetch<{ data: ChatSummary[] }>('/private-chats'),
     apiFetch<{ data: PendingReviewDto[] }>('/reviews/pending'),
   ])
-  chats = chatResult.status === 'fulfilled' ? chatResult.value.data : []
+  chats = [
+    ...(groupResult.status === 'fulfilled' ? groupResult.value.data : []),
+    ...(privateResult.status === 'fulfilled' ? privateResult.value.data : []),
+  ]
   pendingReviews.value = reviewResult.status === 'fulfilled' ? reviewResult.value.data.length : 0
   count()
 }

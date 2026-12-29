@@ -25,6 +25,20 @@
 > - Menambahkan aturan privasi: kontak dan alamat detail hanya tampil jika ada hubungan transaksi atau untuk profil sendiri; email tidak pernah tampil publik; admin tidak memiliki profil publik.
 > - Multi-kriteria rating, auto-prefill dari PanenProof, pembobotan pool, dan moderasi admin **tidak** termasuk v1.2.
 > - Seluruh fitur dan progres v1.1 tetap dipertahankan. Chat real-time tetap P2.
+>
+> **Ekstensi chat Phase 4.5 (29 Des 2026):**
+>
+> - Memisahkan daftar Chat Grup dan Chat Pribadi untuk Buyer, Supplier, dan Provider.
+> - Mengizinkan Buyer pemilik request menambahkan Supplier dengan offer aktif ke group chat yang sudah ada, termasuk offer yang masuk setelah group dibuat.
+> - Menambahkan DM bebas dan grup bebas dari profil pengguna non-admin; keduanya tidak membutuhkan group/request bersama.
+> - Tetap menyediakan migrasi aditif `npm run db:migrate:chat`; QA API/UI mutatif tetap dijalankan pada database QA terpisah, lihat bagian 15.
+>
+> **Pembaruan antarmuka Phase 4.5 (29 Des 2026):**
+>
+> - Tombol Chat dan Buat grup saja ditambahkan pada profil pengguna lain.
+> - DM/grup bebas didukung tanpa request atau group bersama; migrasi mempertahankan percakapan yang sudah ada.
+> - Detail DM menampilkan avatar dan nama lawan bicara berdampingan; bubble pesan lawan bicara dibedakan dengan warna netral.
+> - Daftar anggota grup diringkas satu baris dan membuka dialog berisi seluruh anggota.
 
 ---
 
@@ -98,19 +112,28 @@ Tambahkan area aplikasi di dalam proyek yang sama. Contoh pola route (sesuaikan 
 /app/buyer/partners     Direktori Service Provider
 /app/buyer/chats        Daftar Group Chat Buyer (v1.1)
 /app/buyer/chats/:id    Percakapan Group Chat Buyer (v1.1)
+/app/buyer/chats/private Daftar Chat Pribadi Buyer (Phase 4.5)
+/app/buyer/chats/private/:id Percakapan pribadi Buyer (Phase 4.5)
 /app/supplier           Dashboard Supplier
 /app/supplier/requests  Daftar RFQ yang tersedia + filter wilayah/kuantitas (v1.1)
 /app/supplier/chats     Daftar Group Chat Supplier (v1.1)
 /app/supplier/chats/:id Percakapan Group Chat Supplier (v1.1)
+/app/supplier/chats/private Daftar Chat Pribadi Supplier (Phase 4.5)
+/app/supplier/chats/private/:id Percakapan pribadi Supplier (Phase 4.5)
 /app/buyer/history      Riwayat transaksi Buyer (v1.2)
 /app/supplier/history   Riwayat transaksi Supplier (v1.2)
 /app/provider/history   Riwayat transaksi Provider (v1.2)
 /app/profile            Profil pengguna sendiri (v1.2)
 /app/profile/:userId    Profil pengguna lain non-admin (v1.2)
 /app/provider           Dashboard Service Provider
+/app/provider/chats     Daftar Group Chat Provider
+/app/provider/chats/:id Percakapan Group Chat Provider
+/app/provider/chats/private Daftar Chat Pribadi Provider (Phase 4.5)
+/app/provider/chats/private/:id Percakapan pribadi Provider (Phase 4.5)
 ```
 
 Route chat dibuat role-scoped agar tetap memakai guard dan `AppLayout` yang sudah ada. Jangan membuat layout atau prefix route baru untuk chat.
+Chat Pribadi dapat dimulai dari profil pengguna lain tanpa group bersama; bila dimulai dari anggota group, konteks group dicatat bila belum ada DM sebelumnya. Grup bebas dapat dibuat dari profil dan hanya dapat dibuka anggotanya. Group yang terhubung ke request tetap mengikuti otorisasi lama, termasuk penambahan Supplier oleh Buyer pemilik request berdasarkan offer aktif.
 
 Route riwayat dibuat role-scoped. Route profil bersifat lintas role (semua pengguna login non-admin dapat membuka profil pengguna lain), tetap memakai `AppLayout`, dan tidak membuka profil admin. Profil orang lain hanya dapat dibuka jika pengguna login; jangan membuat route profil publik tanpa autentikasi.
 
@@ -238,8 +261,9 @@ Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan a
 - Minimum request quantity tidak boleh melebihi target quantity; offer di bawah minimum ditolak validasi.
 - Wilayah target (provinsi/kabupaten/kecamatan) adalah area pencarian Supplier dan berbeda dari `destination` (tujuan pengiriman).
 - Service Provider bersifat opsional dan bukan perantara wajib; biaya layanan dicatat terpisah dari harga hasil panen.
-- Group Chat bersifat opsional, tidak wajib untuk setiap transaksi, dan pada MVP bersifat asynchronous (polling), bukan real-time.
-- Satu request dapat memiliki beberapa Group Chat, tetapi setiap chat hanya dapat diakses anggota yang terhubung dengan request/transaksi tersebut.
+- Group Chat bersifat opsional, dapat terhubung ke request atau dibuat bebas dari profil pengguna lain, dan pada MVP bersifat asynchronous (polling), bukan real-time.
+- Group yang terhubung ke request dapat berjumlah banyak dan hanya dapat diakses anggotanya; grup bebas hanya dapat diakses anggotanya.
+- Grup bebas dan DM dapat dimulai antar pengguna aktif non-admin tanpa hubungan transaksi; endpoint tetap membatasi akses detail/pesan kepada anggota atau dua peserta.
 - (v1.2) Transaksi tertutup adalah pool/booking berstatus `completed` atau `cancelled` dan memiliki `closed_at`. Riwayat dihitung dari data operasional (proyeksi), bukan tabel snapshot duplikat.
 - (v1.2) Transaksi `cancelled` tetap tampil di riwayat dengan badge **Dibatalkan**, bersifat read-only, dan tidak dapat dirating.
 - (v1.2) Rating hanya untuk transaksi `completed`, bersifat opsional (boleh skip), berbentuk bintang 1-5 + pesan opsional, satu rating per counterparty per aktivitas, dan immutable setelah dikirim.
@@ -402,8 +426,10 @@ Jumlah halaman dibuat sengaja terbatas. Gunakan komponen dan layout yang dapat d
 | PanenProof Detail | `/app/buyer/proof/:id` | Daftar batch, hasil QC, foto, catatan |
 | PanenPartner | `/app/buyer/partners` | Direktori dan filter dasar provider; menampilkan provider terpilih pada request (v1.1) |
 | Provider Detail | `/app/buyer/partners/:id` | Detail layanan dan request/select provider |
-| Chat List | `/app/buyer/chats` | Daftar Group Chat yang melibatkan Buyer (v1.1) |
-| Chat Detail | `/app/buyer/chats/:id` | Riwayat pesan dan kirim pesan; hanya anggota chat (v1.1) |
+| Chat Grup | `/app/buyer/chats` | Daftar Group Chat; Buyer pemilik request dapat menambah Supplier eligible dan anggota dapat memulai DM |
+| Chat Grup Detail | `/app/buyer/chats/:id` | Riwayat pesan, tambah anggota untuk group terkait request, mulai chat pribadi; hanya anggota chat |
+| Chat Pribadi | `/app/buyer/chats/private` | Daftar percakapan satu lawan satu yang terpisah dari group |
+| Chat Pribadi Detail | `/app/buyer/chats/private/:id` | Pesan pribadi dengan konteks group opsional; hanya dua peserta |
 | History | `/app/buyer/history` | Tab PanenPool dan Layanan; transaksi `completed`/`cancelled`, hasil akhir, rating, CTA menilai mitra (v1.2) |
 
 ## 5.3 Supplier
@@ -415,8 +441,10 @@ Jumlah halaman dibuat sengaja terbatas. Gunakan komponen dan layout yang dapat d
 | Request Detail | `/app/supplier/requests/:id` | Detail kebutuhan (termasuk wilayah, minimum quantity, provider opsional) dan submit offer |
 | My Contributions | `/app/supplier/contributions` | Daftar offer dan status |
 | Contribution Detail | `/app/supplier/contributions/:id` | Detail offer, komitmen, batch, QC |
-| Chat List | `/app/supplier/chats` | Daftar Group Chat yang melibatkan Supplier (v1.1) |
-| Chat Detail | `/app/supplier/chats/:id` | Riwayat pesan dan kirim pesan; hanya anggota chat (v1.1) |
+| Chat Grup | `/app/supplier/chats` | Daftar Group Chat yang melibatkan Supplier |
+| Chat Grup Detail | `/app/supplier/chats/:id` | Riwayat pesan; hanya anggota chat |
+| Chat Pribadi | `/app/supplier/chats/private` | Daftar percakapan satu lawan satu terpisah |
+| Chat Pribadi Detail | `/app/supplier/chats/private/:id` | Pesan pribadi dengan konteks group opsional; hanya dua peserta |
 | History | `/app/supplier/history` | Kontribusi pada transaksi tertutup, hasil batch/QC miliknya, rating diterima, CTA menilai Buyer (v1.2) |
 
 ## 5.4 Service Provider
@@ -428,6 +456,10 @@ Jumlah halaman dibuat sengaja terbatas. Gunakan komponen dan layout yang dapat d
 | Request Detail | `/app/provider/requests/:id` | Detail kebutuhan/penugasan dan submit quotation |
 | My Bookings | `/app/provider/bookings` | Daftar booking dan status |
 | Booking Detail | `/app/provider/bookings/:id` | Update status dan catatan laporan |
+| Chat Grup | `/app/provider/chats` | Daftar Group Chat yang melibatkan Provider |
+| Chat Grup Detail | `/app/provider/chats/:id` | Riwayat pesan; hanya anggota chat |
+| Chat Pribadi | `/app/provider/chats/private` | Daftar percakapan satu lawan satu terpisah |
+| Chat Pribadi Detail | `/app/provider/chats/private/:id` | Pesan pribadi dengan konteks group opsional; hanya dua peserta |
 | History | `/app/provider/history` | Booking `completed`/`cancelled`, laporan, rating diterima dari Buyer (v1.2) |
 
 Halaman provider wajib menyaring data berdasarkan perusahaan yang login. Penugasan milik provider lain tidak boleh tampil, dan akses langsung ke ID penugasan lain harus ditolak.
@@ -693,9 +725,9 @@ Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Se
 
 ---
 
-## Phase 4.5 â€” Group Chat Buyer dan Supplier (v1.1)
+## Phase 4.5 â€” Group Chat Buyer-Supplier dan Chat Pribadi
 
-**Tujuan:** menyediakan ruang komunikasi opsional antara Buyer dan Supplier yang terhubung dengan request/transaksi, tanpa ketergantungan pada Service Provider.
+**Tujuan:** memisahkan Chat Grup dan Chat Pribadi, mendukung grup terkait request maupun grup bebas dari profil, serta menyediakan DM bebas antar pengguna non-admin tanpa mengubah alur transaksi lain.
 
 **Dependency:** Phase 4 (request detail dan accept/reject offer) dan Phase 3 (seed demo chat). Phase ini disisipkan setelah Phase 4 agar penomoran fase lama tidak berubah.
 
@@ -732,7 +764,7 @@ Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Se
 - [x] (v1.1) P4C.18 Tambah menu "Chat" pada navigasi Supplier.
 - [x] (v1.1) P4C.19 Halaman daftar chat Supplier hanya menampilkan chat yang melibatkan akun tersebut.
 - [x] (v1.1) P4C.20 Halaman percakapan Supplier menampilkan riwayat pesan dan dapat mengirim pesan.
-- [x] (v1.1) P4C.21 Supplier tidak dapat membuat/membuka chat di luar transaksi yang melibatkan dirinya.
+- [x] (v1.1) P4C.21 Supplier tidak dapat membuka group terkait request di luar transaksi yang melibatkan dirinya; grup bebas mengikuti P4C.37.
 
 ### E. Seed data dan demo
 
@@ -741,9 +773,44 @@ Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Se
 - [x] (v1.1) P4C.24 Seed 3-4 pesan contoh agar demo dapat langsung dilakukan tanpa membuat transaksi baru.
 - [x] (v1.1) P4C.25 Pastikan kedua akun demo melihat chat dan isi pesan yang sama sesuai role.
 
+### F. Penambahan anggota dan Chat Pribadi (ekstensi Phase 4.5)
+
+- [x] P4C.26 Tambah penyimpanan private chat/pesan dengan FK, dua peserta berbeda, konteks group opsional, serta migrasi aditif yang mempertahankan percakapan lama.
+- [ ] P4C.27 Sediakan daftar calon anggota dari Supplier yang memiliki offer aktif untuk request; hitung ulang agar offer yang dibuat setelah group tetap muncul.
+- [ ] P4C.28 Izinkan hanya Buyer pemilik request menambahkan Supplier eligible ke group; tolak anggota duplikat dan role yang tidak berhak.
+- [ ] P4C.29 Izinkan DM bebas dari profil pengguna aktif non-admin tanpa group bersama; bila pasangan sudah memiliki DM, buka kembali percakapan itu.
+- [ ] P4C.30 Sediakan daftar/detail/kirim pesan DM dengan otorisasi dua peserta, validasi isi pesan 1-2000 karakter, dan respons eksplisit untuk akses tidak sah atau data tidak ditemukan.
+- [x] P4C.31 Pertahankan satu item "Chat" di sidebar; sediakan pilihan Chat Grup/Chat Pribadi di konten dan gunakan state netral pada tab yang tidak aktif.
+- [x] P4C.32 Tombol DM berupa ikon saja; ikon tambah anggota di sisi kanan daftar membuka dialog bertema aplikasi, dapat ditutup dengan Escape, dan fokus kembali ke tombol pembuka.
+- [ ] P4C.33 Tampilkan ringkasan konteks group asal pada DM dan hitung badge pesan belum dibaca untuk kedua jenis chat.
+- [ ] P4C.36 Tambahkan aksi Chat dan Buat grup saja pada profil pengguna lain; sembunyikan aksi untuk profil sendiri/admin.
+- [ ] P4C.37 Izinkan pembuatan grup bebas dengan nama yang dapat diubah, dua anggota awal, dan tanpa request/Pool.
+- [x] P4C.38 Ringkas anggota grup dalam satu baris; popup menampilkan semua anggota dan aksi profil/DM, serta bubble lawan bicara memakai permukaan netral.
+- [ ] P4C.39 Tambahkan tombol Chat di bagian bawah detail permintaan Supplier untuk membuka DM dengan Buyer pembuat permintaan.
+- [ ] P4C.40 Sembunyikan judul permintaan pada daftar Chat Pribadi, termasuk DM yang dibuat dari grup terkait permintaan.
+
+### G. QA ekstensi chat
+
+- [ ] P4C.34 Jalankan `npm run qa:phase7:api` pada database QA terpisah; verifikasi offer terlambat, penambahan anggota, DM/grup bebas, duplikasi, role/ownership, akses non-peserta, serta kirim/baca pesan.
+- [ ] P4C.35 Jalankan UI walkthrough Buyer/Supplier/Provider dan cek profil→DM/grup, tampilan 360-1440 px, state loading/error/empty, polling, dan navigasi antara dua jenis chat.
+
+#### Cara uji manual sebelum merge/keep
+
+1. Gunakan database QA/disposable. Jalankan `docker compose exec -T app npm run db:migrate:chat`; migrasi ini aditif, jangan jalankan `db:init` pada data yang ingin dipertahankan.
+2. Login sebagai Buyer. Pastikan sidebar hanya punya satu item **Chat**, lalu buka tab **Chat Grup** dan **Chat Pribadi**.
+3. Buka profil Supplier lain. Tombol **Chat** harus membuka DM meskipun belum ada group bersama; tampilan DM berisi avatar lawan bicara, bukan daftar peserta.
+4. Dari profil yang sama pilih **Buat grup saja**, ubah nama bila perlu, lalu buat grup. Pastikan grup menampilkan dua anggota, tidak menampilkan link permintaan, dan hanya anggota dapat membukanya.
+5. Di bagian paling bawah detail permintaan Supplier, klik **Chat dengan pembuat permintaan**. Pastikan DM terbuka dengan Buyer yang membuat permintaan.
+6. Buka detail group terkait request. Pastikan ikon DM aksesibel dan ikon orang-plus sejajar dengan baris anggota teratas di sisi kanan. Dialog harus ditutup oleh **X**, **Selesai**, dan `Escape`.
+7. Untuk add-member, siapkan request QA dengan satu offer aktif, buat group, lalu kirim offer aktif kedua setelah group dibuat. Sebagai Buyer pemilik request, tambahkan Supplier kedua; pastikan duplikat ditolak.
+8. Pada detail grup, buka ringkasan **Anggota grup** dan pastikan semua anggota serta aksi profil/DM tampil di dialog. Bubble dari anggota lain harus terlihat abu-abu/netral pada DM maupun grup.
+9. Buka daftar **Chat Pribadi** dan pastikan percakapan dari grup terkait request hanya menampilkan nama lawan bicara, label **Percakapan pribadi**, serta pesan terakhir—tanpa nama request.
+10. Kirim/balas pesan pada DM bebas dan grup bebas. Pastikan keduanya muncul di tab yang benar, pengguna non-peserta ditolak, dan chat lama terkait request masih memiliki tautan konteks.
+11. Ulangi cek pada 360, 390, 768, 1280, dan 1440 px; pastikan tanpa overflow dan dialog tetap muat. Jalankan `npm run qa:phase7:api` dan `npm run qa:phase7:ui` hanya pada database disposable karena keduanya menulis data; pulihkan seed setelah QA.
+
 ### Deliverable
 
-Group Chat opsional yang terhubung dengan request/transaksi, dapat diakses Buyer dan Supplier terkait, dengan data demo siap presentasi.
+Chat Grup/Pribadi terpisah; group dapat terhubung ke request atau dibuat bebas dari profil, DM dapat dimulai tanpa group bersama, dan group terkait request tetap mendukung penambahan Supplier eligible. QA mutatif alur baru tetap menunggu database QA terpisah.
 
 ### Acceptance criteria
 
@@ -754,6 +821,12 @@ Group Chat opsional yang terhubung dengan request/transaksi, dapat diakses Buyer
 - [x] (v1.1) Percakapan terhubung jelas ke request/transaksi terkait.
 - [x] (v1.1) Sistem mendukung banyak Group Chat sesuai jumlah transaksi.
 - [x] (v1.1) Group Chat demo dapat dibuka oleh kedua akun demo dan menampilkan pesan yang sama.
+- [ ] Buyer pemilik request dapat menambahkan Supplier dengan offer aktif yang muncul setelah group dibuat; role lain tidak dapat mengundang.
+- [ ] Daftar Chat Grup dan Chat Pribadi terpisah untuk setiap role yang didukung, dan navigasi menampilkan kedua pilihan.
+- [ ] DM bebas dapat dimulai dari profil tanpa group bersama, hanya dua peserta dapat membaca/mengirim, dan pasangan yang sama membuka kembali percakapan.
+- [ ] Grup bebas dapat dibuat dari profil, memuat creator + target, dan tetap menolak akses non-anggota.
+- [ ] Hanya dua peserta DM dapat melihat atau mengirim pesan; anggota lain di group tidak mendapat akses ke DM tersebut.
+- [ ] API dan UI acceptance tests ekstensi chat lulus pada database QA; database aktif tidak di-reset untuk pengujian.
 
 ---
 
@@ -1008,7 +1081,10 @@ Ini adalah acceptance test end-to-end utama. Gunakan urutan ini saat pengujian d
 14. [ ] Terima ketiga offer.
 15. [ ] Pastikan committed quantity menjadi 2.000 kg setelah supplier mengonfirmasi komitmen (atau gunakan skenario demo yang mengotomatisasi konfirmasi dengan label yang jelas).
 16. [ ] Dari panel persetujuan transaksi, klik "Buat Group Chat" (opsional).
-17. [ ] Buka chat, kirim satu pesan, lalu login sebagai Supplier A dan balas pesan pada chat yang sama.
+17. [ ] Buka Chat Grup, kirim satu pesan, lalu login sebagai Supplier A dan balas pesan pada chat yang sama.
+    - Sebagai Buyer pemilik request, tambahkan Supplier D yang baru mengirim offer setelah group dibuat; pastikan Supplier yang sama tidak dapat ditambahkan dua kali.
+    - Buka Chat Pribadi dari peserta group; kirim balasan sebagai peserta kedua, lalu pastikan percakapan tampil di daftar Chat Pribadi, bukan Chat Grup.
+    - Pastikan anggota group lain yang bukan peserta DM tidak dapat membuka atau membaca DM tersebut.
 18. [ ] Buka PanenPool Detail dan periksa progress.
 19. [ ] Buka PanenProof dan periksa batch A/B/C.
 20. [ ] Pastikan received 2.000 kg, passed 1.820 kg, rejected 180 kg, pass rate 91%.
@@ -1215,6 +1291,17 @@ Bentuk data Group Chat v1.1 (konseptual):
   title: "Cabai Merah 2.000 kg",
   members: [{ userId: "buyer-001", role: "buyer" }, { userId: "supplier-001", role: "supplier" }],
   lastMessage: { senderId: "supplier-001", body: "Siap kirim besok pagi.", createdAt: "2026-12-20T10:00:00Z" }
+}
+```
+
+Bentuk data Chat Pribadi (konseptual):
+
+```js
+{
+  id: "private-chat-001",
+  groupChatId: "chat-001",
+  participants: ["buyer-001", "supplier-001"],
+  lastMessage: { senderId: "supplier-001", body: "Baik, saya konfirmasi.", createdAt: "2026-12-29T10:00:00Z" }
 }
 ```
 
@@ -1461,7 +1548,7 @@ Setelah coding, laporkan:
 | 2 | Demo auth | Bisa masuk sebagai Buyer/Supplier/Provider | P0 |
 | 3 | Demo data | Dataset terpusat dan konsisten | P0 |
 | 4 | PanenPool | RFQ (minimum quantity, wilayah, provider opsional) dan kontribusi supplier end-to-end | P0 |
-| 4.5 | Group Chat | Chat opsional Buyer-Supplier, menu Chat, dan demo seed (v1.1) | P0 |
+| 4.5 | Chat | Group terkait request + grup bebas, penambahan Supplier eligible, DM bebas terpisah | P0 |
 | 5 | PanenProof | Batch dan QC dapat ditelusuri | P0 |
 | 6 | PanenPartner | Provider, quotation, booking, dan penugasan dari request (v1.1) | P0 |
 | 6.5 | Riwayat, rating, profil | Riwayat transaksi tertutup, rating 1-5 + pesan, profil rating-first (v1.2) | P0 |
@@ -1526,7 +1613,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 
 > **Konvensi ceklis:** task dicentang setelah implementasi lolos pemeriksaan relevan. Jika QA
 > menemukan gap atau perilaku belum diuji, kembalikan ke `[ ]` sampai diperbaiki/diverifikasi.
-> Ringkasan terakhir per 25 Des 2026: **Fase 4 selesai untuk task P4 dan gap 4.5 ditutup; Fase 4.5 selesai untuk P4C.5/P4C.10/P4C.11; Fase 5 selesai untuk P5.1-P5.11; Fase 6 selesai untuk P6.1-P6.22 (termasuk P6.16-P6.22); Phase 6.5 (v1.2) selesai untuk P6R.1-P6R.24 dan P6P.1-P6P.13; Fase 7 selesai untuk P7.1-P7.30 (termasuk P7.16-P7.22 dan P7.23-P7.30), dengan rehearsal API 108/108 dan audit UI Phase 7 293/293.**
+> Ringkasan per 29 Des 2026: **Implementasi Phase 4.5 mencakup DM bebas dan grup bebas dari profil; 17 file/89 tes, typecheck, dan build lulus, migrasi aditif sudah diterapkan. UI profil/chat, dialog anggota, bubble, dan responsif diuji read-only; QA API/UI mutatif tetap tertunda sampai ada database QA terpisah.**
 
 > **Snapshot historis (23 Des 2026):** P3.14-P3.19 selesai; fase 4 dan 4.5 belum dimulai saat itu.
 > Hasil cross-check terbaru dan gap yang ditemukan dicatat pada baris 24 Des 2026 di bawah.
@@ -1549,6 +1636,8 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | 24 Des 2026 | 5, 6 | P5.1-P5.11, P6.1-P6.22 + acceptance criteria terkait (tanpa item v1.2) | `server/routes/{batches,pools,buyerRequests,providers,serviceRequests,bookings}.ts`, `server/repositories/{panenProof,providers,serviceRequests,bookings}.ts`, `shared/{dto,schemas,quantities,status,workflow}.ts`, halaman Buyer/Supplier/Provider; `npm run typecheck`, `npm run test` (10 file, 67 tes), `npm run build` lolos; `npm run ui:check` 33/33; `npm run db:verify` 66/66; smoke API read-only 32/32; mutation flow 35/35 pada DB sementara |
 | 25 Des 2026 | 6.5 (v1.2) | P6R.1-P6R.24, P6P.1-P6P.13 + acceptance criteria v1.2 | `database/{schema.sql,seed.sql}`, `server/db/schema.ts`, `server/repositories/{history,ratings,profiles}.ts`, `server/routes/{history,reviews,profiles,pools,bookings,offers,batches,serviceRequests,buyerRequests,providers}.ts`, `shared/{dto,schemas,status,workflow,ratings}.ts`, halaman riwayat/profil + komponen rating/profile; `npm run typecheck`, 11 file/76 tes, `npm run build`, `npm run db:init`, `npm run db:verify` 86/86, API v1.2 43/43 (46/46 dengan mutasi), `npm run ui:check` 115/115 (360-1440) |
 | 25 Des 2026 | 7 | P7.1-P7.30 + acceptance criteria Phase 7 (v1.0/v1.1/v1.2) | `scripts/verify-phase7.ts` (`qa:phase7:api`, 108/108), `scripts/ui-check-phase7.ts` (`qa:phase7:ui`, 293/293), `docs/PHASE_7_QA_CHECKLIST.md`; perbaikan state/label/nav: `AdminOverviewPage`, `BuyerPoolDetailPage`, `SupplierContributionDetailPage`, `SupplierContributionsPage`, `SupplierRequestsPage`, `SupplierRequestDetailPage`, `ProviderBookingsPage`; `typecheck`, 76 tes, `build`, `db:verify` 86/86, `api:verify` 43/43, `ui:check` 115/115 |
+| 29 Des 2026 | 4.5 | Implementasi P4C.26-P4C.33; P4C.31-P4C.32 diverifikasi | Migrasi aditif, tabel/API group member dan private chat, sidebar satu item Chat, tab internal, tombol ikon dan dialog tambah anggota; `npm test` 17 file/89 tes, `src/router/router.spec.ts` 3/3, `typecheck`, `build` lolos. Uji browser memverifikasi sidebar/tab, dialog, Escape, dan fokus kembali; pengujian undangan kandidat baru serta QA integrasi P4C.34-P4C.35 masih pending. |
+| 29 Des 2026 | 4.5 (lanjutan) | Implementasi konteks chat opsional dan aksi profil P4C.26/P4C.36/P4C.37/P4C.39/P4C.40; P4C.38 diverifikasi; QA mutatif P4C.34-P4C.35 masih pending | `group_chats.buyer_request_id` dan `private_chats.group_chat_id` nullable; tombol profil Chat/Buat grup saja; tombol DM Buyer di bagian bawah detail request Supplier; daftar DM tidak menampilkan judul request. Migrasi aditif diterapkan; typecheck, 17 file/89 tes, build lolos; QA UI untuk perubahan terbaru masih perlu dijalankan pada database disposable. |
 
 **Verifikasi Phase 5 dan Phase 6 (24 Des 2026):**
 
@@ -1577,6 +1666,24 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 - `npm run qa:phase7:ui` 293/293 lolos: crawl seluruh route public + dashboard per role, CTA/navigasi, guard role (403/404/redirect), state loading/empty/error/success, angka PanenPool/PanenProof, rating-first preview, privasi kontak, responsif chat/filter/riwayat/profil di 360/390/768/1440, dan rehearsal UI live (RFQ → filter → offer → accept → komitmen → chat).
 - Perbaikan hasil QA Phase 7 dicatat di `docs/PHASE_7_QA_CHECKLIST.md` (admin overview, state loading/empty, label status, link detail kontribusi, form offer saat intake tutup, heading booking).
 - Catatan: semua skrip mutasi dijalankan pada DB seed lalu `npm run db:init` dijalankan ulang; tidak ada data demo yang tertinggal dalam keadaan termutasi.
+
+**Verifikasi ekstensi chat Phase 4.5 (29 Des 2026):**
+
+- `docker compose exec -T app npx vitest run src/router/router.spec.ts` — 3/3 tes lulus, termasuk pemisahan route chat dan role scope.
+- `docker compose exec -T app npm test -- --reporter=dot` — 17 file, 89/89 tes lulus.
+- `docker compose exec -T app npm run typecheck` — lulus.
+- `docker compose exec -T app npm run build` — lulus.
+- Browser read-only: sidebar menampilkan satu link Chat; tab Chat Grup/Chat Pribadi terpisah; tombol DM tampil sebagai ikon; dialog tambah anggota terbuka dan menampilkan empty state untuk group demo saat ini.
+- Browser keyboard: Escape menutup dialog dan mengembalikan fokus ke tombol tambah anggota; `aria-expanded` kembali ke `false`.
+- Browser responsif: dialog pada viewport 390 px tampil penuh, dan `document.documentElement.scrollWidth` (375 px) tidak melebihi viewport (390 px).
+- Database yang dipakai walkthrough sudah memiliki tabel DM; tidak ada operasi tambah anggota/pesan atau reset data yang dilakukan saat walkthrough.
+- `npm run db:migrate:chat` tersedia untuk menambah tabel chat dan mengubah konteks grup menjadi opsional tanpa reset data.
+- `scripts/verify-phase7.ts` mencakup offer terlambat, add-member, DM bebas, grup bebas, duplikasi, dan akses non-peserta; belum dijalankan karena skrip menulis data dan database aktif tidak boleh di-reset untuk QA.
+- `scripts/ui-check-phase7.ts` mencakup tombol Chat/grup dari profil dan dialog responsif; belum dijalankan karena skrip UI membuat data demo.
+- Pada 29 Des 2026, migrasi aditif diterapkan pada database aktif tanpa reset. `typecheck`, 17 file/89 tes, `build`, dan `git diff --check` lolos.
+- Browser read-only: aksi profil tampil untuk pengguna lain; dialog grup berisi nama target dan input judul, bisa ditutup dengan Escape serta mengembalikan fokus. Pada viewport 390 px, scroll width 375 px (tanpa overflow).
+- Browser read-only: avatar dan nama lawan bicara berdampingan; klik avatar menautkan ke profil; DM tidak menampilkan tautan permintaan/grup; popup anggota menampilkan keempat anggota dan menutup dengan Escape/fokus kembali; bubble lawan bicara memakai `surface-muted` pada grup/DM.
+- Karena QA mutatif belum dijalankan, P4C.27-P4C.30 dan P4C.33-P4C.37 serta P4C.34-P4C.35 tetap menunggu verifikasi end-to-end.
 
 **Verifikasi Phase 3 v1.1 (23 Des 2026):**
 
@@ -1610,7 +1717,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 |---|---|---|---|
 | 3 (ext) | P3.14-P3.19 | Seed wilayah, minimum quantity, penugasan provider, akun provider baru, Group Chat demo | Selesai (23 Des 2026, `db:verify` 66/66) |
 | 4 (ext) | P4.25-P4.50 | Minimum quantity, wilayah bertingkat, Service Provider opsional, filter request Supplier | P4 dan gap QA terkait sudah ditutup (termasuk P4.22, P4.23, P4.33, P4.37, P4.40, P4.42, P4.46, P4.50); API test 33/33 |
-| 4.5 | P4C.1-P4C.25 | Group Chat Buyer-Supplier, menu Chat, otorisasi anggota, demo seed | Selesai untuk P4C.5/P4C.10/P4C.11 (24 Des 2026; API 14/14, UI chat 8/8) |
+| 4.5 | P4C.1-P4C.37 | Group terkait request + grup bebas, add-member, DM bebas, profil dan QA | Implementasi + migrasi berjalan; typecheck/89 tes/build dan smoke UI dialog profil lulus. QA API/UI mutatif P4C.34-P4C.37 masih menunggu DB QA terpisah. |
 | 6 (ext) | P6.16-P6.22 | Penugasan layanan di dashboard Provider | Selesai (24 Des 2026; smoke 32/32, mutation 35/35 pada DB sementara) |
 | 7 (ext) | P7.16-P7.22 | QA, responsive, dan rehearsal fitur v1.1 | Selesai (25 Des 2026; `qa:phase7:api` 108/108, `qa:phase7:ui` 293/293) |
 
@@ -1635,7 +1742,7 @@ Jika belum diputuskan, pilih solusi paling sederhana yang tidak merusak codebase
 | Harga | `target_price_min`/`target_price_max` (nullable) | Buyer menetapkan harga penawaran | Gunakan field yang ada dan tampilkan transparan ke Supplier. Tidak menambah kolom harga baru. |
 | Biaya provider | `service_quotations.price` | Biaya layanan terpisah dari harga panen | Tetap di quotation/booking; jangan mencampur ke harga hasil panen. |
 | Alur layanan | `service_requests.panen_pool_id NOT NULL` | Provider dipilih saat create request | Penugasan disimpan di level request; `service_requests` tetap dipakai untuk quotation/booking Phase 6. `panen_pool_id` tidak diubah. |
-| Chat | Belum ada; "Chat real-time kompleks" = P2 | Group Chat opsional | Tambah modul chat async polling (bukan WebSocket). Item P2 tetap tidak dikerjakan. |
+| Chat | Belum ada; "Chat real-time kompleks" = P2 | Group terkait request + grup bebas, add-member, DM bebas | Penyimpanan/API DM dan grup bebas, tetap gunakan polling (bukan WebSocket); Buyer pemilik request dapat menambahkan Supplier dengan offer aktif. Item P2 tetap tidak dikerjakan. |
 | Seed & verifikasi | 9 akun (4 provider), 5 offering; `db:verify` 66 pemeriksaan | Provider dan chat demo baru | Sudah ditambahkan tanpa menghapus data lama; ekspektasi `db:verify` diperbarui secara eksplisit (28 pemeriksaan lama tetap ada). |
 | Validasi kuantitas | `shared/schemas.ts` + `shared/quantities.ts` | Minimum quantity + sisa kebutuhan | Perluas schema/helper yang ada; jangan duplikasi logika di halaman. |
 | Role | `Role = buyer/supplier/service_provider/admin` | Filter provider per role | Tidak menambah role baru; gunakan role yang ada + `service_offerings`. |

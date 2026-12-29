@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { MessageCircle, UsersRound, X } from '@lucide/vue'
 import { useAuthStore } from '../../stores/auth'
 import AvatarInitials from '../../components/ui/AvatarInitials.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
@@ -19,9 +20,15 @@ import RatingSummaryComponent from '../../components/rating/RatingSummary.vue'
 import AddressBook from '../../components/buyer/AddressBook.vue'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const editing = ref(false)
 const userId = computed(() => (route.params.userId ? String(route.params.userId) : null))
+const directChatPending = ref(false)
+const creatingGroup = ref(false)
+const groupTitle = ref('')
+const profileActionError = ref('')
+const groupDialog = ref<HTMLDialogElement | null>(null)
 
 const profile = ref<UserProfileDto | null>(null)
 const ratings = ref<RatingDto[]>([])
@@ -89,11 +96,28 @@ const editFields = computed(() => [
   ...identity.value,
 ])
 
+const canStartConversation = computed(
+  () =>
+    Boolean(
+      profile.value &&
+        !profile.value.isSelf &&
+        profile.value.user.role !== 'admin' &&
+        auth.user &&
+        auth.user.role !== 'admin',
+    ),
+)
+const chatArea = computed(() => {
+  if (auth.user?.role === 'supplier') return 'supplier'
+  if (auth.user?.role === 'service_provider') return 'provider'
+  return 'buyer'
+})
+
 async function load() {
   loading.value = true
   error.value = ''
   profile.value = null
   ratings.value = []
+  profileActionError.value = ''
   try {
     const profileResult = await apiFetch<{ data: UserProfileDto }>(
       userId.value ? `/profiles/${userId.value}` : '/profiles/me',
@@ -112,6 +136,62 @@ async function load() {
         : 'Profil gagal dimuat.'
   } finally {
     loading.value = false
+  }
+}
+
+async function startDirectChat() {
+  const target = profile.value?.user
+  if (!target || !canStartConversation.value || directChatPending.value) return
+  directChatPending.value = true
+  profileActionError.value = ''
+  try {
+    const result = await apiFetch<{ data: { id: string } }>('/private-chats', {
+      method: 'POST',
+      body: JSON.stringify({ userId: target.id }),
+    })
+    await router.push(`/app/${chatArea.value}/chats/private/${result.data.id}`)
+  } catch (caught) {
+    profileActionError.value =
+      caught instanceof ApiError ? caught.message : 'Chat pribadi gagal dibuka.'
+  } finally {
+    directChatPending.value = false
+  }
+}
+
+function openGroupDialog() {
+  const target = profile.value?.user
+  if (!target || !canStartConversation.value || !groupDialog.value) return
+  groupTitle.value = `Grup dengan ${target.name}`
+  profileActionError.value = ''
+  groupDialog.value.showModal()
+}
+
+function closeGroupDialog() {
+  groupDialog.value?.close()
+}
+
+function closeGroupDialogOnBackdrop(event: MouseEvent) {
+  if (event.target === groupDialog.value && !creatingGroup.value) closeGroupDialog()
+}
+
+async function createGroupWithProfile() {
+  const target = profile.value?.user
+  const title = groupTitle.value.trim()
+  if (!target || !canStartConversation.value || !title || creatingGroup.value) return
+  creatingGroup.value = true
+  profileActionError.value = ''
+  try {
+    const result = await apiFetch<{ data: { id: string } }>('/group-chats', {
+      method: 'POST',
+      body: JSON.stringify({ userId: target.id, title }),
+    })
+    closeGroupDialog()
+    await router.push(`/app/${chatArea.value}/chats/${result.data.id}`)
+  } catch (caught) {
+    profileActionError.value =
+      caught instanceof ApiError ? caught.message : 'Grup gagal dibuat.'
+  } finally {
+    creatingGroup.value = false
   }
 }
 
@@ -145,6 +225,25 @@ onMounted(load)
           <button v-if="profile.isSelf" type="button" class="btn btn-primary mt-4 w-full" @click="editing = true">
             Edit profil
           </button>
+          <div v-if="canStartConversation" class="mt-4 grid w-full gap-2">
+            <button
+              type="button"
+              class="btn btn-primary w-full"
+              :disabled="directChatPending"
+              :aria-busy="directChatPending"
+              @click="startDirectChat"
+            >
+              <MessageCircle class="size-4" aria-hidden="true" />
+              {{ directChatPending ? 'Membuka chat...' : 'Chat' }}
+            </button>
+            <button type="button" class="btn btn-secondary w-full" @click="openGroupDialog">
+              <UsersRound class="size-4" aria-hidden="true" />
+              Buat grup
+            </button>
+          </div>
+          <p v-if="profileActionError" class="mt-3 text-left text-sm text-danger" role="alert">
+            {{ profileActionError }}
+          </p>
         </div>
         <div class="border-t border-border p-5">
           <h2 class="mb-3 font-display text-base font-bold">Kontak</h2>
@@ -197,6 +296,60 @@ onMounted(load)
         </ul>
       </div>
     </div>
+
+    <dialog
+      ref="groupDialog"
+      class="m-auto w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface p-0 text-text shadow-lift backdrop:bg-text/40"
+      aria-labelledby="create-profile-group-title"
+      @keydown.esc.stop.prevent="closeGroupDialog"
+      @click="closeGroupDialogOnBackdrop"
+    >
+      <form class="space-y-4 p-5" @submit.prevent="createGroupWithProfile">
+        <div class="flex items-start gap-3">
+          <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+            <UsersRound class="size-5" aria-hidden="true" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <h2 id="create-profile-group-title" class="font-display text-lg font-bold">
+              Buat grup bersama
+            </h2>
+            <p class="mt-1 text-sm text-muted-strong">
+              Anda dan {{ profile?.user.name }} akan menjadi anggota grup baru.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-ghost !h-10 !w-10 !min-h-10 !p-0"
+            aria-label="Tutup dialog buat grup"
+            :disabled="creatingGroup"
+            @click="closeGroupDialog"
+          >
+            <X class="size-4" aria-hidden="true" />
+          </button>
+        </div>
+        <label class="block">
+          <span class="field-label">Nama grup</span>
+          <input
+            v-model="groupTitle"
+            class="field-input"
+            maxlength="160"
+            required
+            autofocus
+          />
+        </label>
+        <p v-if="profileActionError" class="text-sm text-danger" role="alert">
+          {{ profileActionError }}
+        </p>
+        <div class="flex justify-end gap-2 border-t border-border pt-3">
+          <button type="button" class="btn btn-secondary" :disabled="creatingGroup" @click="closeGroupDialog">
+            Batal
+          </button>
+          <button type="submit" class="btn btn-primary" :disabled="creatingGroup || !groupTitle.trim()">
+            {{ creatingGroup ? 'Membuat grup...' : 'Buat grup' }}
+          </button>
+        </div>
+      </form>
+    </dialog>
 
     <ConfirmDialog
       :open="editing"
