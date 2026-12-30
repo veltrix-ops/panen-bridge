@@ -1,3 +1,4 @@
+<!-- Judul section landing, rata tengah, lead opsional. -->
 <script setup lang="ts">
 withDefaults(
   defineProps<{

@@ -11,6 +11,7 @@ const props = withDefaults(
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+// Manual pakai waktu lokal, toISOString() bisa geser sehari gara-gara UTC.
 const toIso = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 const toDate = (iso: string) => {
@@ -25,11 +26,13 @@ const alignRight = ref(false)
 const cursor = ref(today)
 const root = ref<HTMLElement | null>(null)
 
+// Cek batas min/max, dan clamp posisi kursor ke dalam rentang.
 const allowed = (iso: string) => (!props.min || iso >= props.min) && (!props.max || iso <= props.max)
 const clamp = (iso: string) => (props.min && iso < props.min ? props.min : props.max && iso > props.max ? props.max : iso)
 const title = computed(() =>
   new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(toDate(cursor.value)),
 )
+// Grid kalender: null = sel kosong sebelum tanggal 1, minggu mulai Senin.
 const days = computed(() => {
   const current = toDate(cursor.value)
   const first = new Date(current.getFullYear(), current.getMonth(), 1)
@@ -41,6 +44,7 @@ const days = computed(() => {
   ]
 })
 
+// Buka popup. Kalau mepet kanan layar, popup dirapatkan ke kanan.
 function show() {
   if (open.value) return
   cursor.value = clamp(props.modelValue || today)
@@ -54,6 +58,7 @@ function choose(value: string) {
   open.value = false
 }
 
+// Geser kursor per hari atau per bulan. Saat lompat bulan, tanggal dijepit biar 31 tidak meluber.
 function move(days: number, months = 0) {
   const date = toDate(cursor.value)
   if (months) {
@@ -65,6 +70,7 @@ function move(days: number, months = 0) {
   cursor.value = toIso(date)
 }
 
+// Navigasi keyboard: panah, PageUp/Down, Enter/Space, Escape.
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Tab') {
     open.value = false
@@ -93,6 +99,7 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+// Tutup popup kalau fokus benar-benar keluar komponen.
 async function onFocusout(event: FocusEvent) {
   await nextTick()
   if (!root.value?.contains(event.relatedTarget as Node | null)) open.value = false
@@ -117,6 +124,7 @@ async function onFocusout(event: FocusEvent) {
       @keydown="onKeydown"
       @beforeinput.prevent
     />
+        <!-- Popup kalender, mousedown.prevent supaya fokus tetap di input -->
     <div
       v-if="open"
       :id="id"
@@ -160,6 +168,7 @@ async function onFocusout(event: FocusEvent) {
           </button>
         </template>
       </div>
+            <!-- Shortcut hapus dan hari ini -->
       <div class="mt-2 flex justify-between border-t border-border pt-2">
         <button type="button" class="font-semibold text-muted-strong hover:underline" @click="choose('')">Hapus</button>
         <button

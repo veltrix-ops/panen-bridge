@@ -1,3 +1,4 @@
+<!-- Daftar batch pemasok beserta hasil cek mutunya. -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -9,16 +10,19 @@ import { TONE_CARD } from '../../lib/tone'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
 import InfoTip from '../../components/ui/InfoTip.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ProofSkeleton from '../../components/skeleton/ProofSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import SearchInput from '../../components/ui/SearchInput.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
 const rows = ref<SupplyBatchDetailDto[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const search = ref('')
 
+// Pencarian client-side by kode batch atau judul.
 const shown = computed(() =>
   rows.value.filter((row) =>
     `${row.code} ${row.requestTitle}`.toLowerCase().includes(search.value.toLowerCase()),
@@ -56,13 +60,14 @@ onMounted(load)
 
     <SearchInput v-model="search" label="Cari batch" placeholder="Cari kode batch atau judul" />
 
-    <LoadingState v-if="loading" />
+    <ProofSkeleton v-if="skeleton" variant="batches" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="shown.length === 0"
       :title="rows.length ? 'Tidak ada yang cocok' : 'Belum ada batch'"
       :description="rows.length ? '' : 'Batch muncul setelah pasokan Anda diterima.'"
     />
+        <!-- List batch, warna kartu ikut status -->
     <ul v-else class="space-y-3">
       <li v-for="row in shown" :key="row.id">
         <RouterLink

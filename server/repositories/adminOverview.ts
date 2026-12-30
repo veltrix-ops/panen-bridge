@@ -1,3 +1,4 @@
+/** Query agregat buat dashboard admin: counter, antrian perlu perhatian, request terbaru, dan daftar user. */
 import { count, desc, eq, inArray } from 'drizzle-orm'
 import type {
   AdminAttentionDto,
@@ -19,11 +20,13 @@ import {
 import { getDemoOverview } from './demoOverview.js'
 import { listBookingSummaries } from './bookings.js'
 
+/* Unwrap hasil count() jadi angka biasa. */
 async function countRows(query: Promise<{ value: number }[]>): Promise<number> {
   const rows = await query
   return rows[0]?.value ?? 0
 }
 
+/* Angka hal yang nunggu aksi, di-query paralel. */
 async function getAttention(): Promise<AdminAttentionDto> {
   const [pendingOffers, waitingQuotations, activeBookings, disputedBookings, pendingProviders] =
     await Promise.all([
@@ -79,6 +82,7 @@ async function getRecentRequests(): Promise<AdminRequestItemDto[]> {
     .orderBy(desc(buyerRequests.createdAt))
     .limit(10)
 
+  /* Offer diambil sekali buat semua pool lalu dihitung di memory, biar nggak N+1. */
   const poolIds = rows.map((row) => row.poolId).filter((id): id is string => Boolean(id))
   const offerRows = poolIds.length
     ? await db
@@ -107,6 +111,7 @@ async function getRecentRequests(): Promise<AdminRequestItemDto[]> {
   }))
 }
 
+/* Gabungin user dengan profil sesuai role-nya (buyer/supplier/provider). */
 async function getUsers(): Promise<AdminOverviewDto['users']> {
   const [userRows, buyerRows, supplierRows, providerRows] = await Promise.all([
     db
@@ -160,6 +165,7 @@ async function getUsers(): Promise<AdminOverviewDto['users']> {
   }))
 }
 
+/* Entry point dashboard admin. */
 export async function getAdminOverview(): Promise<AdminOverviewDto> {
   const [demo, attention, recentRequests, bookingRows, userRows] = await Promise.all([
     getDemoOverview(),

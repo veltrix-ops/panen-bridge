@@ -1,3 +1,4 @@
+/** Wrapper API auth (login, logout, me) biar store nggak ngurus URL dan method. */
 import type { SessionUser } from '../../shared/roles'
 import { apiFetch } from '../lib/http'
 

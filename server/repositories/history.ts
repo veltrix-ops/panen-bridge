@@ -1,4 +1,5 @@
-﻿import { and, desc, eq, inArray, isNotNull, like } from 'drizzle-orm'
+﻿/** Query riwayat transaksi yang sudah ditutup, satu builder per role (buyer, supplier, provider) lengkap dengan rating. */
+import { and, desc, eq, inArray, isNotNull, like } from 'drizzle-orm'
 import type {
   HistoryBookingItemDto,
   HistoryContributionItemDto,
@@ -27,6 +28,7 @@ import { getPoolSummary } from './poolSummary.js'
 import { getProfilePreviews } from './profiles.js'
 import { listRatingsForActivities, getRatingSummaries } from './ratings.js'
 
+/* Normalisasi timestamp ke ISO string. */
 const iso = (value: Date | string) => new Date(value).toISOString()
 const committedStatuses: string[] = [...COMMITTED_OFFER_STATUSES]
 
@@ -35,10 +37,12 @@ export interface HistoryFilters {
   q?: string
 }
 
+/* Query param liar di-drop, cuma terima completed atau cancelled. */
 function statusFilter(status: string | undefined): 'completed' | 'cancelled' | undefined {
   return status === 'completed' || status === 'cancelled' ? status : undefined
 }
 
+/* Search judul request pakai LIKE. */
 function textFilter(q: string | undefined) {
   const value = q?.trim()
   if (!value) return undefined
@@ -46,6 +50,7 @@ function textFilter(q: string | undefined) {
   return like(buyerRequests.title, pattern)
 }
 
+/* Progress rating cuma ngitung counterparty yang memang boleh dinilai. */
 function ratingProgress(
   counterparties: HistoryCounterpartyDto[],
   eligibleKeys: string[],
@@ -58,6 +63,7 @@ function ratingProgress(
   return buildRatingProgress(eligible.length, ratedCount, canRate)
 }
 
+/* Riwayat buyer: pool yang sudah closed plus booking jasa. */
 async function buyerHistory(
   userId: string,
   filters: HistoryFilters,
@@ -92,6 +98,7 @@ async function buyerHistory(
     )
     .orderBy(desc(panenPools.closedAt))
 
+  /* Booking disaring di JS, soalnya daftar lengkapnya tetap dipakai buat counterparty di pool. */
   const allBookings = (await listBookingSummaries({ buyerProfileId: profile.id })).filter(
     (booking) =>
       booking.closedAt !== null &&
@@ -106,6 +113,7 @@ async function buyerHistory(
     return true
   })
 
+  /* Group booking per pool. */
   const bookingsByPool = new Map<string, typeof allBookings>()
   for (const booking of allBookings) {
     const list = bookingsByPool.get(booking.panenPoolId) ?? []
@@ -113,6 +121,7 @@ async function buyerHistory(
     bookingsByPool.set(booking.panenPoolId, list)
   }
 
+  /* Summary tiap pool sekalian buat ngumpulin offerId. */
   const offerIds: string[] = []
   const poolIds = poolRows.map((row) => row.poolId)
   const summaries = await Promise.all(poolIds.map((poolId) => getPoolSummary(poolId)))
@@ -121,6 +130,7 @@ async function buyerHistory(
     for (const offer of summary.offers) offerIds.push(offer.id)
   }
 
+  /* Ambil rating sekaligus biar nggak query per item. */
   const ratingRows = await listRatingsForActivities(
     offerIds,
     allBookings.map((booking) => booking.id),
@@ -139,6 +149,7 @@ async function buyerHistory(
     const poolBookings = (bookingsByPool.get(row.poolId) ?? []).filter(
       (booking) => booking.closedAt !== null,
     )
+    /* Counterparty dari sisi jasa (provider). */
     const bookingCounterparties: HistoryCounterpartyDto[] = poolBookings.map((booking) => {
       const rating = given.get(`booking:${booking.id}`)
       return {
@@ -161,6 +172,7 @@ async function buyerHistory(
       }
     })
 
+    /* Pool sukses cuma nampilin supplier yang committed, pool batal nampilin semua. */
     const displayOffers =
       row.status === 'completed'
         ? summary.offers.filter((offer) => committedStatuses.includes(offer.status))
@@ -207,6 +219,7 @@ async function buyerHistory(
     })
   }
 
+  /* Report terbaru per booking: sudah diurut desc, jadi yang pertama ketemu yang dipakai. */
   const reportRows = filteredBookings.length
     ? await db
         .select({
@@ -274,6 +287,7 @@ async function buyerHistory(
   return { role: 'buyer', pools, bookings }
 }
 
+/* Riwayat supplier: kontribusi sendiri aja, plus batch dan hasil QC-nya. */
 async function supplierHistory(
   userId: string,
   filters: HistoryFilters,
@@ -335,6 +349,7 @@ async function supplierHistory(
     .where(inArray(supplyBatches.supplierOfferId, offerIds))
     .orderBy(supplyBatches.batchCode)
 
+  /* Ambil inspeksi terakhir per batch, yang voided di-skip. */
   const batchIds = batchRows.map((batch) => batch.id)
   const inspectionRows = batchIds.length
     ? await db
@@ -371,6 +386,7 @@ async function supplierHistory(
   const buyerRatings = await getRatingSummaries(buyerUserIds)
   const previews = await getProfilePreviews(buyerUserIds)
 
+  /* Rakit DTO per offer, angka kuantitas dihitung dari batch. */
   const contributions: HistoryContributionItemDto[] = offerRows.map((row) => {
     const ownBatches = batchesByOffer.get(row.offerId) ?? []
     const batches = ownBatches.map((batch) => {
@@ -440,6 +456,7 @@ async function supplierHistory(
   return { role: 'supplier', contributions }
 }
 
+/* Riwayat provider: booking yang sudah closed plus rating yang diterima. */
 async function providerHistory(
   userId: string,
   filters: HistoryFilters,
@@ -472,6 +489,7 @@ async function providerHistory(
 
   if (bookings.length === 0) return { role: 'service_provider', bookings: [] }
 
+  /* Provider nggak wajib menilai, jadi cuma rating masuk yang diambil. */
   const ratingRows = await listRatingsForActivities(
     [],
     bookings.map((booking) => booking.id),
@@ -543,6 +561,7 @@ async function providerHistory(
   return { role: 'service_provider', bookings: items }
 }
 
+/* Dispatcher per role, admin nggak punya riwayat transaksi. */
 export async function getHistory(
   userId: string,
   role: Role,

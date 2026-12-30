@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Tab accessible (ARIA tablist) dengan badge count. */
 import { nextTick, ref } from 'vue'
 
 export interface AppTabItem {
@@ -25,6 +26,7 @@ function select(id: string) {
   emit('update:modelValue', id)
 }
 
+// navigasi panah/Home/End, fokus ikut pindah.
 async function onKeydown(event: KeyboardEvent, index: number) {
   const keys = ['ArrowRight', 'ArrowLeft', 'Home', 'End']
   if (!keys.includes(event.key)) return
@@ -68,6 +70,7 @@ async function onKeydown(event: KeyboardEvent, index: number) {
       @keydown="onKeydown($event, index)"
     >
       {{ tab.label }}
+      <!-- badge jumlah, warnanya ikut tone. -->
       <span
         v-if="tab.count !== undefined"
         class="rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"

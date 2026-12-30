@@ -1,3 +1,4 @@
+<!-- Kalender mini jadwal + agenda, data datang dari prop events. -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -9,6 +10,7 @@ import { SCHEDULE_KINDS, type ScheduleEvent } from '../../lib/schedule'
 const props = defineProps<{ events: ScheduleEvent[] }>()
 
 const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+/** YYYY-MM-DD versi waktu lokal (toISOString bisa geser hari karena UTC) */
 const toIso = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 const today = toIso(new Date())
@@ -17,11 +19,13 @@ const month = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
 const selected = ref('')
 
 const title = computed(() => new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(month.value))
+/** group event per tanggal */
 const byDate = computed(() => {
   const map = new Map<string, ScheduleEvent[]>()
   for (const event of props.events) map.set(event.date, [...(map.get(event.date) ?? []), event])
   return map
 })
+/** sel grid bulan ini; null = padding biar minggu mulai dari Senin */
 const days = computed(() => {
   const first = month.value
   const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
@@ -40,10 +44,12 @@ const listed = computed(() =>
         .slice(0, 4),
 )
 
+/** pindah bulan sekaligus reset pilihan */
 function move(step: number) {
   month.value = new Date(month.value.getFullYear(), month.value.getMonth() + step, 1)
   selected.value = ''
 }
+/** aria-label tanggal beserta isi agendanya */
 const describe = (day: string) =>
   [formatDate(day), ...(byDate.value.get(day) ?? []).map((event) => `${SCHEDULE_KINDS[event.kind].label}: ${event.title}`)].join(', ')
 </script>
@@ -60,6 +66,7 @@ const describe = (day: string) =>
           <ChevronRight class="size-4" aria-hidden="true" />
         </button>
       </div>
+      <!-- grid tanggal -->
       <div class="mt-3 grid grid-cols-7 gap-y-1 text-center">
         <span v-for="day in DAYS" :key="day" class="pb-1 text-xs font-semibold text-muted">{{ day }}</span>
         <template v-for="(day, index) in days" :key="day ?? index">
@@ -89,6 +96,7 @@ const describe = (day: string) =>
           </button>
         </template>
       </div>
+      <!-- legenda warna titik -->
       <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-strong">
         <li v-for="kind in new Set(events.map((event) => event.kind))" :key="kind" class="flex items-center gap-1.5">
           <span class="size-2 rounded-full" :class="SCHEDULE_KINDS[kind].dot" aria-hidden="true" />
@@ -97,6 +105,7 @@ const describe = (day: string) =>
       </ul>
     </div>
 
+    <!-- list agenda tanggal terpilih / terdekat -->
     <div class="border-t border-border">
       <p class="px-4 pt-3 text-xs font-semibold text-muted">
         {{ selected ? formatDate(selected) : 'Agenda terdekat' }}

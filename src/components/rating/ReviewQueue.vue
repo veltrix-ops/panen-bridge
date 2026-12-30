@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Antrean form rating untuk transaksi selesai; slot "empty" tampil kalau sudah habis. */
 import { ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PendingReviewDto } from '../../../shared/dto'
@@ -17,6 +18,7 @@ const messages = ref<Record<string, string>>({})
 const submitting = ref<string | null>(null)
 const error = ref('')
 
+/* salin ke state lokal biar item bisa dicoret tanpa ubah props */
 watch(
   () => props.items,
   (items) => {
@@ -27,11 +29,13 @@ watch(
 
 const skipping = ref<PendingReviewDto | null>(null)
 
+/* lewati cuma menyembunyikan di layar, tidak kirim apa-apa ke server */
 function skip(item: PendingReviewDto) {
   remaining.value = remaining.value.filter((entry) => entry.key !== item.key)
   skipping.value = null
 }
 
+/* kirim rating ke offer atau booking sesuai jenis aktivitas */
 async function submit(item: PendingReviewDto) {
   const score = scores.value[item.key]
   if (!score) {
@@ -61,6 +65,7 @@ async function submit(item: PendingReviewDto) {
   }
 }
 
+/* warning kalau mau pindah padahal form sudah terisi */
 useUnsavedGuard(() =>
   remaining.value.some((item) => scores.value[item.key] || messages.value[item.key]?.trim()),
 )
@@ -71,6 +76,7 @@ useUnsavedGuard(() =>
     <h2 v-if="!hideTitle" class="font-display text-lg font-bold">Menunggu rating Anda</h2>
     <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
 
+    <!-- satu form per lawan transaksi -->
     <div class="grid gap-3">
       <form
         v-for="item in remaining"
@@ -114,6 +120,7 @@ useUnsavedGuard(() =>
       </form>
     </div>
 
+    <!-- konfirmasi sebelum lewati -->
     <ConfirmDialog
       :open="Boolean(skipping)"
       title="Lewati rating ini?"

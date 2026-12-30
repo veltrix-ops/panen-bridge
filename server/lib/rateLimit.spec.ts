@@ -1,6 +1,8 @@
+// Unit test rate limit login: cuma percobaan gagal yang dihitung, dan ada masa kedaluwarsa.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkRateLimit, recordRateLimitFailure } from './rateLimit.js'
 
+// Balikin timer asli supaya fake timer tidak bocor ke test lain.
 afterEach(() => {
   vi.useRealTimers()
 })

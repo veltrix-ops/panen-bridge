@@ -1,3 +1,4 @@
+/** Query layanan (service request) beserta quotation, booking, dan aturan siapa boleh lihat. */
 import { and, desc, eq, inArray, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
 import type {
@@ -24,8 +25,10 @@ const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')
 const districtRegion = alias(regions, 'district_region')
 
+// normalisasi tanggal DB ke string ISO
 const iso = (value: Date | string) => new Date(value).toISOString()
 
+// query dasar yang di-reuse list dan detail, biar join-nya nggak copy-paste
 function serviceRequestBaseQuery() {
   return db
     .select({
@@ -76,8 +79,10 @@ function serviceRequestBaseQuery() {
     )
 }
 
+// tipe baris diturunkan otomatis dari query di atas
 type ServiceRequestRow = Awaited<ReturnType<typeof serviceRequestBaseQuery>>[number]
 
+// assignment datang dari leftJoin, jadi bisa kosong
 function assignmentFromRow(row: ServiceRequestRow): ServiceRequestAssignmentDto | null {
   if (!row.assignmentId || !row.assignmentProviderProfileId) return null
   return {
@@ -89,6 +94,7 @@ function assignmentFromRow(row: ServiceRequestRow): ServiceRequestAssignmentDto 
   }
 }
 
+// ambil quotation banyak request sekaligus, dikelompokkan per request (anti N+1)
 async function loadQuotationsByRequestIds(
   requestIds: string[],
 ): Promise<Map<string, QuotationSummaryDto[]>> {
@@ -146,6 +152,7 @@ async function loadQuotationsByRequestIds(
   return result
 }
 
+// gabungkan baris mentah dengan quotation dan booking jadi DTO summary
 async function buildSummaries(
   rows: ServiceRequestRow[],
   providerProfileId?: string,
@@ -159,6 +166,7 @@ async function buildSummaries(
   return rows.map((row) => {
     const quotations = quotationsMap.get(row.id) ?? []
     const assignment = assignmentFromRow(row)
+    // myQuotation cuma diisi kalau yang minta adalah provider
     const myQuotation =
       providerProfileId !== undefined
         ? (quotations.find((quotation) => quotation.providerProfileId === providerProfileId) ?? null)
@@ -194,6 +202,7 @@ async function buildSummaries(
   })
 }
 
+// provider cuma boleh lihat request yang ditugaskan (masih aktif) atau yang pernah dia quote
 async function visibleServiceRequestIdsForProvider(
   providerProfileId: string,
 ): Promise<Set<string>> {
@@ -254,6 +263,7 @@ export async function listServiceRequests(
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(desc(serviceRequests.createdAt))
 
+  // filter visibility dilakukan setelah query
   if (filters.providerProfileId) {
     const visible = await visibleServiceRequestIdsForProvider(filters.providerProfileId)
     rows = rows.filter((row) => visible.has(row.id))
@@ -275,6 +285,7 @@ export async function getServiceRequestDetail(
 
   const quotationRows = await loadQuotationsByRequestIds([id])
   let quotations = quotationRows.get(id) ?? []
+  // provider nggak boleh ngintip harga kompetitor
   if (options.providerProfileId) {
     quotations = quotations.filter(
       (quotation) => quotation.providerProfileId === options.providerProfileId,
@@ -303,6 +314,7 @@ export interface ServiceRequestContext {
   requestTitle: string
 }
 
+// versi ringan buat validasi sebelum aksi tulis, tanpa bawa quotation/booking
 export async function getServiceRequestContext(
   id: string,
 ): Promise<ServiceRequestContext | null> {

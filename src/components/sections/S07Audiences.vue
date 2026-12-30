@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Section landing "untuk siapa": judul + tab per audiens. */
 import { content } from '../../content/landing'
 import AudienceTabs from '../interactive/AudienceTabs.vue'
 import AppContainer from '../ui/AppContainer.vue'
@@ -6,6 +7,7 @@ import AppContainer from '../ui/AppContainer.vue'
 
 <template>
   <section id="audiences" class="py-8">
+    <!-- reveal saat scroll lewat data-reveal. -->
     <AppContainer>
       <div class="mx-auto max-w-[1120px]">
         <div data-reveal>

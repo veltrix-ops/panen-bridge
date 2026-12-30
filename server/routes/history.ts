@@ -1,3 +1,4 @@
+/** Endpoint riwayat transaksi, isinya beda sesuai role user yang login. */
 import { Hono } from 'hono'
 import { requireAuth } from '../middleware/auth.js'
 import type { AppEnv } from '../types.js'
@@ -5,6 +6,7 @@ import { getHistory } from '../repositories/history.js'
 
 export const historyRoutes = new Hono<AppEnv>()
 
+/* Semua route di sini wajib login. */
 historyRoutes.use('*', requireAuth)
 
 historyRoutes.get('/', async (c) => {

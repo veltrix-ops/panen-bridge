@@ -1,3 +1,4 @@
+<!-- Input pencarian dengan debounce 300ms. -->
 <script setup lang="ts">
 import { onUnmounted, ref, watch } from 'vue'
 import { Search } from '@lucide/vue'
@@ -8,17 +9,20 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const text = ref(props.modelValue)
 let timer: number | undefined
 
+/** kirim sekarang, hanya kalau nilainya berubah */
 function send() {
   window.clearTimeout(timer)
   const value = text.value.trim()
   if (value !== props.modelValue) emit('update:modelValue', value)
 }
 
+/** restart timer tiap ketikan */
 function onInput() {
   window.clearTimeout(timer)
   timer = window.setTimeout(send, 300)
 }
 
+/* sinkron kalau parent mengubah nilai, mis. reset filter */
 watch(
   () => props.modelValue,
   (value) => {

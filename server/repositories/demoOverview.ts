@@ -1,3 +1,4 @@
+/** Rekap jumlah data lintas tabel buat cek kesehatan data demo. */
 import { count, isNotNull } from 'drizzle-orm'
 import type { DemoCountsDto, DemoSummaryDto } from '../../shared/dto.js'
 import { db } from '../db/client.js'
@@ -22,6 +23,7 @@ import {
 } from '../db/schema.js'
 import { getPoolSummary } from './poolSummary.js'
 
+// unwrap query count() jadi satu angka, default 0
 async function countRows(query: Promise<{ value: number }[]>): Promise<number> {
   const rows = await query
   return rows[0]?.value ?? 0
@@ -32,6 +34,7 @@ async function countRows(query: Promise<{ value: number }[]>): Promise<number> {
  * Dipakai endpoint /api/demo/summary dan skrip verifikasi konsistensi.
  */
 export async function getDemoOverview(): Promise<DemoSummaryDto> {
+  // data demo cukup ambil satu pool sebagai sampel ringkasan
   const poolRows = await db.select({ id: panenPools.id }).from(panenPools).limit(1)
   const poolId = poolRows[0]?.id ?? null
   const summary = poolId ? await getPoolSummary(poolId) : null

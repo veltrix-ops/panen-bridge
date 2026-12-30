@@ -1,3 +1,4 @@
+<!-- Form pembeli bikin permintaan (RFQ): detail, alamat, wilayah pemasok, dan mitra opsional. -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -35,6 +36,7 @@ interface Options {
   categories: { serviceType: string }[]
 }
 
+// Tanggal hari ini versi lokal (bukan UTC).
 const now = new Date()
 const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
   .map((part) => String(part).padStart(2, '0'))
@@ -68,6 +70,7 @@ const saveAddress = ref(false)
 const addressErrors = ref<Record<string, string>>({})
 const submitting = ref(false)
 
+// Minimum penawaran: ikut default 5% sampai diutak-atik user.
 const minimumFloor = computed(() => minimumOfferFloor(Number(form.value.targetQuantity)))
 const minimum = computed({
   get: () => customMinimum.value ?? minimumFloor.value,
@@ -81,15 +84,18 @@ const minimumError = computed(() => {
   if (value > form.value.targetQuantity) return 'Tidak boleh melebihi target.'
   return ''
 })
+// Kategori yang sudah dipilih disembunyikan biar tidak dobel.
 const availableCategories = computed(() =>
   options.value.categories.filter(
     (item) => !assignments.value.some((draft) => draft.serviceType === item.serviceType),
   ),
 )
 
+// Jadwal mitra: isian manual, atau estimasi otomatis dari tenggat.
 const scheduleOf = (draft: AssignmentDraft) =>
   draft.schedule || defaultServiceSchedule(form.value.deadline, draft.serviceType, today)
 
+// Ambil opsi form dari API.
 async function loadOptions() {
   optionsError.value = ''
   try {
@@ -101,6 +107,7 @@ async function loadOptions() {
 }
 onMounted(loadOptions)
 
+// Ganti kategori = fetch daftar mitra untuk kategori itu.
 async function onCategoryChange() {
   providers.value = []
   if (!category.value) return
@@ -133,11 +140,13 @@ function onProviderChange(event: Event) {
   providers.value = []
 }
 
+// Eksekusi hapus mitra setelah dikonfirmasi.
 function confirmRemove() {
   assignments.value = assignments.value.filter((item) => item !== removing.value)
   removing.value = null
 }
 
+// Validasi di client dulu, baru POST.
 async function submit() {
   error.value = ''
   const { targetPriceMin, targetPriceMax } = form.value
@@ -198,6 +207,7 @@ async function submit() {
   }
 }
 
+// Snapshot awal untuk deteksi form kotor sebelum user pindah halaman.
 const snapshot = () =>
   JSON.stringify([form.value, supplierRegion.value, assignments.value, customMinimum.value])
 const pristine = snapshot()
@@ -215,6 +225,7 @@ useUnsavedGuard(
 
     <form v-else class="space-y-4" @submit.prevent="submit">
       <div class="card divide-y divide-border">
+        <!-- Detail produk, kuantitas, tenggat, harga -->
         <fieldset class="grid gap-4 p-5 sm:grid-cols-2">
           <label class="block sm:col-span-2">
 <span class="field-label">Judul</span>
@@ -256,6 +267,7 @@ useUnsavedGuard(
           </div>
         </fieldset>
 
+        <!-- Alamat pengiriman -->
         <fieldset class="p-5">
           <legend class="sr-only">Alamat Pengiriman</legend>
           <h2 class="font-display text-base font-bold">Alamat Pengiriman</h2>
@@ -270,12 +282,14 @@ useUnsavedGuard(
           />
         </fieldset>
 
+        <!-- Wilayah pemasok yang disasar -->
         <fieldset class="p-5">
           <legend class="sr-only">Wilayah pemasok</legend>
           <h2 class="mb-3 font-display text-base font-bold">Wilayah pemasok</h2>
           <SupplierRegionFields v-model="supplierRegion" :errors="regionErrors" />
         </fieldset>
 
+        <!-- Mitra layanan opsional -->
         <fieldset class="p-5">
           <legend class="sr-only">Mitra layanan</legend>
           <h2 class="font-display text-base font-bold">Mitra layanan <span class="text-sm font-normal text-muted">opsional</span></h2>
@@ -334,6 +348,7 @@ useUnsavedGuard(
           </div>
         </fieldset>
 
+        <!-- Catatan bebas -->
         <div class="p-5">
           <label class="block ">
 <span class="field-label">Catatan <span class="font-normal text-muted">opsional</span></span>
@@ -352,6 +367,7 @@ useUnsavedGuard(
       </div>
     </form>
 
+    <!-- Konfirmasi sebelum mitra dibuang dari daftar -->
     <ConfirmDialog
       :open="Boolean(removing)"
       title="Hapus mitra ini?"

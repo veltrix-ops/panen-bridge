@@ -1,3 +1,4 @@
+// Query layer booking layanan: join banyak tabel lalu dibentuk jadi DTO.
 import { and, desc, eq, inArray, type SQL } from 'drizzle-orm'
 import type {
   ServiceBookingDetailDto,
@@ -18,8 +19,10 @@ import {
   users,
 } from '../db/schema.js'
 
+// Semua timestamp keluar API dalam format ISO.
 const iso = (value: Date | string) => new Date(value).toISOString()
 
+// Base query dipakai ulang oleh list dan detail, tinggal tambah where.
 function bookingSummaryQuery() {
   return db
     .select({
@@ -63,6 +66,7 @@ function bookingSummaryQuery() {
     .innerJoin(buyerRequests, eq(panenPools.buyerRequestId, buyerRequests.id))
 }
 
+/** Row DB ke DTO ringkasan. */
 function mapBookingSummary(row: Awaited<ReturnType<typeof bookingSummaryQuery>>[number]): ServiceBookingSummaryDto {
   return {
     id: row.id,
@@ -95,6 +99,7 @@ function mapBookingSummary(row: Awaited<ReturnType<typeof bookingSummaryQuery>>[
   }
 }
 
+/** List booking dengan filter opsional, terbaru di atas. */
 export async function listBookingSummaries(
   filters: {
     buyerProfileId?: string
@@ -121,6 +126,7 @@ export async function listBookingSummaries(
   return rows.map(mapBookingSummary)
 }
 
+/** Ambil booking untuk banyak service request sekaligus (hindari N+1). */
 export async function loadBookingSummariesByRequestIds(
   requestIds: string[],
 ): Promise<Map<string, ServiceBookingSummaryDto>> {
@@ -129,6 +135,7 @@ export async function loadBookingSummariesByRequestIds(
   const rows = await bookingSummaryQuery()
     .where(inArray(serviceBookings.serviceRequestId, requestIds))
     .orderBy(desc(serviceBookings.createdAt))
+    // Sudah urut terbaru, jadi yang pertama ketemu per request yang dipakai.
   for (const row of rows) {
     if (!result.has(row.serviceRequestId)) result.set(row.serviceRequestId, mapBookingSummary(row))
   }
@@ -140,6 +147,7 @@ export async function getBookingSummary(id: string): Promise<ServiceBookingSumma
   return rows[0] ? mapBookingSummary(rows[0]) : null
 }
 
+/** Laporan kerja satu booking plus nama pengirimnya. */
 export async function getBookingReports(bookingId: string): Promise<ServiceReportDto[]> {
   const rows = await db
     .select({
@@ -171,6 +179,7 @@ export async function getBookingReports(bookingId: string): Promise<ServiceRepor
   }))
 }
 
+/** Detail lengkap booking. Kontak disembunyikan kalau viewer belum berhak lihat. */
 export async function getBookingDetail(
   id: string,
   viewer?: { id: string; role: 'buyer' | 'supplier' | 'service_provider' | 'admin' },
@@ -214,6 +223,7 @@ export async function getBookingDetail(
 
   const reports = await getBookingReports(id)
 
+    // Tanpa viewer = pemanggil internal, kontak dibuka semua.
   const [canSeeProvider, canSeeBuyer] = viewer
     ? await Promise.all([
         canViewContact(viewer.id, extra.providerUserId, viewer.role, 'service_provider'),

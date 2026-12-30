@@ -1,9 +1,11 @@
+/** Validasi dan lengkapi alamat pengiriman sebelum disimpan. */
 import type { z } from 'zod'
 import { countryName, type DeliveryAddress, type deliveryAddressInputSchema } from '../../shared/address.js'
 import { listWilayah, PARENT_PATTERN, type WilayahLevel } from './wilayah.js'
 
 type Input = z.output<typeof deliveryAddressInputSchema>
 
+/** cari satu wilayah berdasarkan kode di bawah parent-nya */
 async function find(level: WilayahLevel, code: string, parent = '') {
   if (level !== 'provinces' && !PARENT_PATTERN[level].test(parent)) return null
   return (await listWilayah(level, parent)).find((row) => row.code === code) ?? null
@@ -23,6 +25,7 @@ export async function resolveDeliveryAddress(input: Input): Promise<DeliveryAddr
     recipientPhone: input.recipientPhone || null,
   }
 
+  /* luar negeri gak punya kode wilayah, cukup teks bebas */
   if (input.countryCode !== 'ID') {
     return {
       ...base,
@@ -37,6 +40,7 @@ export async function resolveDeliveryAddress(input: Input): Promise<DeliveryAddr
     }
   }
 
+  /** Indonesia: cek berjenjang provinsi > kabupaten > kecamatan > desa */
   const province = await find('provinces', input.provinceCode)
   const regency = province && (await find('regencies', input.regencyCode, province.code))
   const district = regency && (await find('districts', input.districtCode, regency.code))

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Tampilkan alamat pengiriman lengkap, satu baris per bagian. */
 import { fullAddressLines, type DeliveryAddress } from '../../../shared/address'
 
 defineProps<{ address: DeliveryAddress }>()

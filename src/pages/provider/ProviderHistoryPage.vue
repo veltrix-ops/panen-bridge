@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Riwayat booking mitra layanan yang selesai/dibatalkan, plus rating dari buyer. */
 import { onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { HistoryBookingItemDto, HistoryResponseDto } from '../../../shared/dto'
@@ -7,7 +8,8 @@ import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatMoney } from '../../lib/format'
 import { TONE_CARD } from '../../lib/tone'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ListSkeleton from '../../components/skeleton/ListSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -19,8 +21,10 @@ const bookings = ref<HistoryBookingItemDto[]>([])
 const status = ref('')
 const search = ref('')
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
+/* penanda request terbaru, respons lama yang telat diabaikan */
 let latest = 0
 
 async function load() {
@@ -51,6 +55,7 @@ onMounted(load)
   <section class="space-y-4">
     <PageHeader title="Riwayat" />
 
+    <!-- filter pencarian dan status -->
     <form role="search" class="flex flex-wrap gap-2" @submit.prevent>
       <SearchInput v-model="search" label="Cari judul" placeholder="Cari judul" class="min-w-52 flex-1" />
       <select v-model="status" aria-label="Status" class="field-select !w-auto" @change="load">
@@ -60,13 +65,14 @@ onMounted(load)
       </select>
     </form>
 
-    <LoadingState v-if="loading" />
+    <ListSkeleton v-if="skeleton" variant="provider-history" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="bookings.length === 0"
       title="Belum ada riwayat"
       description="Booking yang selesai atau dibatalkan akan tampil di sini."
     />
+    <!-- kartu per booking -->
     <div v-else class="grid gap-3 md:grid-cols-2">
       <article
         v-for="booking in bookings"

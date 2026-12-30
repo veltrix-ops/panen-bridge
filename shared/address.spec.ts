@@ -1,3 +1,4 @@
+/** Unit test aturan alamat pengiriman (privasi ringkasan publik & validasi per negara). */
 import { describe, expect, it } from 'vitest'
 import {
   deliveryAddressInputSchema,
@@ -24,6 +25,7 @@ const address: DeliveryAddress = {
   recipientPhone: '+62 811 000 111',
 }
 
+// helper: ambil nama field yang gagal validasi.
 const paths = (input: object) =>
   deliveryAddressInputSchema
     .safeParse({ ...emptyDeliveryAddress(), ...input })

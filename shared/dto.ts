@@ -1,7 +1,9 @@
+/* DTO: kontrak bentuk data response API, dipakai bareng server dan frontend. */
 import type { DeliveryAddress } from './address.js'
 import type { PoolTotals } from './quantities.js'
 import type { Role } from './roles.js'
 
+/* rating dan preview profil */
 export interface RatingSummaryDto {
   average: number | null
   count: number
@@ -27,6 +29,7 @@ export interface ProfilePreviewDto {
   subtitle: string | null
 }
 
+/* RFQ sebagaimana dilihat pemasok/pool */
 export interface PoolRequestDto {
   id: string
   createdAt: string
@@ -50,6 +53,7 @@ export interface PoolRequestDto {
   buyerProfile: ProfilePreviewDto | null
 }
 
+/* penugasan dan quotation layanan */
 export interface ServiceAssignmentDto {
   serviceType: string
   providerProfileId: string
@@ -100,6 +104,7 @@ export interface ProviderAssignmentDto {
   createdAt: string
 }
 
+/* ringkasan pool: offer, batch, dan total */
 export interface PoolInfoDto {
   id: string
   status: string
@@ -149,6 +154,7 @@ export interface PoolSummaryDto {
   serviceAssignments: ServiceAssignmentDto[]
 }
 
+/* statistik data demo */
 export interface DemoCountsDto {
   usersByRole: Record<string, number>
   regions: number
@@ -177,6 +183,7 @@ export interface DemoSummaryDto {
   summary: PoolSummaryDto | null
 }
 
+/* inspeksi mutu dan bukti panen */
 export interface InspectionDto {
   id: string
   inspectionDate: string
@@ -247,6 +254,7 @@ export interface PanenProofDto {
   serviceAssignments: ServiceAssignmentDto[]
 }
 
+/* katalog dan direktori mitra layanan */
 export interface ProviderOfferingDto {
   id: string
   providerProfileId: string
@@ -299,6 +307,7 @@ export interface ProviderDirectoryMetaDto {
   areas: string[]
 }
 
+/* booking, laporan, dan permintaan layanan */
 export interface ServiceRequestAssignmentDto {
   id: string
   serviceType: string
@@ -413,6 +422,7 @@ export interface ProviderAssignmentDetailDto extends ProviderAssignmentDto {
   bookings: ServiceBookingSummaryDto[]
 }
 
+/* halaman riwayat, isinya beda per role */
 export interface HistoryCounterpartyDto {
   userId: string
   name: string
@@ -502,6 +512,7 @@ export interface HistoryResponseDto {
   bookings?: HistoryBookingItemDto[]
 }
 
+/* antrean ulasan yang belum diisi */
 export interface PendingReviewDto {
   key: string
   activityType: 'offer' | 'booking'
@@ -516,6 +527,7 @@ export interface PendingReviewDto {
   closedAt: string
 }
 
+/* perubahan offer dan badge hitungan di daftar request buyer */
 export interface OfferChangeDto {
   offerId: string
   supplierName: string
@@ -534,6 +546,7 @@ export interface BuyerRequestCountsDto {
   pendingQuotationCount: number
 }
 
+/* monitoring admin */
 export interface AdminAttentionDto {
   pendingOffers: number
   waitingQuotations: number
@@ -582,6 +595,7 @@ export interface AdminOverviewDto {
   users: AdminUserItemDto[]
 }
 
+/* halaman profil; contact null kalau viewer belum berhak lihat */
 export interface UserProfileDto {
   user: {
     id: string

@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Entry HTML SPA PanenBridge; Vue di-mount ke #app. -->
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
@@ -7,12 +8,24 @@
       name="description"
       content="PanenBridge — jaringan B2B yang menggabungkan pasokan dari banyak pemasok lokal, mencatat kualitas per batch, dan menghubungkan pembeli dengan mitra layanan pascapanen."
     />
+    <!-- warna UI browser mobile, samain dengan primary. -->
     <meta name="theme-color" content="#166534" />
     <link rel="icon" type="image/webp" href="/images/favicon.webp" />
     <title>PanenBridge — Panen Bersama, Tumbuh Merata</title>
   </head>
   <body>
+    <!-- titik mount Vue (lihat src/main.ts). -->
+    <!-- splash logo: tampil sebelum JS jalan, dikeluarkan oleh src/lib/splash.ts. -->
     <div id="app"></div>
+    <div id="splash" role="status">
+      <img src="/images/logo.webp" alt="Memuat PanenBridge" width="225" height="50" fetchpriority="high" />
+    </div>
+    <style>
+      #splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #fafafa; }
+      #splash img { max-width: 60vw; height: auto; animation: splash-in 0.6s ease-out both; }
+      @keyframes splash-in { from { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }
+    </style>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

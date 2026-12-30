@@ -1,3 +1,4 @@
+// Query layer Mitra Layanan: direktori, detail profil, dan penugasan.
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
 import type {
@@ -26,12 +27,14 @@ import { canViewContact } from './profiles.js'
 import { getRatingSummaries } from './ratings.js'
 import { listServiceRequests } from './serviceRequests.js'
 
+// Tabel regions di-alias tiga kali karena di-join untuk tiga level wilayah.
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')
 const districtRegion = alias(regions, 'district_region')
 
 const iso = (value: Date | string) => new Date(value).toISOString()
 
+// Coverage area diketik bebas, jadi dipecah dari koma, titik koma, "/", "&", atau "dan".
 function splitAreas(value: string | null | undefined): string[] {
   if (!value) return []
   return value
@@ -40,6 +43,7 @@ function splitAreas(value: string | null | undefined): string[] {
     .filter(Boolean)
 }
 
+// Dedupe case-insensitive, ejaan pertama yang dipertahankan.
 function uniqueStrings(values: string[]): string[] {
   const seen = new Set<string>()
   const result: string[] = []
@@ -52,6 +56,7 @@ function uniqueStrings(values: string[]): string[] {
   return result
 }
 
+// Query dasar profil provider + user-nya.
 function providerBaseQuery() {
   return db
     .select({
@@ -67,6 +72,7 @@ function providerBaseQuery() {
     .innerJoin(users, eq(serviceProviderProfiles.userId, users.id))
 }
 
+// Cuma akun mitra yang aktif yang boleh tampil.
 const activeProviderCondition = and(
   eq(users.role, 'service_provider'),
   eq(users.accountStatus, 'active'),
@@ -74,6 +80,7 @@ const activeProviderCondition = and(
 
 type ProviderBaseRow = Awaited<ReturnType<typeof providerBaseQuery>>[number]
 
+/** Ambil offering dan lokasi semua provider sekali jalan (hindari N+1). */
 async function loadProviderAggregates(rows: ProviderBaseRow[]): Promise<{
   offeringsByProvider: Map<string, ProviderOfferingDto[]>
   locationsByProvider: Map<string, ProviderLocationDto[]>
@@ -133,6 +140,7 @@ async function loadProviderAggregates(rows: ProviderBaseRow[]): Promise<{
   return { offeringsByProvider, locationsByProvider }
 }
 
+/** Gabungkan profil, jasa, lokasi, rating jadi satu kartu direktori. Alamat lengkap default disembunyikan. */
 function buildDirectoryItem(
   row: ProviderBaseRow,
   offerings: ProviderOfferingDto[],
@@ -179,6 +187,7 @@ export interface ProviderDirectoryResult {
   meta: ProviderDirectoryMetaDto
 }
 
+/** Filter jenis layanan, area, dan kata kunci, dikerjakan di memori. */
 function matchesFilters(
   item: ProviderDirectoryItemDto,
   filters: ProviderDirectoryFilters,
@@ -217,6 +226,7 @@ function matchesFilters(
   return true
 }
 
+// Opsi dropdown filter diambil dari data yang ada.
 function buildMeta(items: ProviderDirectoryItemDto[]): ProviderDirectoryMetaDto {
   return {
     serviceTypes: [...new Set(items.flatMap((item) => item.serviceTypes))].sort((a, b) =>
@@ -228,6 +238,7 @@ function buildMeta(items: ProviderDirectoryItemDto[]): ProviderDirectoryMetaDto 
   }
 }
 
+/** Direktori publik. Provider tanpa jasa aktif dilewati. */
 export async function listProviderDirectory(
   filters: ProviderDirectoryFilters = {},
 ): Promise<ProviderDirectoryResult> {
@@ -251,11 +262,13 @@ export async function listProviderDirectory(
     )
   }
 
+    // meta dihitung sebelum filter supaya opsi dropdown tidak menyusut.
   const meta = buildMeta(allItems)
   const items = allItems.filter((item) => matchesFilters(item, filters))
   return { items, meta }
 }
 
+/** Detail satu provider. Kontak dan alamat hanya terbuka kalau viewer berhak. */
 export async function getProviderDetail(
   id: string,
   viewer: { id: string; role: 'buyer' | 'supplier' | 'service_provider' | 'admin' },
@@ -285,6 +298,7 @@ export async function getProviderDetail(
   }
 }
 
+/** Jasa aktif milik satu provider, null kalau provider tidak ada. */
 export async function getProviderOfferings(id: string): Promise<ProviderOfferingDto[] | null> {
   const providerRows = await providerBaseQuery()
     .where(and(activeProviderCondition, eq(serviceProviderProfiles.id, id)))
@@ -294,6 +308,7 @@ export async function getProviderOfferings(id: string): Promise<ProviderOffering
   return offeringsByProvider.get(id) ?? []
 }
 
+// Query dasar penugasan + info RFQ, pool, dan nama wilayah.
 function assignmentBaseQuery() {
   return db
     .select({
@@ -355,6 +370,7 @@ function mapAssignment(row: AssignmentRow): ProviderAssignmentDto {
   }
 }
 
+/** Semua penugasan milik satu provider. */
 export async function listProviderAssignments(
   providerProfileId: string,
 ): Promise<ProviderAssignmentDto[]> {
@@ -364,6 +380,7 @@ export async function listProviderAssignments(
   return rows.map(mapAssignment)
 }
 
+/** Detail penugasan plus service request dan booking terkait. Dikunci ke providerProfileId (anti intip). */
 export async function getProviderAssignmentDetail(
   providerProfileId: string,
   assignmentId: string,
@@ -385,6 +402,7 @@ export async function getProviderAssignmentDetail(
     .where(eq(serviceProviderProfiles.id, providerProfileId))
     .limit(1)
 
+    // Belum ada pool = belum ada yang bisa di-request atau di-booking.
   const serviceRequests = row.poolId
     ? (await listServiceRequests({
         providerProfileId,

@@ -1,7 +1,9 @@
+/* Test formatAge: umur relatif, lewat setahun jadi tanggal biasa. */
 import { describe, expect, it } from 'vitest'
 import { formatAge, formatDate } from './format'
 
 describe('formatAge', () => {
+  /* "now" dikunci biar hasil test deterministik */
   const now = Date.UTC(2027, 0, 1)
   const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString()
 

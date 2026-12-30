@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Riwayat buyer: permintaan dan layanan yang sudah ditutup, plus pengingat ulasan. */
 import { onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { CircleAlert } from '@lucide/vue'
@@ -13,7 +14,8 @@ import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatMoney, formatNumber, formatPercent } from '../../lib/format'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ListSkeleton from '../../components/skeleton/ListSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import AppTabs from '../../components/ui/AppTabs.vue'
 import SearchInput from '../../components/ui/SearchInput.vue'
@@ -29,10 +31,13 @@ const pools = ref<HistoryPoolItemDto[]>([])
 const bookings = ref<HistoryBookingItemDto[]>([])
 const pending = ref<PendingReviewDto[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
+/* penanda request terbaru, respons lama yang telat diabaikan */
 let latest = 0
 
+/* filter status + kata kunci lewat query string */
 async function load() {
   const request = ++latest
   loading.value = true
@@ -66,6 +71,7 @@ onMounted(load)
   <section class="space-y-4">
     <PageHeader title="Riwayat" />
 
+    <!-- banner ulasan yang belum diisi -->
     <RouterLink
       v-if="pending.length"
       to="/app/buyer/history/reviews"
@@ -78,6 +84,7 @@ onMounted(load)
       <span class="font-semibold underline underline-offset-4">Tinjau ulasan</span>
     </RouterLink>
 
+    <!-- filter pencarian -->
     <form role="search" class="flex flex-wrap gap-2" @submit.prevent>
       <SearchInput v-model="search" label="Cari judul" placeholder="Cari judul" class="min-w-52 flex-1" />
       <select v-model="status" aria-label="Status" class="field-select !w-auto" @change="load">
@@ -98,7 +105,7 @@ onMounted(load)
       @update:model-value="tab = $event as 'pools' | 'bookings'"
     />
 
-    <LoadingState v-if="loading" />
+    <ListSkeleton v-if="skeleton" variant="buyer-history" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <div
       v-else
@@ -107,6 +114,7 @@ onMounted(load)
       :aria-labelledby="`buyer-history-tab-${tab}`"
       class="space-y-3"
     >
+      <!-- tab riwayat permintaan/pool -->
       <template v-if="tab === 'pools'">
         <EmptyState
           v-if="pools.length === 0"
@@ -171,6 +179,7 @@ onMounted(load)
         </article>
       </template>
 
+      <!-- tab riwayat layanan -->
       <template v-else>
         <EmptyState v-if="bookings.length === 0" title="Belum ada riwayat layanan" />
         <article

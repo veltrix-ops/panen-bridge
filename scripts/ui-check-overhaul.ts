@@ -8,14 +8,17 @@ import type { Browser, BrowserContext, ConsoleMessage, Page } from 'playwright-c
  * Prasyarat: web + API berjalan (npm run dev), database seed (`npm run db:init`).
  * Skrip ini MENULIS satu RFQ baru dan satu Group Chat. Jalankan `npm run db:init` setelahnya.
  */
+// URL app dan folder screenshot bisa di-override lewat env
 const baseUrl = (process.env.UI_BASE_URL ?? 'http://localhost:5173').replace(/\/$/, '')
 const shotDir = process.env.UI_SHOT_DIR ?? 'C:\\Users\\ASUS\\AppData\\Local\\Temp\\opencode'
 const results: { label: string; ok: boolean; detail: string }[] = []
 
+// nggak langsung throw: hasil dikumpulin dulu, di-print sekaligus di akhir
 function check(label: string, ok: boolean, detail = ''): void {
   results.push({ label, ok, detail })
 }
 
+// halaman nggak boleh bisa digeser ke samping (toleransi 1px)
 async function checkNoOverflow(page: Page, label: string): Promise<void> {
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -28,6 +31,7 @@ async function checkNoOverflow(page: Page, label: string): Promise<void> {
   )
 }
 
+// cek teks kelihatan tanpa bikin script crash kalau elemennya nggak ada
 async function visible(page: Page, text: string | RegExp): Promise<boolean> {
   return page
     .getByText(text)
@@ -36,6 +40,7 @@ async function visible(page: Page, text: string | RegExp): Promise<boolean> {
     .catch(() => false)
 }
 
+// buka halaman lalu cek heading, URL, overflow, dan error console sekaligus
 async function visit(
   page: Page,
   path: string,
@@ -46,6 +51,7 @@ async function visit(
   const onConsole = (message: ConsoleMessage) => {
     if (message.type() !== 'error') return
     const text = message.text()
+    // 401 itu wajar (cek sesi sebelum login), jadi di-skip
     if (/status of 401/.test(text)) return
     errors.push(text)
   }
@@ -63,8 +69,10 @@ async function visit(
   page.off('pageerror', onPageError)
 }
 
+// pakai Chrome yang sudah terpasang, nggak perlu download browser lagi
 const browser: Browser = await chromium.launch({ channel: 'chrome', headless: true })
 
+// login sekali per role, simpan storage state-nya buat dipakai ulang
 async function loginState(email: string, expectedPath: string) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   const page = await context.newPage()
@@ -88,6 +96,7 @@ check('login provider berhasil', qcLogin.ok)
 check('login admin berhasil', adminLogin.ok)
 check('login supplier berhasil', supplierLogin.ok)
 
+// bikin context baru yang sudah dalam keadaan login, ukuran viewport bisa diatur
 async function contextWith(
   state: Awaited<ReturnType<typeof loginState>>['state'],
   width = 1280,
@@ -101,6 +110,7 @@ async function contextWith(
   return { context, page }
 }
 
+// judul diberi timestamp biar RFQ tes gampang dibedakan tiap run
 const newTitle = `RFQ Overhaul UI ${Date.now()}`
 let createdRequestId = ''
 let createdChatHref = ''
@@ -407,6 +417,7 @@ let createdChatHref = ''
 
 await browser.close()
 
+// rangkuman PASS/FAIL; exit code 1 kalau ada yang gagal
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(

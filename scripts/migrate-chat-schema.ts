@@ -1,15 +1,18 @@
+// Migrasi tambahan untuk fitur chat di DB yang sudah terisi, tanpa drop data.
 import 'dotenv/config'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import type { RowDataPacket } from 'mysql2'
 import { pool } from '../server/db/client'
 
+// Urutan penting: bikin tabel private chat dulu, baru longgarkan jadi free chat.
 const migrationPaths = [
   fileURLToPath(new URL('../database/migrations/20261229_private_chats.sql', import.meta.url)),
   fileURLToPath(new URL('../database/migrations/20261230_free_chats.sql', import.meta.url)),
 ]
 
 try {
+    // Pre-check: tabel dasar harus sudah ada sebelum migrasi jalan.
   const [existingTables] = await pool.query<RowDataPacket[]>(
     `SELECT TABLE_NAME AS tableName
      FROM information_schema.tables
@@ -24,6 +27,7 @@ try {
   }
 
   for (const migrationPath of migrationPaths) {
+        // Split naif per ';' cukup karena file migrasi isinya DDL sederhana.
     const migration = await readFile(migrationPath, 'utf8')
     const statements = migration
       .split(';')
@@ -35,6 +39,7 @@ try {
     }
   }
 
+    // Post-check: pastikan tabel baru benar-benar kebentuk.
   const [createdTables] = await pool.query<RowDataPacket[]>(
     `SELECT TABLE_NAME AS tableName
      FROM information_schema.tables
@@ -46,6 +51,7 @@ try {
     throw new Error('Migrasi chat tidak membuat seluruh tabel yang diperlukan.')
   }
 
+    // Post-check kedua: kolom konteks harus sudah nullable supaya chat bebas bisa dibuat.
   const [nullableColumns] = await pool.query<RowDataPacket[]>(
     `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName, IS_NULLABLE AS isNullable
      FROM information_schema.columns

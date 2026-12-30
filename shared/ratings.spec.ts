@@ -1,3 +1,4 @@
+/* Test aturan rating: skor, tipe review, eligibility, ringkasan, dan isolasi antar user. */
 import { describe, expect, it } from 'vitest'
 import {
   buildRatingProgress,
@@ -62,6 +63,7 @@ describe('rating progress and role isolation', () => {
   })
 
   it('isolates given and received ratings per viewer', () => {
+    /* data campuran: dua arah di offer yang sama, plus booking dan buyer lain */
     const rows = [
       {
         id: 'r1',

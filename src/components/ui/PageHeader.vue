@@ -1,3 +1,4 @@
+<!-- Header halaman standar: judul, deskripsi, slot meta dan actions. -->
 <script setup lang="ts">
 withDefaults(
   defineProps<{

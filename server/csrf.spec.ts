@@ -1,7 +1,9 @@
 // @vitest-environment node
+/** Test proteksi CSRF berbasis header Origin di API. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { app } from './app.js'
 
+/* Simpan env asli biar test nggak bocor ke suite lain. */
 const originalAppOrigin = process.env.APP_ORIGIN
 
 beforeEach(() => {
@@ -13,6 +15,7 @@ afterEach(() => {
   else process.env.APP_ORIGIN = originalAppOrigin
 })
 
+/* Logout dipilih karena POST paling ringan buat ngetes middleware. */
 function postLogout(headers: Record<string, string>) {
   return app.request('http://localhost:8787/api/auth/logout', { method: 'POST', headers })
 }
@@ -35,6 +38,7 @@ describe('CSRF origin check', () => {
     expect(body.error.code).toBe('CSRF_ORIGIN')
   })
 
+  /* Di belakang reverse proxy, origin dicocokin ke header forwarded. */
   it('respects x-forwarded-host and x-forwarded-proto', async () => {
     const response = await postLogout({
       host: '127.0.0.1:8787',

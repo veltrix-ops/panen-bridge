@@ -1,3 +1,4 @@
+<!-- Antrian ulasan yang belum diisi pembeli. -->
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -6,11 +7,13 @@ import { apiFetch, ApiError } from '../../lib/http'
 import ReviewQueue from '../../components/rating/ReviewQueue.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ListSkeleton from '../../components/skeleton/ListSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 
 const pending = ref<PendingReviewDto[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
 async function load() {
@@ -32,7 +35,7 @@ onMounted(load)
   <section class="space-y-4">
     <PageHeader title="Tinjau ulasan" />
 
-    <LoadingState v-if="loading" />
+    <ListSkeleton v-if="skeleton" variant="reviews" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <ReviewQueue v-else :items="pending" hide-title>
       <template #empty>

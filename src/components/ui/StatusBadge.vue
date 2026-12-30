@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Badge status; warnanya ditentukan oleh tone. */
 const props = defineProps<{
   tone: 'success' | 'warning' | 'danger' | 'neutral'
   label: string

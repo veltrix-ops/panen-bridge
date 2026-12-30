@@ -1,3 +1,4 @@
+// REST PanenPool: cari permintaan, ajukan kontribusi, lihat PanenProof, dan tutup pool.
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -28,6 +29,7 @@ import { canClosePool } from '../../shared/workflow.js'
 import { isIsoCalendarDate, utcDateString } from '../lib/date.js'
 import { notImplemented } from './helpers.js'
 
+// Error zod jadi satu pesan per field.
 function poolValidationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
   const fields: Record<string, string> = {}
   for (const issue of issues) {
@@ -37,16 +39,19 @@ function poolValidationErrorBody(issues: readonly { path?: PropertyKey[]; messag
   return { error: { code: 'VALIDATION_ERROR', message: 'Isian belum benar.', fields } }
 }
 
+// Alias regions untuk join tiga level wilayah.
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')
 const districtRegion = alias(regions, 'district_region')
 
+// Query param angka, nilai kosong atau ngawur dianggap tidak difilter.
 function parseQuantityQuery(value: string | undefined): number | null {
   if (value === undefined || value.trim() === '') return null
   const parsed = Number(value)
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
 }
 
+// Error domain, dilempar di dalam transaksi supaya otomatis rollback.
 class PoolHttpError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409,
@@ -70,8 +75,10 @@ function respondPoolError(c: Context<AppEnv>, error: unknown) {
  */
 export const poolRoutes = new Hono<AppEnv>()
 
+// Semua route pool wajib login.
 poolRoutes.use('*', requireAuth)
 
+/** Pemasok ajukan kontribusi ke pool: validasi input, lalu cek kuota di dalam transaksi. */
 async function submitOffer(c: Context<AppEnv>) {
   const poolId = c.req.param('id')
   if (!poolId) return c.json({ error: { code: 'NOT_FOUND', message: 'PanenPool tidak ditemukan.' } }, 404)
@@ -107,6 +114,7 @@ async function submitOffer(c: Context<AppEnv>) {
     return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil supplier tidak ditemukan.' } }, 404)
   }
 
+    // Lock pool, request, dan offers supaya dua pemasok tidak bisa overbooking bareng.
   try {
     const result = await db.transaction(async (tx) => {
       const poolRows = await tx
@@ -155,6 +163,7 @@ async function submitOffer(c: Context<AppEnv>) {
         .from(supplierOffers)
         .where(eq(supplierOffers.panenPoolId, poolId))
         .for('update')
+            // Sisa kuota dihitung dari yang committed saja, bukan yang baru ditawarkan.
       const committed = sumCommitted(
         poolOffers.map((offer) => ({
           offeredQuantity: offer.offeredQuantity,
@@ -195,6 +204,7 @@ async function submitOffer(c: Context<AppEnv>) {
         notes: body.notes,
         status: 'submitted' as const,
       }
+            // Offer lama yang gugur di-reset dan dipakai ulang (unique key pool + supplier).
       let id: string | null = own?.id ?? null
       if (own) {
         await tx
@@ -224,6 +234,7 @@ async function submitOffer(c: Context<AppEnv>) {
   }
 }
 
+// Marketplace pemasok: permintaan yang masih buka, dengan filter wilayah dan kuantitas.
 poolRoutes.get('/requests', requireRole('supplier'), async (c) => {
   const search = c.req.query('search')?.trim()
   const province = c.req.query('province')
@@ -279,11 +290,13 @@ poolRoutes.get('/requests', requireRole('supplier'), async (c) => {
   return c.json({ data: rows })
 })
 
+// Daftar wilayah untuk dropdown filter.
 poolRoutes.get('/regions', async (c) => {
   const rows = await db.select().from(regions)
   return c.json({ data: rows })
 })
 
+// Ringkasan pool berdasarkan ID permintaan.
 poolRoutes.get('/requests/:id', async (c) => {
   const requestId = c.req.param('id')
   const poolRows = await db.select().from(panenPools).where(eq(panenPools.buyerRequestId, requestId)).limit(1)
@@ -296,12 +309,14 @@ poolRoutes.get('/requests/:id', async (c) => {
   return c.json({ data: summary && { ...summary, deliveryAddress } })
 })
 
+// Ringkasan pool berdasarkan ID pool.
 poolRoutes.get('/:id', async (c) => {
   const summary = await getPoolSummary(c.req.param('id'))
   if (!summary) return c.json({ error: { code: 'NOT_FOUND', message: 'PanenPool tidak ditemukan.' } }, 404)
   return c.json({ data: summary })
 })
 
+// Placeholder, belum diimplementasi.
 poolRoutes.get('/:id/offers', (c) =>
   notImplemented(c, 'Fase 4', 'Daftar offer pool belum diambil dari database (P4.7).'),
 )
@@ -310,6 +325,7 @@ poolRoutes.post('/:id/offers', requireRole('supplier'), (c) =>
   submitOffer(c),
 )
 
+/** Gate akses PanenProof: hanya pihak yang terlibat di pool (atau admin). */
 async function canViewPoolProof(
   user: { id: string; role: string },
   poolId: string,
@@ -372,6 +388,7 @@ async function canViewPoolProof(
         ),
       )
       .limit(1)
+        // Mitra lolos kalau punya penugasan aktif atau pernah di-booking di pool ini.
     if (assignment[0]) return true
     const booking = await db
       .select({ id: serviceBookings.id })
@@ -388,6 +405,7 @@ async function canViewPoolProof(
   return false
 }
 
+// Batch fisik milik pool.
 poolRoutes.get('/:id/batches', async (c) => {
   const poolId = c.req.param('id')
   const proof = await getPanenProof(poolId)
@@ -400,6 +418,7 @@ poolRoutes.get('/:id/batches', async (c) => {
   return c.json({ data: proof.batches })
 })
 
+// Laporan mutu lengkap pool.
 poolRoutes.get('/:id/proof', async (c) => {
   const poolId = c.req.param('id')
   const proof = await getPanenProof(poolId)
@@ -412,6 +431,7 @@ poolRoutes.get('/:id/proof', async (c) => {
   return c.json({ data: proof })
 })
 
+// Tutup pool (completed/cancelled), hanya pembeli pemilik atau admin.
 poolRoutes.post(
   '/:id/close',
   requireRole('buyer', 'admin'),
@@ -488,6 +508,7 @@ poolRoutes.post(
           .set({ status: body.outcome === 'completed' ? 'closed' : 'cancelled' })
           .where(eq(buyerRequests.id, request.id))
 
+                // Batal = efek domino: offer, service request, dan booking yang masih jalan ikut dibatalkan.
         if (body.outcome === 'cancelled') {
           const openOffers = await tx
             .select({ id: supplierOffers.id, status: supplierOffers.status })
@@ -553,6 +574,7 @@ poolRoutes.post(
   },
 )
 
+// Placeholder buka ulang pool.
 poolRoutes.post('/:id/reopen', requireRole('buyer', 'admin'), (c) =>
   notImplemented(c, 'Fase 4', 'Buka kembali intake pool belum diaktifkan (PRD §11.3).'),
 )

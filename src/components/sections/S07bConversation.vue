@@ -1,8 +1,10 @@
 <script setup lang="ts">
+/** Section landing soal chat dan pesanan: mockup HP statis plus dua kartu ilustrasi. */
 import { content } from '../../content/landing'
 
 const copy = content.conversation
 
+/* Percakapan dummy buat mockup, tone 'b' cuma buat bedain warna nama. */
 const messages = [
   { side: 'me', time: '09.12', text: 'Saya butuh 1.000 kg cabai merah.' },
   { side: 'them', name: 'Petani A', tone: '', time: '09.13', text: 'Siap, saya bisa isi 600 kg.' },
@@ -89,6 +91,7 @@ const messages = [
 </template>
 
 <style scoped>
+/* Token warna lokal section ini. */
 .ks {
   --ink: #10231a;
   --primary: #166534;
@@ -97,6 +100,7 @@ const messages = [
   font-family: var(--font-display);
   color: var(--ink);
 }
+/* Reset kecil, scoped di section aja. */
 .ks * {
   box-sizing: border-box;
   margin: 0;
@@ -126,6 +130,7 @@ const messages = [
   max-width: 44ch;
 }
 
+/* Grid 2 kolom, kartu chat makan full row. */
 .ks-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -157,6 +162,7 @@ const messages = [
     linear-gradient(145deg, #166534 35%, #0f4a26);
   border: 0;
 }
+/* Motif lingkaran konsentris di pojok, di-mask biar memudar. */
 .ks-chat::before {
   content: '';
   position: absolute;
@@ -181,6 +187,7 @@ const messages = [
   align-items: flex-start;
   padding-bottom: 28px;
 }
+/* Stepper bernomor pakai CSS counter. */
 .ks-steps {
   list-style: none;
   counter-reset: s;
@@ -208,6 +215,7 @@ const messages = [
   display: grid;
   place-items: center;
 }
+/* Garis penghubung antar step. */
 .ks-steps li:not(:last-child)::after {
   content: '';
   position: absolute;
@@ -263,6 +271,7 @@ const messages = [
   font-size: 11.5px;
   line-height: 1.4;
 }
+/* Header chat di mockup. */
 .ks-head {
   display: flex;
   align-items: center;
@@ -300,6 +309,7 @@ const messages = [
   place-items: center;
   font-size: 13px;
 }
+/* Titik hijau online. */
 .ks-ava::after {
   content: '';
   position: absolute;
@@ -311,6 +321,7 @@ const messages = [
   background: #22c55e;
   border: 2px solid #fff;
 }
+/* Bubble chat, nempel ke bawah kayak app chat asli. */
 .ks-msgs {
   flex: 1;
   min-height: 0;
@@ -349,6 +360,7 @@ const messages = [
   font-size: 9px;
   opacity: 0.7;
 }
+/* Input palsu, padding bawah gede karena HP-nya sengaja kepotong. */
 .ks-input {
   display: flex;
   gap: 8px;

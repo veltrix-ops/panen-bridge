@@ -10,9 +10,45 @@ PanenBridge adalah platform agregasi hasil panen yang menghubungkan pembeli deng
 
 > Proyek ini adalah **MVP untuk demonstrasi**. Akun, aktor, transaksi, dan angka di aplikasi (termasuk statistik di landing page) bersifat ilustratif, bukan data operasional.
 
-![Landing page PanenBridge](docs/screenshots/landing-page.jpg)
+## Table of Contents
 
-**Daftar isi:** [Research & References](#research--references) · [Product Overview](#product-overview) · [Business Value](#business-value--target-users) · [Fitur & Halaman](#fitur--halaman) · [User Journey](#user-journey) · [Teknologi & Arsitektur](#technology-stack--arsitektur) · [Instalasi](#instalasi--local-development) · [Demo Mode](#demo-mode) · [Roadmap](#roadmap)
+- [Research & References](#research--references)
+  - [Penelitian akademik](#penelitian-akademik)
+  - [Pemberitaan & publikasi resmi](#pemberitaan--publikasi-resmi)
+- [Product Overview](#product-overview)
+- [Business Value & Target Users](#business-value--target-users)
+- [Landing Page](#landing-page)
+  - [Urutan section](#urutan-section)
+  - [How It Works: journey berbasis scrollytelling](#how-it-works-journey-berbasis-scrollytelling)
+  - [Testimoni](#testimoni)
+  - [Navigasi dan tombol mengambang](#navigasi-dan-tombol-mengambang)
+  - [Aksesibilitas](#aksesibilitas)
+- [Fitur & Halaman](#fitur--halaman)
+  - [Halaman publik](#halaman-publik)
+  - [Dashboard per peran (Aktif)](#dashboard-per-peran-aktif)
+  - [Permintaan pembeli & PanenPool (Aktif)](#permintaan-pembeli--panenpool-aktif)
+  - [Cari permintaan & kontribusi (Aktif)](#cari-permintaan--kontribusi-aktif)
+  - [Batch, mutu, dan PanenProof (Parsial)](#batch-mutu-dan-panenproof-parsial)
+  - [PanenPartner: direktori, penawaran, booking (Aktif)](#panenpartner-direktori-penawaran-booking-aktif)
+  - [Fitur pendukung](#fitur-pendukung)
+- [User Journey](#user-journey)
+- [Technology Stack & Arsitektur](#technology-stack--arsitektur)
+- [Instalasi & Local Development](#instalasi--local-development)
+  - [Prerequisites](#prerequisites)
+  - [Clone repository](#clone-repository)
+  - [Environment configuration](#environment-configuration)
+  - [Cara A: lokal](#cara-a-lokal)
+  - [Cara B: Docker Compose](#cara-b-docker-compose)
+  - [Cara C: database remote (Railway, MySQL hosting lain)](#cara-c-database-remote-railway-mysql-hosting-lain)
+  - [Cara D: Vercel + MySQL remote](#cara-d-vercel--mysql-remote)
+  - [Perintah lain](#perintah-lain)
+- [Demo Mode](#demo-mode)
+- [Roadmap](#roadmap)
+  - [Implemented](#implemented)
+  - [In Progress (sebagian tersedia)](#in-progress-sebagian-tersedia)
+  - [Planned](#planned)
+- [Dokumentasi & Kontribusi](#dokumentasi--kontribusi)
+- [License](#license)
 
 ---
 
@@ -87,6 +123,88 @@ PanenBridge dirancang untuk membantu mengatasi **sebagian** hambatan pemasaran d
 
 Pembeli individu dan reseller belum memiliki alur khusus, dan belum ada pendaftaran akun mandiri.
 
+## Landing Page
+
+Halaman publik di `/` adalah pintu masuk PanenBridge. Pengunjung belum punya akun, jadi halaman ini harus menjawab tiga hal secara berurutan: masalah apa yang diselesaikan, bagaimana alurnya, dan di mana posisi pengunjung (pembeli, pemasok, atau mitra layanan). Semua angka, testimoni, dan contoh transaksi di dalamnya ilustratif.
+
+**Alur cerita:** kenali (Hero) → pahami masalah → lihat solusi (tiga modul) → **ikuti perjalanan cabai** → pilih peran → percaya (percakapan, testimoni, FAQ) → bergabung.
+
+**Pendekatan desain**
+
+- **Konteks lokal:** ilustrasi lahan, pickup, truk, peti cabai, dan gudang dipakai menggantikan ikon generik. Copy berbahasa Indonesia.
+- **Tunjukkan, bukan hanya jelaskan:** konsep PanenPool ("satu permintaan, banyak pemasok") diperagakan lewat peta yang bergerak, dengan angka 600 kg + 400 kg = 1.000 kg.
+- **Jujur soal status:** copy menyebut data sebagai demo dan formulir "Join" tidak mengirim apa pun.
+- **Interaktif seperlunya:** peta heksagon di Hero dapat disorot, ditandai, dan disaring lewat legenda; peran dan FAQ dibuka sesuai pilihan.
+
+![Hero landing page](docs/screenshots/landing-page.jpg)
+
+### Urutan section
+
+| Section | Menu navbar | Isi |
+|---|---|---|
+| Hero | Beranda | Judul utama, tiga statistik dengan animasi hitung, dan peta heksagon interaktif Indonesia, Malaysia, serta Singapura |
+| Masalah | Tentang | Pasokan terfragmentasi, kualitas sulit dilacak, layanan sulit dijangkau |
+| Ekosistem | Fitur | Timeline tiga modul: PanenPool, PanenProof, PanenPartner |
+| Cara kerja | Cara Kerja | Perjalanan 1.000 kg cabai dari permintaan sampai gudang pembeli |
+| Untuk siapa | - | Tab peran: Pembeli, Pemasok, Mitra Layanan |
+| Percakapan | - | Contoh permintaan yang ditanggapi petani lewat chat, pesanan, dan mitra |
+| Testimoni | Testimoni | Kolase foto dan carousel ulasan fiktif |
+| FAQ | FAQ | Pertanyaan umum dan tautan WhatsApp |
+| Bergabung | Tombol "Join PanenBridge" | Formulir minat, hanya divalidasi di browser |
+| Footer | - | Navigasi, kontak (tautan media sosial dan email masih placeholder) |
+
+### How It Works: journey berbasis scrollytelling
+
+**Scrollytelling** (*scroll* + *storytelling*) adalah cara bercerita di web ketika posisi gulir menggerakkan visual dan narasi secara bertahap. Pola ini populer lewat jurnalisme interaktif, misalnya *Snow Fall* dari The New York Times (2012), dan banyak dipakai pada halaman produk serta landing page.
+
+**Mengapa dipakai di sini**
+
+- Alur PanenBridge bersifat berurutan dan melibatkan banyak pihak, sehingga sulit ditangkap dari daftar langkah statis.
+- Pengunjung mengatur tempo sendiri: gulir turun untuk maju, gulir naik untuk memutar balik.
+- Teks dan gambar muncul bersamaan, jadi tiap tahap punya satu pesan dan satu angka.
+
+**Lima bab perjalanan**
+
+| Bab | Yang terlihat di peta | Angka |
+|---|---|---|
+| 1. Satu permintaan, banyak petani | Permintaan berangkat dari gudang pembeli | 1.000 kg diminta |
+| 2. Petani A menyanggupi 600 kg | Pickup A memuat cabai dan menuju titik kumpul | 600 kg |
+| 3. Petani B melengkapi sisanya | Pickup B bergabung, muatan tetap tercatat per petani | + 400 kg |
+| 4. Diperiksa, lalu disatukan | Mitra pengumpul memeriksa mutu, satu truk berangkat | 600 + 400 = 1.000 kg |
+| 5. Seribu kilogram sampai | Sepuluh peti muncul satu per satu di gudang pembeli | 1.000 kg diterima |
+
+| Desktop | Ponsel |
+|---|---|
+| ![Cara kerja di desktop](docs/screenshots/landing-journey.jpg) | <img src="docs/screenshots/landing-journey-mobile.jpg" alt="Cara kerja di ponsel" width="260"> |
+
+**Cara membuatnya** (GSAP ScrollTrigger + SVG, `src/lib/journeyStory.ts`)
+
+- **Pin dan scrub:** panggung ditahan setinggi layar dan timeline mengikuti posisi scroll.
+- **Kamera mengikuti kendaraan:** peta digeser sehingga pickup atau truk tetap berada di dalam layar.
+- **Jeda tiap stasiun:** setelah tiba, gerakan berhenti sejenak agar teks sempat dibaca.
+- **Responsif:** sampai lebar 800px, judul section ikut di dalam panggung dan ukuran objek diperkecil. Saat ukuran berubah, peta digambar ulang tanpa kehilangan posisi baca.
+- **Aksesibel:** dengan `prefers-reduced-motion`, panggung tidak ditahan dan peta tampil langsung dalam keadaan akhir. Narasi berupa teks HTML biasa; peta SVG disembunyikan dari pembaca layar.
+
+### Testimoni
+
+Testimoni fiktif dan diberi keterangan "Testimoni ilustratif, bukan dari pengguna asli".
+
+![Section testimoni](docs/screenshots/landing-testimoni.jpg)
+
+### Navigasi dan tombol mengambang
+
+- Navbar menyusut menjadi pil setelah digulir dan menandai section yang sedang dibaca. Di layar kecil menjadi menu lipat.
+- Tombol WhatsApp selalu ada di kanan bawah.
+- Tombol "Kembali ke atas" muncul setelah melewati satu layar. Tombol WhatsApp bergeser ke kiri untuk memberi tempat.
+
+### Aksesibilitas
+
+- Pengguna dengan `prefers-reduced-motion` mendapat halaman tanpa animasi scroll.
+- Animasi masuk memakai `opacity` sehingga heading tetap terbaca oleh teknologi bantu.
+- Audit Lighthouse Accessibility pada build lokal (Desember 2026) mendapat skor 100 untuk mobile dan desktop. Skor ini belum mencakup uji screen reader atau perangkat fisik.
+
+Copy halaman ada di `src/content/landing.ts`, komponennya di `src/components/sections/`, dan animasinya di `src/lib/landingMotion.ts` serta `src/lib/journeyStory.ts`.
+
 ## Fitur & Halaman
 
 Status: **Aktif** (UI terhubung ke API dan database) · **Parsial** (belum lengkap) · **Prototype** (tampilan saja).
@@ -100,9 +218,7 @@ Status: **Aktif** (UI terhubung ke API dan database) · **Parsial** (belum lengk
 | `/login` | Masuk dengan akun demo | Aktif |
 | `/403`, halaman 404 | Akses ditolak dan halaman tidak ditemukan | Aktif |
 
-Testimoni di landing page fiktif dan diberi keterangan "Testimoni ilustratif, bukan dari pengguna asli".
-
-![Section testimoni](docs/screenshots/landing-testimoni.jpg)
+Rincian landing page ada di [Landing Page](#landing-page).
 
 ![Halaman login demo](docs/screenshots/login-demo.jpg)
 
@@ -369,8 +485,8 @@ Vercel menyajikan frontend hasil `vite build` (`dist/`) dan API Hono lewat satu 
    - `MYSQL_CONNECTION_LIMIT=2`
    - `MYSQL_SSL_CA` bila perlu verifikasi penuh (isi **PEM langsung**, bukan path file)
    - `APP_ORIGIN=https://<domain-vercel>` (opsional; request same-origin sudah diizinkan)
-   - `VITE_WHATSAPP_NUMBER` (wajib untuk build frontend; isi nomor WhatsApp internasional tanpa `+`, spasi, atau tanda baca)
-3. Deploy dengan import repo GitHub (framework preset **Vite**); `vercel.json` mengatur `npm run build`, output `dist`, dispatcher `/api/*`, serta fallback SPA untuk rute seperti `/login`. Build akan gagal jika `VITE_WHATSAPP_NUMBER` belum diisi; setelah menambah atau mengubahnya, redeploy.
+   - `VITE_WHATSAPP_NUMBER` bila dipakai frontend
+3. Deploy dengan import repo GitHub (framework preset **Vite**); `vercel.json` mengatur `npm run build`, output `dist`, dispatcher `/api/*`, serta fallback SPA untuk rute seperti `/login`.
 4. Verifikasi: `GET /api/health` mengembalikan JSON, login berhasil, satu alur database berjalan, dan refresh di rute dalam tidak 404.
 
 Catatan:
@@ -457,14 +573,15 @@ Tidak ada flag khusus: demo mode adalah database yang sudah diisi `npm run db:in
 
 ## Dokumentasi & Kontribusi
 
-- [Spesifikasi produk](docs/PANENBRIDGE_PRODUCT_SPEC.md) · [Roadmap MVP](docs/PANENBRIDGE_MVP_ROADMAP.md) · [Menjalankan dengan Docker](docs/RUN_LOCAL.md)
+| Dokumen | Isi |
+|---|---|
+| [Spesifikasi produk](docs/PANENBRIDGE_PRODUCT_SPEC.md) | Definisi produk dan MVP: apa yang dibangun dan aturannya |
+| [Roadmap MVP](docs/PANENBRIDGE_MVP_ROADMAP.md) | Rencana implementasi per fase, changelog, dan progres |
+| [Menjalankan dengan Docker](docs/RUN_LOCAL.md) | Panduan menjalankan app dan MySQL lewat Docker Compose |
+
 - Copy landing page berada di `src/content/landing.ts`, token warna di `src/styles/tokens.css`.
 - Jangan commit `.env`, `.env.docker`, atau kredensial.
 - Sebelum mengirim perubahan: `npm run typecheck && npm test && npm run build`.
-
-## Kredit
-
-Foto kolase testimoni (`public/landing/rating/`): Pinterest. Hak cipta milik masing-masing pemilik dan tidak tercakup lisensi MIT proyek ini.
 
 ## License
 

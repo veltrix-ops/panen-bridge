@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Detail kontribusi supplier: lihat status, konfirmasi komitmen, atau ajukan ubah jumlah/harga. */
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
@@ -14,7 +15,8 @@ import {
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DetailSkeleton from '../../components/skeleton/DetailSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import MoneyInput from '../../components/ui/MoneyInput.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -22,20 +24,24 @@ import StatusBadge from '../../components/ui/StatusBadge.vue'
 const route = useRoute()
 const offer = ref<MyContribution | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const actionError = ref('')
 const busy = ref(false)
+// dialog mana yang lagi terbuka
 const dialog = ref<'' | 'commit' | 'change'>('')
 const editing = ref(false)
 const quantity = ref<number | ''>('')
 const price = ref<number | undefined>()
 
 const offerId = computed(() => String(route.params.id))
+// tombol kirim cuma valid kalau jumlah atau harga beda dari sekarang
 const changed = computed(
   () =>
     offer.value !== null &&
     (Number(quantity.value) !== offer.value.offeredQuantity || price.value !== offer.value.proposedPrice),
 )
+// selisih dihitung dari pengajuan awal, bukan dari angka terakhir
 const difference = computed(() =>
   offer.value ? Number(quantity.value) - (offer.value.initialQuantity ?? offer.value.offeredQuantity) : 0,
 )
@@ -50,6 +56,7 @@ const changeMessage = computed(() => {
   return `Buyer akan diberi tahu bahwa Anda ${summary}. Buyer dapat menerima atau menolak; sebelum itu jumlah lama tetap berlaku.`
 })
 
+// API belum dipakai per id, jadi ambil list milik sendiri lalu cari
 async function load() {
   loading.value = true
   error.value = ''
@@ -63,6 +70,7 @@ async function load() {
   }
 }
 
+// prefill pakai nilai pending kalau masih ada pengajuan yang belum diputus
 function startEdit() {
   if (!offer.value) return
   quantity.value = offer.value.pendingQuantity ?? offer.value.offeredQuantity
@@ -71,6 +79,7 @@ function startEdit() {
   editing.value = true
 }
 
+// validasi dulu, baru buka dialog konfirmasi
 function review() {
   actionError.value = ''
   if (!price.value) actionError.value = 'Harga per kg wajib diisi.'
@@ -78,6 +87,7 @@ function review() {
   else dialog.value = 'change'
 }
 
+// satu handler untuk dua aksi: commit atau kirim perubahan
 async function run() {
   if (!offer.value) return
   const kind = dialog.value
@@ -103,14 +113,16 @@ async function run() {
   }
 }
 
+// pindah id di route yang sama = muat ulang
 watch(offerId, load)
 onMounted(load)
+// warning kalau mau pergi padahal editan belum dikirim
 useUnsavedGuard(() => editing.value && changed.value)
 </script>
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <DetailSkeleton v-if="skeleton" variant="contribution" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState v-else-if="!offer" title="Kontribusi tidak ditemukan" />
     <template v-else>
@@ -120,6 +132,7 @@ useUnsavedGuard(() => editing.value && changed.value)
         </template>
       </PageHeader>
 
+      <!-- CTA paling penting saat buyer sudah setuju -->
       <div
         v-if="offer.status === 'accepted'"
         class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-soft/60 px-4 py-3 text-sm text-harvest"
@@ -153,6 +166,7 @@ useUnsavedGuard(() => editing.value && changed.value)
           </div>
         </dl>
 
+        <!-- status pengajuan perubahan -->
         <p v-if="hasPendingChange(offer)" class="bg-warning-soft/50 px-5 py-3 text-sm text-harvest" role="status">
           Menunggu keputusan buyer: {{ formatNumber(offer.pendingQuantity!) }} kg,
           {{ formatOfferPrice(offer.pendingPrice, 'kg') }}.
@@ -161,6 +175,7 @@ useUnsavedGuard(() => editing.value && changed.value)
           Perubahan terakhir {{ offer.changeDecision === 'accepted' ? 'diterima' : 'ditolak' }} buyer.
         </p>
 
+        <!-- form edit; kalau nggak lagi edit, tampilkan link dan tombol ubah -->
         <form v-if="editing" class="space-y-3 p-5" @submit.prevent="review">
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="block">

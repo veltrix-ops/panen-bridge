@@ -1,3 +1,4 @@
+/** Route chat pribadi (DM) antar dua user. */
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -18,9 +19,11 @@ import {
 export const privateChatRoutes = new Hono<AppEnv>()
 privateChatRoutes.use('*', requireAuth)
 
+// user boleh ada di slot satu atau dua.
 const participantFilter = (userId: string) =>
   or(eq(privateChats.userOneId, userId), eq(privateChats.userTwoId, userId))!
 
+// Ambil chat hanya kalau user memang pesertanya.
 async function getPrivateChatForUser(chatId: string, userId: string) {
   const rows = await db
     .select({
@@ -41,6 +44,7 @@ async function getPrivateChatForUser(chatId: string, userId: string) {
   return rows[0]
 }
 
+// Bedain 404 (gak ada) dan 403 (bukan punya lo).
 async function notFoundOrForbidden(c: Context<AppEnv>, chatId: string) {
   const rows = await db
     .select({ id: privateChats.id })
@@ -56,6 +60,7 @@ async function notFoundOrForbidden(c: Context<AppEnv>, chatId: string) {
   )
 }
 
+// inbox: tiap chat dilengkapi lawan bicara, pesan terakhir, dan timestamp pesan masuk.
 privateChatRoutes.get('/', async (c) => {
   const user = c.get('user')!
   const chats = await db
@@ -76,6 +81,7 @@ privateChatRoutes.get('/', async (c) => {
     .orderBy(desc(privateChats.updatedAt))
 
   const data = []
+  // N+1 query per chat; aman selama jumlah chat masih kecil.
   for (const chat of chats) {
     const otherUserId = chat.userOneId === user.id ? chat.userTwoId : chat.userOneId
     const [otherUsers, lastMessages, incoming] = await Promise.all([
@@ -110,6 +116,7 @@ privateChatRoutes.get('/', async (c) => {
   return c.json({ data })
 })
 
+// mulai DM (atau pakai yang sudah ada). Admin gak ikut.
 privateChatRoutes.post(
   '/',
   zValidator(
@@ -139,6 +146,7 @@ privateChatRoutes.post(
       return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Admin tidak dapat menjadi lawan bicara.' } }, 400)
     }
 
+    // kalau dimulai dari grup, dua-duanya wajib anggota grup itu.
     if (groupChatId) {
       const group = await db
         .select({ id: groupChats.id })
@@ -162,9 +170,11 @@ privateChatRoutes.post(
       }
     }
 
+    // urutan ID dibakukan biar satu pasangan cuma punya satu chat.
     const [userOneId, userTwoId] = [user.id, otherUserId].sort()
     const outcome = await db.transaction(async (tx) => {
       await tx
+        // lock baris kedua user supaya request barengan gak bikin chat dobel.
         .select({ id: users.id })
         .from(users)
         .where(inArray(users.id, [userOneId, userTwoId]))
@@ -193,6 +203,7 @@ privateChatRoutes.post(
   },
 )
 
+// detail chat + daftar peserta.
 privateChatRoutes.get('/:id', async (c) => {
   const user = c.get('user')!
   const chat = await getPrivateChatForUser(c.req.param('id'), user.id)
@@ -217,6 +228,7 @@ privateChatRoutes.get('/:id', async (c) => {
   })
 })
 
+// riwayat pesan, urut dari yang paling lama.
 privateChatRoutes.get('/:id/messages', async (c) => {
   const user = c.get('user')!
   const chatId = c.req.param('id')
@@ -237,6 +249,7 @@ privateChatRoutes.get('/:id/messages', async (c) => {
 })
 
 privateChatRoutes.post(
+  // kirim pesan, sekalian bump updatedAt biar chat naik ke atas inbox.
   '/:id/messages',
   zValidator('json', z.object({ body: z.string().trim().min(1).max(2000) })),
   async (c) => {

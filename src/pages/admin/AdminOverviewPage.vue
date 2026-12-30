@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Dashboard admin read-only: statistik, permintaan, pengguna, dan booking. */
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
@@ -29,6 +30,7 @@ const loading = ref(true)
 const error = ref('')
 const tab = ref<AdminTab>('overview')
 
+/* tab disimpan di query URL biar bisa di-refresh/share */
 function applyTab(next: AdminTab) {
   tab.value = next
   const query = { ...route.query }
@@ -37,6 +39,7 @@ function applyTab(next: AdminTab) {
   void router.replace({ query })
 }
 
+/* tab dari URL divalidasi dulu, ngaco balik ke overview */
 function initialTab(): AdminTab {
   const value = route.query.tab
   return typeof value === 'string' && (ADMIN_TABS as string[]).includes(value)
@@ -44,10 +47,12 @@ function initialTab(): AdminTab {
     : 'overview'
 }
 
+/* total user dari hitungan per role */
 const totalUsers = computed(() => {
   const counts = summary.value?.counts.usersByRole ?? {}
   return Object.values(counts).reduce((total, value) => total + value, 0)
 })
+/* empat angka utama */
 const cards = computed(() => {
   const counts = summary.value?.counts
   if (!counts) return []
@@ -58,6 +63,7 @@ const cards = computed(() => {
     { label: 'Penawaran supplier', value: counts.offers },
   ]
 })
+/* angka detail tambahan */
 const details = computed(() => {
   const counts = summary.value?.counts
   if (!counts) return []
@@ -76,6 +82,7 @@ const details = computed(() => {
     { label: 'Booking tertutup', value: counts.closedBookings },
   ]
 })
+/* tile "perlu perhatian", klik lompat ke tab terkait */
 const attentionTiles = computed(() => {
   const attention = summary.value?.attention
   if (!attention) return []
@@ -114,6 +121,7 @@ const attentionTiles = computed(() => {
     },
   ]
 })
+/* definisi tab + badge jumlah */
 const tabs = computed(() => [
   { id: 'overview', label: 'Ringkasan' },
   {
@@ -126,6 +134,7 @@ const tabs = computed(() => [
   { id: 'bookings', label: 'Booking', count: summary.value?.recentBookings.length ?? 0 },
 ])
 
+/* AppTabs kirim string, dipersempit ke AdminTab */
 function onTabChange(value: string) {
   if (value === 'overview' || value === 'requests' || value === 'users' || value === 'bookings') {
     applyTab(value)
@@ -136,6 +145,7 @@ function openTileTab(value: string) {
   onTabChange(value)
 }
 
+/* data cukup di-fetch sekali, pindah tab tidak reload */
 onMounted(async () => {
   tab.value = initialTab()
   try {
@@ -182,6 +192,7 @@ onMounted(async () => {
     />
 
     <template v-else>
+      <!-- kartu statistik utama -->
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <article
           v-for="card in cards"
@@ -195,6 +206,7 @@ onMounted(async () => {
         </article>
       </div>
 
+      <!-- tile perhatian operasional -->
       <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <button
           v-for="tile in attentionTiles"
@@ -234,6 +246,7 @@ onMounted(async () => {
         @update:model-value="onTabChange"
       />
 
+      <!-- tab Ringkasan -->
       <div
         v-if="tab === 'overview'"
         id="admin-overview-panel-overview"
@@ -298,6 +311,7 @@ onMounted(async () => {
         </SectionCard>
       </div>
 
+      <!-- tab Permintaan -->
       <div
         v-else-if="tab === 'requests'"
         id="admin-overview-panel-requests"
@@ -360,6 +374,7 @@ onMounted(async () => {
         </SectionCard>
       </div>
 
+      <!-- tab Pengguna -->
       <div
         v-else-if="tab === 'users'"
         id="admin-overview-panel-users"
@@ -416,6 +431,7 @@ onMounted(async () => {
         </SectionCard>
       </div>
 
+      <!-- tab Booking -->
       <div
         v-else
         id="admin-overview-panel-bookings"

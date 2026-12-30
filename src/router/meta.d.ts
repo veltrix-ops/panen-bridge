@@ -1,3 +1,4 @@
+/** Nambah tipe field meta route vue-router, dipakai route guard dan layout. */
 import type { Role } from '../../shared/roles'
 
 declare module 'vue-router' {

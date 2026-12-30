@@ -8,6 +8,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: number | undefined] }>()
 
 const text = computed(() => (props.modelValue === undefined ? '' : formatNumber(props.modelValue)))
 
+/* Buang non-digit, mentok 10 digit, lalu format ulang langsung di input. */
 function onInput(event: Event) {
   const element = event.target as HTMLInputElement
   const digits = element.value.replace(/\D/g, '').slice(0, 10)

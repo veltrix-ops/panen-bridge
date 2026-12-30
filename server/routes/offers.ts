@@ -1,3 +1,4 @@
+/** Route offer (kontribusi supplier): list, terima/tolak, konfirmasi komitmen, dan ajukan perubahan. */
 import { Hono } from 'hono'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Context } from 'hono'
@@ -24,6 +25,7 @@ export const offerRoutes = new Hono<AppEnv>()
 
 offerRoutes.use('*', requireAuth)
 
+// Di-throw dari dalam transaksi biar rollback, lalu diubah jadi response JSON.
 class HttpError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409,
@@ -34,6 +36,7 @@ class HttpError extends Error {
   }
 }
 
+// Error selain HttpError dilempar lagi ke handler global.
 function errorResponse(c: Context<AppEnv>, error: unknown) {
   if (error instanceof HttpError) {
     return c.json({ error: { code: error.code, message: error.message } }, error.status)
@@ -41,6 +44,7 @@ function errorResponse(c: Context<AppEnv>, error: unknown) {
   throw error
 }
 
+// daftar offer milik supplier yang login, plus info request & pool.
 offerRoutes.get('/my', requireRole('supplier'), async (c) => {
   const profile = await db.select().from(supplierProfiles).where(eq(supplierProfiles.userId, c.get('user')!.id)).limit(1)
   if (!profile[0]) return c.json({ data: [] })
@@ -77,6 +81,7 @@ offerRoutes.get('/my', requireRole('supplier'), async (c) => {
   return c.json({ data: rows })
 })
 
+// Buyer setuju: status jadi accepted, belum dihitung komitmen sampai supplier konfirmasi.
 async function acceptOffer(c: Context<AppEnv>) {
   const offerId = c.req.param('id')
   if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Kontribusi tidak ditemukan.' } }, 404)
@@ -165,6 +170,7 @@ async function acceptOffer(c: Context<AppEnv>) {
   }
 }
 
+// Buyer tolak, alasan opsional. Offer yang sudah dikonfirmasi gak bisa ditolak.
 async function rejectOffer(c: Context<AppEnv>) {
   const offerId = c.req.param('id')
   if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Kontribusi tidak ditemukan.' } }, 404)
@@ -266,6 +272,7 @@ async function rejectOffer(c: Context<AppEnv>) {
   }
 }
 
+// Supplier konfirmasi: titik komitmen masuk hitungan target, rawan race makanya di-lock.
 async function confirmCommitment(c: Context<AppEnv>) {
   const offerId = c.req.param('id')
   if (!offerId) return c.json({ error: { code: 'NOT_FOUND', message: 'Kontribusi tidak ditemukan.' } }, 404)
@@ -344,6 +351,7 @@ async function confirmCommitment(c: Context<AppEnv>) {
         throw new HttpError(400, 'VALIDATION_ERROR', 'Kuantitas yang diterima tidak valid.')
       }
 
+      // lock semua offer di pool biar total komitmen akurat.
       const poolOffers = await tx
         .select()
         .from(supplierOffers)
@@ -374,6 +382,7 @@ async function confirmCommitment(c: Context<AppEnv>) {
         .where(and(eq(supplierOffers.id, offerId), eq(supplierOffers.status, 'accepted')))
 
       const newCommitted = committed + quantity
+      // status request & pool ikut total komitmen terbaru.
       const outcome = computeCommitmentOutcome(request.targetQuantity, newCommitted)
       await tx
         .update(buyerRequests)
@@ -402,6 +411,7 @@ async function confirmCommitment(c: Context<AppEnv>) {
   }
 }
 
+// tipe object transaksi Drizzle, diambil dari signature db.transaction.
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 /** Kunci pool, permintaan, dan offer, lalu pastikan offer masih boleh diubah. */
@@ -482,6 +492,7 @@ offerRoutes.patch('/:id', requireRole('supplier'), async (c) => {
   }
 })
 
+// Buyer terima/tolak perubahan yang diajukan supplier.
 async function decideChange(c: Context<AppEnv>, decision: 'accepted' | 'rejected') {
   const offerId = c.req.param('id')!
   const [profile] = await db
@@ -539,6 +550,7 @@ async function decideChange(c: Context<AppEnv>, decision: 'accepted' | 'rejected
   }
 }
 
+// endpoint aksi: tipis, logikanya ada di fungsi di atas.
 offerRoutes.post('/:id/change/accept', requireRole('buyer'), (c) => decideChange(c, 'accepted'))
 offerRoutes.post('/:id/change/reject', requireRole('buyer'), (c) => decideChange(c, 'rejected'))
 

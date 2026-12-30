@@ -1,3 +1,4 @@
+<!-- Dashboard Mitra Layanan: angka ringkas, yang perlu ditindak, booking jalan, dan kalender. -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -11,15 +12,18 @@ import ProviderCard from '../../components/provider/ProviderCard.vue'
 import WorkCard from '../../components/provider/WorkCard.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DashboardSkeleton from '../../components/skeleton/DashboardSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import ScheduleCalendar from '../../components/ui/ScheduleCalendar.vue'
 
 const items = ref<WorkItem[]>([])
 const bookings = ref<ServiceBookingSummaryDto[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
+// Status booking yang masih dianggap berjalan.
 const RUNNING = ['scheduled', 'in_progress', 'report_submitted', 'accepted_by_client']
 const actions = computed(() => items.value.filter((item) => item.stage === 'action'))
 const activeBookings = computed(() => bookings.value.filter((row) => RUNNING.includes(row.status)))
@@ -29,6 +33,7 @@ const stats = computed(() => [
   { label: 'Booking berjalan', value: activeBookings.value.length, to: '/app/provider/bookings' },
   { label: 'Booking selesai', value: bookings.value.filter((row) => row.status === 'completed').length, to: '/app/provider/history' },
 ])
+// Event kalender: tenggat pekerjaan yang masih open + jadwal booking.
 const agenda = computed(() =>
   scheduleEvents([
     ...items.value
@@ -66,9 +71,10 @@ onMounted(load)
   <section class="space-y-4">
     <PageHeader title="Dashboard" />
 
-    <LoadingState v-if="loading" />
+    <DashboardSkeleton v-if="skeleton" variant="provider" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <template v-else>
+            <!-- Kartu statistik, sekaligus shortcut -->
       <ul class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <li v-for="stat in stats" :key="stat.label">
           <RouterLink :to="stat.to" class="card block p-4 transition-colors hover:border-primary active:bg-surface-muted">
@@ -78,6 +84,7 @@ onMounted(load)
         </li>
       </ul>
 
+            <!-- Kiri daftar kerja, kanan kalender -->
       <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div class="min-w-0 space-y-4">
           <div class="space-y-3">

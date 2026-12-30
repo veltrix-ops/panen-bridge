@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Login demo: pilih akun siap pakai atau ketik sendiri. */
 import { LogIn } from '@lucide/vue'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -22,9 +23,11 @@ const submitting = ref(false)
 /** Akun demo yang terakhir dipilih; isian dianggap milik pengguna bila berbeda darinya. */
 const picked = ref(email.value)
 const loggedIn = ref(false)
+/* Dirty check buat unsaved guard, dimatiin setelah login sukses. */
 const typed = () => !loggedIn.value && (email.value !== picked.value || password.value !== DEMO_PASSWORD)
 useUnsavedGuard(typed)
 
+/* Autofill kredensial dari daftar, konfirmasi dulu kalau ada ketikan user. */
 async function pickAccount(accountEmail: string) {
   if (typed() && !(await confirmDiscard())) return
   picked.value = accountEmail
@@ -34,6 +37,7 @@ async function pickAccount(accountEmail: string) {
   fields.value = {}
 }
 
+/* Login lalu redirect. */
 async function submit() {
   error.value = ''
   fields.value = {}
@@ -41,6 +45,7 @@ async function submit() {
 
   try {
     const user = await auth.login(email.value.trim(), password.value)
+    /* Redirect cuma boleh ke path /app, biar nggak jadi open redirect. */
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/app')
       ? route.query.redirect
       : ROLE_HOME[user.role]
@@ -62,6 +67,7 @@ async function submit() {
 <template>
   <AuthLayout>
     <div class="grid gap-6 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:grid-rows-[minmax(0,1fr)]">
+      <!-- Daftar akun demo. -->
       <section class="flex min-h-0 flex-col">
         <h1 class="font-display text-2xl font-bold md:text-3xl">Masuk ke area demo</h1>
         <p class="mt-1 text-sm text-muted-strong">Pilih akun sesuai peran yang ingin dilihat.</p>
@@ -95,6 +101,7 @@ async function submit() {
         </ul>
       </section>
 
+      <!-- Form login. -->
       <section class="card self-start p-6 md:p-8">
         <h2 class="font-display text-xl font-bold">Masuk</h2>
         <p class="mt-1 text-sm text-muted-strong">Gunakan email demo atau ketik sendiri.</p>

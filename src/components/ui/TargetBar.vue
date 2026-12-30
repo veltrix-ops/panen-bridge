@@ -1,8 +1,10 @@
 <script setup lang="ts">
+/** Progress bar pemenuhan target (kg). */
 import { computed } from 'vue'
 import { formatNumber } from '../../lib/format'
 
 const props = defineProps<{ value: number; target: number; label: string }>()
+// mentok 100%, aman kalau target 0.
 const percent = computed(() =>
   props.target > 0 ? Math.min(100, (props.value / props.target) * 100) : 0,
 )

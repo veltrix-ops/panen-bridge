@@ -1,3 +1,4 @@
+/** Submit form gabung. Masih mode demo, data belum dikirim ke mana pun. */
 import type { JoinFormInput } from './validateForm'
 
 export type SubmitMode = 'demo' | 'endpoint'

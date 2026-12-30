@@ -1,5 +1,7 @@
+/** Schema Zod buat payload API, plus tipe input hasil infer biar satu sumber kebenaran. */
 import { z } from 'zod'
 
+/* Login. */
 export const loginSchema = z.object({
   email: z.string().trim().email('Format email belum benar').max(190),
   password: z.string().min(1, 'Password wajib diisi').max(200),
@@ -7,6 +9,7 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>
 
+/* RFQ baru dari buyer. */
 export const createRequestSchema = z.object({
   title: z.string().trim().min(3).max(160),
   targetQuantity: z.number().positive('Target kuantitas harus lebih dari 0'),
@@ -20,6 +23,7 @@ export const createRequestSchema = z.object({
 
 export type CreateRequestInput = z.infer<typeof createRequestSchema>
 
+/* Penawaran supply dari supplier. */
 export const createOfferSchema = z.object({
   offeredQuantity: z.number().positive('Jumlah penawaran harus lebih dari 0'),
   availabilityDate: z.string().trim().min(8).max(10),
@@ -29,6 +33,7 @@ export const createOfferSchema = z.object({
 
 export type CreateOfferInput = z.infer<typeof createOfferSchema>
 
+/* Hasil inspeksi mutu. */
 export const createInspectionSchema = z.object({
   passedQuantity: z.number().nonnegative(),
   rejectedQuantity: z.number().nonnegative(),
@@ -41,12 +46,14 @@ export const createInspectionSchema = z.object({
 
 export type CreateInspectionInput = z.infer<typeof createInspectionSchema>
 
+/* Bikin batch dari offer supplier. */
 export const createBatchSchema = z.object({
   supplierOfferId: z.string().trim().uuid(),
   batchCode: z.string().trim().min(1).max(40).optional(),
   expectedQuantity: z.number().positive().optional(),
 })
 
+/* Catat penerimaan batch di lokasi. */
 export const updateBatchReceiptSchema = z.object({
   receivedQuantity: z.number().nonnegative(),
   receivedAt: z.string().trim().min(8).optional(),
@@ -55,6 +62,7 @@ export const updateBatchReceiptSchema = z.object({
   photos: z.array(z.string().trim().min(1).max(500)).max(8).optional(),
 })
 
+/* Request jasa (QC, hub, logistik, dll) untuk satu pool. */
 export const createServiceRequestSchema = z.object({
   panenPoolId: z.string().trim().min(1),
   serviceType: z.string().trim().min(1).max(80),
@@ -64,6 +72,7 @@ export const createServiceRequestSchema = z.object({
   providerProfileId: z.string().trim().uuid().optional(),
 })
 
+/* Quotation dari provider. */
 export const createQuotationSchema = z.object({
   price: z.number().nonnegative(),
   currency: z.string().trim().length(3).default('IDR'),
@@ -74,6 +83,7 @@ export const createQuotationSchema = z.object({
   notes: z.string().trim().max(2000).optional().default(''),
 })
 
+/* Transisi status booking, aturan urutannya dicek di server. */
 export const updateBookingStatusSchema = z.object({
   status: z.enum([
     'scheduled',
@@ -86,12 +96,14 @@ export const updateBookingStatusSchema = z.object({
   ]),
 })
 
+/* Nutup pool: sukses atau batal. */
 export const closePoolSchema = z.object({
   outcome: z.enum(['completed', 'cancelled']),
 })
 
 export type ClosePoolInput = z.infer<typeof closePoolSchema>
 
+/* Rating harus nempel ke tepat satu aktivitas, offer atau booking (XOR). */
 export const createRatingSchema = z
   .object({
     score: z.number().int().min(1).max(5),
@@ -106,6 +118,7 @@ export const createRatingSchema = z
 
 export type CreateRatingInput = z.infer<typeof createRatingSchema>
 
+/* Laporan kerja provider. */
 export const createServiceReportSchema = z.object({
   workPerformed: z.string().trim().min(3).max(2000),
   quantityHandled: z.number().nonnegative().nullable().optional(),

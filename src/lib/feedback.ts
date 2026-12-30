@@ -1,3 +1,4 @@
+/** State global buat feedback UI: success dialog dan toast. */
 import { ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
@@ -15,6 +16,7 @@ export const successDialog = ref<SuccessDialogState | null>(null)
 export const toastMessage = ref('')
 let timer: number | undefined
 
+// toast baru nge-reset timer 3,5 detik.
 export function toast(message: string) {
   window.clearTimeout(timer)
   toastMessage.value = message

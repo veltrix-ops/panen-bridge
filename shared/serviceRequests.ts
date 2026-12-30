@@ -16,6 +16,7 @@ export interface AutoServiceRequestInput {
   requiredSchedule?: string
 }
 
+/* format angka gaya Indonesia */
 function formatQuantity(value: number): string {
   if (!Number.isFinite(value)) return String(value)
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value)
@@ -33,6 +34,7 @@ export function deriveServiceLocation(
   return label || destination.trim() || 'Lokasi belum ditentukan'
 }
 
+/* draft permintaan layanan dari data RFQ */
 export function buildAutoServiceRequestDraft(input: AutoServiceRequestInput): {
   serviceType: string
   location: string
@@ -60,10 +62,12 @@ const SERVICE_LEAD_DAYS: Record<string, number> = {
   'Transportasi & Logistik': 2,
 }
 
+/* layanan tak dikenal dianggap H-3 */
 export function serviceLeadDays(serviceType: string): number {
   return SERVICE_LEAD_DAYS[serviceType] ?? 3
 }
 
+/* geser tanggal YYYY-MM-DD pakai UTC biar tidak kena efek timezone */
 export function shiftDate(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`)
   if (Number.isNaN(value.getTime())) return date

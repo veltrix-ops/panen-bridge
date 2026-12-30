@@ -1,3 +1,4 @@
+<!-- Halaman 404 dengan beberapa link jalan pulang. -->
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { MapPinOff } from '@lucide/vue'

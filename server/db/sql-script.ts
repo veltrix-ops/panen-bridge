@@ -1,3 +1,5 @@
+/* Helper buat ganti nama database di script SQL, aman dari injection. */
+/* whitelist karakter, karena identifier tidak bisa di-bind sebagai parameter */
 const SAFE_IDENTIFIER = /^[A-Za-z0-9_]+$/
 
 export function quoteMysqlIdentifier(name: string): string {
@@ -17,6 +19,7 @@ export interface ApplyDatabaseNameOptions {
   createDatabase?: boolean
 }
 
+/* tukar nama default "panenbridge" di CREATE DATABASE dan USE ke database target */
 export function applyDatabaseName(
   sql: string,
   databaseName: string,

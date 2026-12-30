@@ -1,10 +1,13 @@
+// Semua animasi scroll landing page (GSAP + ScrollTrigger) dikumpulkan di sini.
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { formatNumber } from './format'
 
+// Plugin cukup diregistrasi sekali.
 let registered = false
 const EASE = 'power3.out'
 
+// Hormati setting reduce motion dari OS.
 function canAnimate(): boolean {
   // ScrollTrigger needs matchMedia; environments without it (e.g. jsdom) get the static page.
   if (typeof window.matchMedia !== 'function') return false
@@ -23,15 +26,21 @@ export function initLandingMotion(root: HTMLElement): () => void {
     registered = true
   }
 
+    // gsap.context men-scope selector ke root dan memudahkan bersih-bersih sekali revert.
   const ctx = gsap.context(() => {
     // Section transitions: each section eases in as it enters. The pinned stepper section is excluded,
     // because a transform on an ancestor breaks position: fixed used by the pin.
     gsap.utils.toArray<HTMLElement>('main > section:not(#top):not(#how-it-works), footer').forEach((section) => {
+      // Fade plays once from fully transparent, so text never rests half-faded (WCAG contrast).
       gsap.fromTo(
         section,
-        { autoAlpha: 0.3, y: 80 },
+        { opacity: 0 },
+        { opacity: 1, duration: 0.6, scrollTrigger: { trigger: section, start: 'top 96%', once: true } },
+      )
+      gsap.fromTo(
+        section,
+        { y: 80 },
         {
-          autoAlpha: 1,
           y: 0,
           ease: 'none',
           scrollTrigger: { trigger: section, start: 'top 96%', end: 'top 55%', scrub: true },
@@ -39,6 +48,7 @@ export function initLandingMotion(root: HTMLElement): () => void {
       )
     })
 
+        // Parallax tipis: background hero zoom out saat di-scroll.
     gsap.fromTo(
       '[data-hero-bg]',
       { scale: 1.08 },
@@ -66,12 +76,13 @@ export function initLandingMotion(root: HTMLElement): () => void {
       })
     })
 
+        // Elemen [data-reveal] naik sambil fade, sekali saja.
     gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => {
       gsap.fromTo(
         el,
-        { autoAlpha: 0, y: 32 },
+        { opacity: 0, y: 32 },
         {
-          autoAlpha: 1,
+          opacity: 1,
           y: 0,
           duration: 1,
           ease: EASE,
@@ -80,12 +91,13 @@ export function initLandingMotion(root: HTMLElement): () => void {
       )
     })
 
+        // Versi grup: anak-anaknya muncul bergantian (stagger).
     gsap.utils.toArray<HTMLElement>('[data-reveal-group]').forEach((group) => {
       gsap.fromTo(
         group.children,
-        { autoAlpha: 0, y: 24 },
+        { opacity: 0, y: 24 },
         {
-          autoAlpha: 1,
+          opacity: 1,
           y: 0,
           duration: 0.9,
           ease: EASE,
@@ -114,10 +126,10 @@ export function initLandingMotion(root: HTMLElement): () => void {
       timeline.querySelectorAll<HTMLElement>('[data-timeline-item]').forEach((item) => {
         const dot = item.querySelector<HTMLElement>('[data-dot]')
         const trigger = { trigger: item, start: 'top 70%', once: true }
-        gsap.fromTo(item, { autoAlpha: 0.2, x: -12 }, { autoAlpha: 1, x: 0, duration: 0.8, ease: EASE, scrollTrigger: trigger })
+        gsap.fromTo(item, { opacity: 0, x: -12 }, { opacity: 1, x: 0, duration: 0.8, ease: EASE, scrollTrigger: trigger })
         // Points appear one by one as they scroll into view, like the module above them.
         item.querySelectorAll<HTMLElement>('[data-point]').forEach((point) => {
-          gsap.fromTo(point, { autoAlpha: 0, x: -10 }, { autoAlpha: 1, x: 0, duration: 0.7, ease: EASE, scrollTrigger: { trigger: point, start: 'top 90%', once: true } })
+          gsap.fromTo(point, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.7, ease: EASE, scrollTrigger: { trigger: point, start: 'top 90%', once: true } })
         })
         if (dot) {
           gsap.fromTo(

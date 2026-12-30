@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Accordion FAQ: maksimal satu jawaban terbuka, item pertama terbuka dari awal. */
 import { ref } from 'vue'
 import { Minus, Plus } from '@lucide/vue'
 import { content } from '../../content/landing'
@@ -6,6 +7,7 @@ import { content } from '../../content/landing'
 const items = content.faq.items
 const openIndex = ref<number | null>(0)
 
+// klik item yang lagi terbuka = tutup
 function toggle(index: number) {
   openIndex.value = openIndex.value === index ? null : index
 }
@@ -36,6 +38,7 @@ function toggle(index: number) {
         </button>
       </h3>
       <!-- Height animates with grid-template-rows, so opening and closing ease instead of snapping. -->
+      <!-- inert: isi panel yang tertutup nggak bisa di-tab dan di-skip screen reader -->
       <div
         :id="`faq-panel-${index}`"
         role="region"

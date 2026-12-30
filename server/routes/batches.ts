@@ -1,3 +1,4 @@
+/** API batch pasokan: buat batch, catat penerimaan, dan input hasil inspeksi QC. */
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -38,8 +39,10 @@ import {
   COMMITTED_OFFER_STATUSES,
 } from '../../shared/status.js'
 
+/** nama layanan yang memberi hak kirim hasil inspeksi */
 const INSPECTION_SERVICE_TYPE = 'Quality Inspection'
 
+/** error bisnis yang bisa dilempar dari dalam transaction */
 class BatchHttpError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409,
@@ -50,6 +53,7 @@ class BatchHttpError extends Error {
   }
 }
 
+/** error bisnis jadi JSON; sisanya lempar ke onError global */
 function respondBatchError(c: Context<AppEnv>, error: unknown) {
   if (error instanceof BatchHttpError) {
     return c.json({ error: { code: error.code, message: error.message } }, error.status)
@@ -57,6 +61,7 @@ function respondBatchError(c: Context<AppEnv>, error: unknown) {
   throw error
 }
 
+/** rapikan issue zod jadi satu pesan per field */
 function validationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
   const fields: Record<string, string> = {}
   for (const issue of issues) {
@@ -66,6 +71,7 @@ function validationErrorBody(issues: readonly { path?: PropertyKey[]; message: s
   return { error: { code: 'VALIDATION_ERROR', message: 'Isian belum benar.', fields } }
 }
 
+/** helper ambil profil sesuai role */
 async function providerProfile(userId: string) {
   const rows = await db
     .select()
@@ -93,6 +99,7 @@ async function supplierProfile(userId: string) {
   return rows[0] ?? null
 }
 
+/** pool beserta request induknya (pemilik dan standar mutu) */
 async function poolRequestContext(poolId: string) {
   const rows = await db
     .select({
@@ -109,6 +116,7 @@ async function poolRequestContext(poolId: string) {
   return rows[0] ?? null
 }
 
+/** Hak baca/kelola: penugasan aktif, booking di pool, atau pernah jadi inspektor. */
 async function providerHasPoolAccess(providerProfileId: string, userId: string, poolId: string) {
   const context = await poolRequestContext(poolId)
   if (!context) return false
@@ -145,6 +153,7 @@ async function providerHasPoolAccess(providerProfileId: string, userId: string, 
   return Boolean(inspected[0])
 }
 
+/** Lebih ketat: hanya yang ditugaskan/di-booking khusus Quality Inspection. */
 async function providerCanInspect(providerProfileId: string, poolId: string) {
   const context = await poolRequestContext(poolId)
   if (!context) return false
@@ -178,6 +187,7 @@ async function providerCanInspect(providerProfileId: string, poolId: string) {
   return Boolean(booking[0])
 }
 
+/** siapa boleh lihat batch: admin, supplier pemilik, buyer pemilik request, provider terkait */
 async function canReadBatch(
   user: { id: string; role: string },
   batch: { id: string; supplierProfileId: string; panenPoolId: string },
@@ -201,6 +211,7 @@ async function canReadBatch(
   return false
 }
 
+/** string kosong atau tanggal ngaco jadi null */
 function parseDate(value: string | undefined): Date | null {
   if (!value) return null
   const parsed = new Date(value)
@@ -216,6 +227,7 @@ export const batchRoutes = new Hono<AppEnv>()
 
 batchRoutes.use('*', requireAuth)
 
+/* daftar batch milik supplier yang login */
 batchRoutes.get('/my', requireRole('supplier'), async (c) => {
   const profile = await supplierProfile(c.get('user')!.id)
   if (!profile) {
@@ -225,6 +237,7 @@ batchRoutes.get('/my', requireRole('supplier'), async (c) => {
   return c.json({ data })
 })
 
+/* detail batch (dengan cek akses) */
 batchRoutes.get('/:id', async (c) => {
   const batchId = c.req.param('id')
   const detail = await getSupplyBatchDetail(batchId)
@@ -237,6 +250,7 @@ batchRoutes.get('/:id', async (c) => {
   return c.json({ data: detail })
 })
 
+/* provider bikin batch baru dari offer yang sudah committed */
 batchRoutes.post(
   '/',
   requireRole('service_provider'),
@@ -271,6 +285,7 @@ batchRoutes.post(
     }
 
     try {
+      /** transaction + row lock biar kode batch dan status offer gak balapan */
       const result = await db.transaction(async (tx) => {
         const lockedOffer = await tx
           .select()
@@ -303,6 +318,7 @@ batchRoutes.post(
           if (existing[0]) {
             throw new BatchHttpError(409, 'DUPLICATE_BATCH_CODE', 'Kode batch sudah digunakan.')
           }
+        /* kode otomatis PB-001, PB-002, dst. dari nomor terbesar */
         } else {
           const codes = await tx
             .select({ batchCode: supplyBatches.batchCode })
@@ -340,6 +356,7 @@ batchRoutes.post(
   },
 )
 
+/* catat jumlah yang benar-benar diterima di lapangan */
 batchRoutes.patch(
   '/:id/receipt',
   requireRole('service_provider'),
@@ -415,6 +432,7 @@ batchRoutes.patch(
           .orderBy(desc(qualityInspections.inspectionDate), desc(qualityInspections.createdAt))
         const latest = inspectionRows.find((row) => row.status !== 'voided')
 
+        /** received baru gak boleh bikin hasil inspeksi lama jadi mustahil */
         const check = validateInspectionQuantities({
           receivedQuantity: body.receivedQuantity,
           passedQuantity: latest?.passedQuantity ?? 0,
@@ -448,6 +466,7 @@ batchRoutes.patch(
           })
           .where(eq(supplyBatches.id, batchId))
 
+        /** sinkronkan status offer: partially_received atau received */
         const offerRows = await tx
           .select()
           .from(supplierOffers)
@@ -476,6 +495,7 @@ batchRoutes.patch(
   },
 )
 
+/* riwayat inspeksi satu batch */
 batchRoutes.get('/:id/inspections', async (c) => {
   const batchId = c.req.param('id')
   const detail = await getSupplyBatchDetail(batchId)
@@ -489,6 +509,7 @@ batchRoutes.get('/:id/inspections', async (c) => {
   return c.json({ data: inspections })
 })
 
+/* kirim hasil QC, sekaligus update status batch */
 batchRoutes.post(
   '/:id/inspections',
   requireRole('service_provider'),
@@ -584,12 +605,14 @@ batchRoutes.post(
           .where(eq(panenPools.id, batch.panenPoolId))
           .limit(1)
         const requestContext = contextRows[0]
+        /** snapshot standar mutu disimpan biar hasil lama gak berubah kalau request diedit */
         const standardSnapshot =
           body.standardSnapshot ??
           requestContext?.qualitySpecificationSnapshot ??
           requestContext?.qualitySpecification ??
           null
 
+        /** tautkan ke booking QC terbaru kalau ada */
         const bookingRows = await tx
           .select({ id: serviceBookings.id })
           .from(serviceBookings)

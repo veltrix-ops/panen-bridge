@@ -11,10 +11,12 @@ import 'dotenv/config'
 const baseUrl = (process.env.API_BASE_URL ?? 'http://localhost:8787').replace(/\/$/, '')
 const results: { label: string; ok: boolean; detail: string }[] = []
 
+// catat hasil assertion, jangan stop di kegagalan pertama
 function check(label: string, ok: boolean, detail = ''): void {
   results.push({ label, ok, detail })
 }
 
+// versi check() yang bandingin isi lewat JSON, sekalian nampilin actual vs expected
 function equals(label: string, actual: unknown, expected: unknown): void {
   const ok = JSON.stringify(actual) === JSON.stringify(expected)
   results.push({
@@ -30,6 +32,7 @@ interface ApiResponse {
   cookie: string
 }
 
+// wrapper fetch ke /api: balikin status, body, dan cookie biar gampang dirantai
 async function request(
   method: string,
   path: string,
@@ -46,11 +49,13 @@ async function request(
   })
   const text = await response.text()
   let body: any = null
+  // body bisa jadi bukan JSON (misal halaman error), simpan apa adanya
   try {
     body = text ? JSON.parse(text) : null
   } catch {
     body = text
   }
+  // getSetCookie nggak selalu tersedia, jadi ada fallback ke header biasa
   const rawCookies =
     typeof (response.headers as any).getSetCookie === 'function'
       ? (response.headers as any).getSetCookie()
@@ -59,6 +64,7 @@ async function request(
   return { status: response.status, body, cookie }
 }
 
+// balikin cookie sesi; kalau login gagal langsung throw karena tes lain pasti ikut gagal
 async function login(email: string): Promise<string> {
   const response = await request('POST', '/auth/login', {
     body: { email, password: 'Demo1234!' },
@@ -69,11 +75,13 @@ async function login(email: string): Promise<string> {
   return response.cookie
 }
 
+// ID tetap dari seed.sql
 const BUYER_PROFILE_ID = '22222222-2222-4222-8222-222222222201'
 const QC_PROFILE_ID = '22222222-2222-4222-8222-222222222205'
 const LOGISTICS_PROFILE_ID = '22222222-2222-4222-8222-222222222207'
 const UNRELATED_PROVIDER_USER_ID = '11111111-1111-4111-8111-111111111109'
 
+// payload RFQ dasar; dipakai ulang oleh dua varian di bawahnya
 const baseRequest = {
   unit: 'kg',
   qualitySpecification: { grade: 'A' },
@@ -113,6 +121,7 @@ const noProviderRequest = {
   assignments: [],
 }
 
+// skenario utama, dibagi per blok A sampai L
 async function main() {
   const buyer = await login('buyer@demo.panenbridge.id')
   const supplierA = await login('tani.makmur@demo.panenbridge.id')
@@ -1240,6 +1249,7 @@ async function main() {
   return { requestId, poolId, noProviderRequestId, noProviderPoolId, chatId, bookingId }
 }
 
+// error tak terduga ditangkap dulu supaya laporan hasil tetap ke-print
 let exitError: unknown = null
 try {
   const summary = await main()

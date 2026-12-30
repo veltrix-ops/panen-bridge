@@ -1,16 +1,20 @@
+/** Resolve wilayah pemasok ke tabel regions lokal (dibuat on-demand dari wilayah.id). */
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/client.js'
 import { regions } from '../db/schema.js'
 import { listWilayah, PARENT_PATTERN, type Wilayah } from './wilayah.js'
 
+/** level wilayah yang dipakai pemasok, sampai kecamatan */
 type Level = 'province' | 'regency' | 'district'
 export interface RegionRef {
   code: string
   name: string
 }
 
+/** samakan nama biar "Kecamatan X" dan "X" dianggap sama */
 const normalize = (name: string) => name.toLowerCase().replace(/^kecamatan\s+/, '').trim()
 
+/** query anak wilayah di tabel lokal */
 const children = (level: Level, parent: string | null) =>
   db
     .select({ code: regions.code, name: regions.name })
@@ -45,6 +49,7 @@ export async function resolveSupplierRegion(
   regencyCode: string,
   districtCode: string,
 ): Promise<[RegionRef, RegionRef, RegionRef] | null> {
+  /** jalur cepat: kodenya sudah cocok dengan data lokal */
   const localProvince = (await children('province', null)).find((row) => row.code === provinceCode)
   if (localProvince) {
     const regency = (await children('regency', provinceCode)).find((row) => row.code === regencyCode)
@@ -52,6 +57,7 @@ export async function resolveSupplierRegion(
     if (regency && district) return [localProvince, regency, district]
   }
 
+  /* selain itu anggap kode wilayah.id, lalu simpan yang belum ada */
   if (!PARENT_PATTERN.regencies.test(provinceCode) || !PARENT_PATTERN.districts.test(regencyCode)) return null
   const province = (await listWilayah('provinces')).find((row) => row.code === provinceCode)
   const regency = province && (await listWilayah('regencies', provinceCode)).find((row) => row.code === regencyCode)

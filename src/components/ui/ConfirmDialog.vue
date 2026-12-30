@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Dialog konfirmasi berbasis <dialog> native; fokus dan Esc sudah diurus browser. */
 import { nextTick, ref, watch } from 'vue'
 
 const props = withDefaults(
@@ -18,6 +19,7 @@ const props = withDefaults(
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
 
+// sinkronkan prop open dengan showModal/close
 watch(
   () => props.open,
   async (open) => {
@@ -38,6 +40,7 @@ watch(
     @cancel.prevent="emit('cancel')"
     @click.self="emit('cancel')"
   >
+    <!-- Esc dan klik backdrop = batal, state open tetap dipegang parent; isi cuma dirender saat terbuka -->
     <template v-if="open">
       <h2 class="font-display text-lg font-bold">{{ title }}</h2>
       <p v-if="message" class="mt-1.5 text-sm text-muted-strong">{{ message }}</p>

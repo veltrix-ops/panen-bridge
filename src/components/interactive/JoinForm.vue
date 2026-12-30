@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Form "Gabung" di landing (mode demo): validasi, anti-bot, dan notifikasi hasil. */
 import { nextTick, reactive, ref, watch } from 'vue'
 import { Check } from '@lucide/vue'
 import { content } from '../../content/landing'
@@ -21,9 +22,11 @@ const form = reactive<JoinFormInput>(emptyJoinForm())
 const errors = ref<JoinFormErrors>({})
 const state = ref<'idle' | 'submitting' | 'result'>('idle')
 const formRef = ref<HTMLFormElement | null>(null)
+// field jebakan: manusia gak lihat, bot biasanya ngisi.
 const honeypot = ref('')
 
 watch(
+  // role yang dipilih di section lain auto-kepilih di form.
   () => joinIntent.role,
   (role) => {
     if (role) form.role = role
@@ -31,6 +34,7 @@ watch(
   { immediate: true },
 )
 
+// Kode error validator ke teks Indonesia dari content.
 function errorMessage(field: JoinField): string {
   const code = errors.value[field]
   if (!code) return ''
@@ -51,6 +55,7 @@ function errorMessage(field: JoinField): string {
   }
 }
 
+// border merah kalau field error.
 function fieldClass(field: JoinField): string[] {
   return [
     'w-full rounded-xl border bg-surface px-3 text-sm text-text placeholder:text-muted',
@@ -62,6 +67,7 @@ function clearError(field: JoinField) {
   if (errors.value[field]) delete errors.value[field]
 }
 
+// Gagal validasi = fokus lompat ke field pertama yang salah.
 async function onSubmit() {
   if (state.value === 'submitting') return
   if (honeypot.value) return
@@ -93,6 +99,7 @@ useUnsavedGuard(
     class="space-y-5"
     @submit.prevent="onSubmit"
   >
+    <!-- honeypot, sengaja disembunyikan. -->
     <div class="sr-only" aria-hidden="true">
       <label for="company-website">Website</label>
       <input
@@ -180,6 +187,7 @@ useUnsavedGuard(
       </p>
     </div>
 
+    <!-- pilih peran pakai radio berbentuk card. -->
     <fieldset>
       <legend class="mb-2 block text-sm font-medium text-text">{{ copy.fields.role }}</legend>
       <div class="grid gap-2 sm:grid-cols-3">
@@ -246,6 +254,7 @@ useUnsavedGuard(
       {{ copy.demoNotice }}
     </p>
 
+    <!-- tombol kirim + status hasil. -->
     <AppButton type="submit" size="lg" :disabled="state === 'submitting'" class="w-full">
       {{ state === 'submitting' ? copy.submitting : copy.submit }}
     </AppButton>

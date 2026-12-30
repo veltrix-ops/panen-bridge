@@ -1,9 +1,11 @@
 <script setup lang="ts">
+/* Tombol "Panduan" + dialog tutorial singkat sesuai role user. */
 import { computed, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { BookOpen, X } from '@lucide/vue'
 import { useAuthStore } from '../../stores/auth'
 
+/* konten panduan buyer: judul, halaman tujuan, langkah */
 const BUYER_TOPICS = [
   {
     title: 'Buat permintaan',
@@ -73,6 +75,7 @@ const BUYER_TOPICS = [
   },
 ]
 
+/* konten panduan pemasok */
 const SUPPLIER_TOPICS = [
   {
     title: 'Cari permintaan',
@@ -129,6 +132,7 @@ const SUPPLIER_TOPICS = [
   },
 ]
 
+/* konten panduan mitra layanan */
 const PROVIDER_TOPICS = [
   {
     title: 'Kirim penawaran harga',
@@ -169,6 +173,7 @@ const PROVIDER_TOPICS = [
 ]
 
 const auth = useAuthStore()
+/* role tanpa panduan jatuh ke versi buyer */
 const GUIDES = {
   buyer: { name: 'pembeli', topics: BUYER_TOPICS },
   supplier: { name: 'pemasok', topics: SUPPLIER_TOPICS },
@@ -182,6 +187,7 @@ const open = ref(false)
 const index = ref(0)
 const topic = computed(() => topics.value[index.value]!)
 
+/* render isi dulu baru showModal */
 async function show() {
   open.value = true
   await nextTick()
@@ -193,6 +199,7 @@ function close() {
   open.value = false
 }
 
+/* tutup dialog lalu lompat ke halaman topik */
 function visit() {
   const { to } = topic.value
   close()
@@ -218,6 +225,7 @@ function visit() {
     @cancel.prevent="close"
     @click.self="close"
   >
+    <!-- isi baru dirender saat dialog dibuka -->
     <div v-if="open">
       <div class="flex items-center justify-between border-b border-border px-5 py-3">
         <h2 id="guide-title" class="font-display text-lg font-bold">Panduan {{ guide.name }}</h2>
@@ -226,6 +234,7 @@ function visit() {
         </button>
       </div>
       <div class="sm:grid sm:grid-cols-[14rem_1fr]">
+        <!-- daftar topik (sidebar di desktop, chip di mobile) -->
         <ul class="flex flex-wrap gap-1 border-b border-border p-3 sm:block sm:space-y-1 sm:border-b-0 sm:border-r">
           <li v-for="(item, position) in topics" :key="item.title">
             <button
@@ -243,6 +252,7 @@ function visit() {
             </button>
           </li>
         </ul>
+        <!-- langkah bernomor topik terpilih -->
         <div class="flex min-h-80 flex-col p-5">
           <h3 class="font-display text-base font-bold">{{ topic.title }}</h3>
           <ol class="mt-4 flex-1 space-y-3 text-sm">

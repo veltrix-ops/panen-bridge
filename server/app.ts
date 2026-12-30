@@ -1,3 +1,4 @@
+/** Entry API Hono: pasang middleware (CSRF, sesi) lalu mount semua route di bawah /api. */
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { appOrigins } from './env.js'
@@ -21,6 +22,7 @@ import { wilayahRoutes } from './routes/wilayah.js'
 import { quotationRoutes, serviceRequestRoutes } from './routes/serviceRequests.js'
 import type { AppEnv } from './types.js'
 
+/** instance utama, dipakai server lokal dan handler serverless */
 export const app = new Hono<AppEnv>()
 
 /** Origin dari request itu sendiri (mendukung reverse proxy). */
@@ -60,11 +62,13 @@ app.get('/api/health', (c) =>
 app.use('/api/*', loadSession)
 
 
+/* daftar route per domain */
 app.route('/api', authRoutes)
 app.route('/api/admin', adminRoutes)
 app.route('/api/demo', demoRoutes)
 app.route('/api/buyer/requests', buyerRequestRoutes)
 app.route('/api/buyer/addresses', buyerAddressRoutes)
+/* alias: /api/requests pakai router yang sama dengan /api/buyer/requests */
 app.route('/api/requests', buyerRequestRoutes)
 app.route('/api/pools', poolRoutes)
 app.route('/api/offers', offerRoutes)
@@ -80,10 +84,12 @@ app.route('/api/wilayah', wilayahRoutes)
 app.route('/api', reviewRoutes)
 app.route('/api', profileRoutes)
 
+/* fallback 404 dalam format JSON yang seragam */
 app.notFound((c) =>
   c.json({ error: { code: 'NOT_FOUND', message: 'Endpoint tidak ditemukan.' } }, 404),
 )
 
+/* error tak terduga: detail cukup di log server, klien dapat pesan generik */
 app.onError((error, c) => {
   console.error('[api]', error)
   return c.json(

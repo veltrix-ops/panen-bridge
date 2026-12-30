@@ -1,3 +1,4 @@
+/* Config Vitest: env jsdom + plugin Vue. */
 import 'dotenv/config'
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'

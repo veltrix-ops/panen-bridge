@@ -1,3 +1,4 @@
+// REST booking layanan: list, detail, ubah status, dan kirim laporan.
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -22,6 +23,7 @@ import {
   isTerminalBookingStatus,
 } from '../../shared/workflow.js'
 
+// Error domain yang dilempar dari dalam transaksi supaya rollback sekaligus bawa status HTTP.
 class BookingHttpError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409,
@@ -32,6 +34,7 @@ class BookingHttpError extends Error {
   }
 }
 
+// Error domain jadi JSON rapi, sisanya diteruskan ke error handler global.
 function respondBookingError(c: Context<AppEnv>, error: unknown) {
   if (error instanceof BookingHttpError) {
     return c.json({ error: { code: error.code, message: error.message } }, error.status)
@@ -39,6 +42,7 @@ function respondBookingError(c: Context<AppEnv>, error: unknown) {
   throw error
 }
 
+// Error zod jadi satu pesan per field.
 function validationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
   const fields: Record<string, string> = {}
   for (const issue of issues) {
@@ -48,6 +52,7 @@ function validationErrorBody(issues: readonly { path?: PropertyKey[]; message: s
   return { error: { code: 'VALIDATION_ERROR', message: 'Isian belum benar.', fields } }
 }
 
+// Lookup profil dari userId, dipakai untuk cek kepemilikan.
 async function currentProviderProfile(userId: string) {
   const rows = await db
     .select()
@@ -73,8 +78,10 @@ async function currentBuyerProfile(userId: string) {
  */
 export const bookingRoutes = new Hono<AppEnv>()
 
+// Semua route di bawah wajib login.
 bookingRoutes.use('*', requireAuth)
 
+// List booking, di-scope sesuai peran.
 bookingRoutes.get('/', async (c) => {
   const user = c.get('user')!
   const status = c.req.query('status') || undefined
@@ -103,6 +110,7 @@ bookingRoutes.get('/', async (c) => {
   return c.json({ error: { code: 'FORBIDDEN', message: 'Peran ini tidak memiliki akses ke daftar booking.' } }, 403)
 })
 
+// Detail booking, cuma pihak terkait (atau admin) yang boleh buka.
 bookingRoutes.get('/:id', async (c) => {
   const id = c.req.param('id')
   const user = c.get('user')!
@@ -132,6 +140,7 @@ bookingRoutes.get('/:id', async (c) => {
   return c.json({ error: { code: 'FORBIDDEN', message: 'Peran ini tidak memiliki akses ke booking.' } }, 403)
 })
 
+// Mitra update status booking.
 bookingRoutes.patch(
   '/:id/status',
   requireRole('service_provider'),
@@ -148,6 +157,7 @@ bookingRoutes.patch(
     }
 
     try {
+            // Row di-lock (for update) biar tidak balapan antar request.
       await db.transaction(async (tx) => {
         const rows = await tx
           .select()
@@ -192,6 +202,7 @@ bookingRoutes.patch(
           .update(serviceBookings)
           .set({
             status: body.status,
+                        // Status final sekalian stempel closedAt, setelah itu terkunci.
             ...(isTerminalBookingStatus(body.status) ? { closedAt: new Date() } : {}),
           })
           .where(eq(serviceBookings.id, id))
@@ -205,6 +216,7 @@ bookingRoutes.patch(
   },
 )
 
+// Mitra kirim laporan, status otomatis jadi report_submitted.
 bookingRoutes.post(
   '/:id/reports',
   requireRole('service_provider'),

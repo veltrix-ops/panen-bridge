@@ -1,3 +1,4 @@
+/** Health check MySQL: cek koneksi dan apakah database-nya sudah ada. Gak mengubah apa pun. */
 import 'dotenv/config'
 import mysql from 'mysql2/promise'
 import { resolveMysqlConnectionOptions } from '../server/db/mysql-options'
@@ -22,6 +23,7 @@ const options = resolveOptions(databaseUrl)
 const { host, port, user, database } = options
 const tlsActive = Boolean(options.ssl)
 
+/* timeout pendek biar gak nunggu lama kalau server MySQL mati */
 try {
   const connection = await mysql.createConnection({
     ...options,

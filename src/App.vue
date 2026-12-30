@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Root component: router view + toast sukses + dialog "buang isian" global. */
 import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import SuccessFeedback from './components/ui/SuccessFeedback.vue'
@@ -9,6 +10,7 @@ const route = useRoute()
 /** Di landing page satu-satunya isian adalah formulir bergabung. */
 const onLanding = computed(() => route.path === '/')
 
+/* user batal membuang: tutup dialog, di landing balik fokus ke form join */
 function keepEditing() {
   discardPrompt.value?.(false)
   if (!onLanding.value) return
@@ -24,6 +26,7 @@ function keepEditing() {
   <a href="#main" class="skip-link">Lewati ke konten utama</a>
   <RouterView />
   <SuccessFeedback />
+  <!-- dialog konfirmasi saat mau pindah padahal ada isian belum disimpan -->
   <ConfirmDialog
     :open="Boolean(discardPrompt)"
     :title="onLanding ? 'Tinggalkan formulir?' : 'Buang isian ini?'"

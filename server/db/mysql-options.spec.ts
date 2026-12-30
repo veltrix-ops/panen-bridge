@@ -1,3 +1,4 @@
+/** Test parsing DATABASE_URL jadi opsi koneksi MySQL: TLS, public key retrieval, dan env override. */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -8,6 +9,7 @@ import {
   shouldAllowPublicKeyRetrieval,
 } from './mysql-options.js'
 
+/* Public key retrieval cuma aman di loopback atau network Docker lokal. */
 describe('shouldAllowPublicKeyRetrieval', () => {
   it.each(['localhost', '127.0.0.1', '::1', '[::1]', 'LOCALHOST'])(
     'allows loopback host %s',
@@ -33,6 +35,7 @@ describe('isLocalDatabaseHost', () => {
 })
 
 describe('resolveMysqlConnectionOptions', () => {
+  /* Folder temp buat fixture file CA, dibersihin setelah suite selesai. */
   const tempDir = mkdtempSync(path.join(tmpdir(), 'panenbridge-mysql-options-'))
   afterAll(() => rmSync(tempDir, { recursive: true, force: true }))
 
@@ -72,6 +75,7 @@ describe('resolveMysqlConnectionOptions', () => {
     expect(options.ssl).toBeUndefined()
   })
 
+  /* Host remote default-nya TLS nyala tapi tanpa verifikasi cert, kecuali CA dikasih. */
   it('enables TLS by default for remote hosts (Railway)', () => {
     const options = resolveMysqlConnectionOptions(
       'mysql://root:pw@sakura.proxy.rlwy.net:58439/railway',

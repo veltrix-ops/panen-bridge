@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Detail service request buat provider: info, kirim quotation, atau tolak penugasan. */
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import type { ServiceRequestDetailDto } from '../../../shared/dto'
@@ -9,7 +10,8 @@ import { formatDate, formatMoney, formatNumber } from '../../lib/format'
 import { buildWorkItems } from '../../lib/providerWork'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DetailSkeleton from '../../components/skeleton/DetailSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import { useUnsavedGuard } from '../../lib/unsaved'
@@ -19,6 +21,7 @@ import { toast } from '../../lib/feedback'
 const route = useRoute()
 const detail = ref<ServiceRequestDetailDto | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const submitError = ref('')
 const submitting = ref(false)
@@ -31,6 +34,7 @@ const form = ref({
 })
 
 const requestId = computed(() => String(route.params.id))
+/* Form cuma muncul kalau memang lagi giliran provider. */
 const canQuote = computed(() => {
   if (!detail.value) return false
   return stage.value?.stage === 'action' && canSubmitQuotationForStatus(detail.value.request.status)
@@ -43,12 +47,14 @@ const regionLabel = computed(() => {
     'Wilayah belum diisi'
   )
 })
+/* Stage dihitung pakai logic yang sama dengan daftar kerjaan. */
 const stage = computed(() =>
   detail.value ? buildWorkItems([detail.value.request], [])[0]! : null,
 )
 const rejectOpen = ref(false)
 const rejecting = ref(false)
 
+/* Tolak penugasan lalu reload. */
 async function reject() {
   const id = detail.value?.assignment?.id
   if (!id) return
@@ -82,6 +88,7 @@ async function load() {
   }
 }
 
+/* Validasi harga di client, sisanya dijaga server. */
 async function submitQuotation() {
   const price = Number(form.value.price)
   if (!Number.isFinite(price) || price < 0) {
@@ -115,12 +122,13 @@ async function submitQuotation() {
 watch(requestId, load)
 onMounted(load)
 
+/* Ada field terisi berarti dirty. */
 useUnsavedGuard(() => Object.values(form.value).some((value) => String(value ?? '').trim() !== ''))
 </script>
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <DetailSkeleton v-if="skeleton" variant="provider-request" />
     <ErrorState v-else-if="error || !detail || !stage" :message="error" @retry="load" />
 
     <template v-else>
@@ -135,6 +143,7 @@ useUnsavedGuard(() => Object.values(form.value).some((value) => String(value ?? 
         </template>
       </PageHeader>
 
+      <!-- Ringkasan permintaan. -->
       <dl class="card grid gap-4 p-5 text-sm sm:grid-cols-2">
         <div>
           <dt class="text-muted">Layanan</dt>
@@ -169,6 +178,7 @@ useUnsavedGuard(() => Object.values(form.value).some((value) => String(value ?? 
         </div>
       </dl>
 
+      <!-- Quotation yang sudah pernah dikirim. -->
       <template v-if="detail.quotations.length">
         <h2 class="pt-2 font-display text-lg font-bold">Penawaran Anda</h2>
         <article v-for="quotation in detail.quotations" :key="quotation.id" class="card p-4 text-sm">
@@ -192,6 +202,7 @@ useUnsavedGuard(() => Object.values(form.value).some((value) => String(value ?? 
         </article>
       </template>
 
+      <!-- Form kirim penawaran. -->
       <form v-if="canQuote" class="card grid gap-4 p-5 md:grid-cols-3" @submit.prevent="submitQuotation">
         <h2 class="font-display text-lg font-bold md:col-span-3">Kirim penawaran harga</h2>
         <label>
@@ -225,6 +236,7 @@ useUnsavedGuard(() => Object.values(form.value).some((value) => String(value ?? 
         </div>
       </form>
 
+      <!-- Konfirmasi sebelum tolak, karena nggak bisa di-undo. -->
       <ConfirmDialog
         :open="rejectOpen"
         title="Tolak penugasan?"

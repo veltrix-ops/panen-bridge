@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Daftar booking jasa milik buyer, bisa difilter per status. */
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { ServiceBookingSummaryDto } from '../../../shared/dto'
@@ -7,7 +8,8 @@ import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatMoney } from '../../lib/format'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ListSkeleton from '../../components/skeleton/ListSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import { TONE_CARD } from '../../lib/tone'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -15,12 +17,14 @@ import StatusBadge from '../../components/ui/StatusBadge.vue'
 const rows = ref<ServiceBookingSummaryDto[]>([])
 const status = ref('')
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
 const statusOptions = computed(() =>
   Object.entries(BOOKING_STATUS).map(([value, meta]) => ({ value, label: meta.label })),
 )
 
+/* Filter status dikirim ke server. */
 async function load() {
   loading.value = true
   error.value = ''
@@ -35,6 +39,7 @@ async function load() {
   }
 }
 
+/* Ganti filter langsung reload. */
 watch(status, load)
 onMounted(load)
 </script>
@@ -50,7 +55,7 @@ onMounted(load)
       </template>
     </PageHeader>
 
-    <LoadingState v-if="loading" />
+    <ListSkeleton v-if="skeleton" variant="bookings" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="rows.length === 0"
@@ -60,6 +65,7 @@ onMounted(load)
       <button v-if="status" type="button" class="btn btn-secondary" @click="status = ''">Lihat semua</button>
       <RouterLink v-else to="/app/buyer/partners" class="btn btn-primary">Cari mitra</RouterLink>
     </EmptyState>
+    <!-- Grid kartu booking, warna kartu ikut tone status. -->
     <div v-else class="grid gap-3 md:grid-cols-2">
       <RouterLink
         v-for="row in rows"

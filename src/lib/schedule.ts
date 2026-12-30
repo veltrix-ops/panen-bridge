@@ -1,3 +1,4 @@
+/** Tipe agenda kalender + warna titik per jenisnya. */
 export const SCHEDULE_KINDS = {
   deadline: { label: 'Deadline', dot: 'bg-danger' },
   service: { label: 'Jadwal layanan', dot: 'bg-primary' },

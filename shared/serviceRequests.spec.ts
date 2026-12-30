@@ -1,3 +1,4 @@
+/** Unit test draft layanan otomatis, jadwal default, dan batas minimum offer. */
 import { describe, expect, it } from 'vitest'
 import { buildAutoServiceRequestDraft, deriveServiceLocation } from './serviceRequests.js'
 import { defaultServiceSchedule } from './serviceRequests.js'

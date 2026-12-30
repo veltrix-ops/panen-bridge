@@ -1,5 +1,6 @@
 /** Proxy ke wilayah.id: API itu tidak mengirim header CORS, jadi harus lewat server. */
 const BASE_URL = 'https://wilayah.id/api'
+/* Cache in-memory 24 jam, reset tiap server restart. */
 const TTL_MS = 24 * 60 * 60 * 1000
 
 export interface Wilayah {
@@ -9,6 +10,7 @@ export interface Wilayah {
 
 export type WilayahLevel = 'provinces' | 'regencies' | 'districts' | 'villages'
 
+/* Validasi format kode parent sebelum ditempel ke URL. */
 export const PARENT_PATTERN: Record<Exclude<WilayahLevel, 'provinces'>, RegExp> = {
   regencies: /^\d{2}$/,
   districts: /^\d{2}\.\d{2}$/,
@@ -17,8 +19,10 @@ export const PARENT_PATTERN: Record<Exclude<WilayahLevel, 'provinces'>, RegExp> 
 
 const cache = new Map<string, { at: number; data: Wilayah[] }>()
 
+/* Error khusus biar route bisa balas status yang pas kalau upstream down. */
 export class WilayahUnavailableError extends Error {}
 
+/* Ambil daftar wilayah per level, cache dulu baru fetch. */
 export async function listWilayah(level: WilayahLevel, parent = ''): Promise<Wilayah[]> {
   const path = level === 'provinces' ? 'provinces' : `${level}/${parent}`
   const cached = cache.get(path)

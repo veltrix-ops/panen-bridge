@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // One flat line illustration per join role, so each choice is recognisable at a glance.
+/* props: satu ikon per role di form join */
 defineProps<{ role: 'buyer' | 'supplier' | 'partner' }>()
 </script>
 

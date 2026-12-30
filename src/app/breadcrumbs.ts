@@ -1,3 +1,4 @@
+/** Bikin breadcrumb dari path + menu navigasi per role. */
 import type { Role } from '../../shared/roles'
 import { NAV_BY_ROLE } from './navigation'
 
@@ -6,6 +7,7 @@ export interface Crumb {
   to: string
 }
 
+/** halaman dashboard tiap role */
 const HOME: Record<Role, string> = {
   buyer: '/app/buyer',
   supplier: '/app/supplier',
@@ -17,6 +19,7 @@ const HOME: Record<Role, string> = {
 const SECTION_ALIAS: Record<string, string> = { pools: 'requests', proof: 'requests', assignments: 'requests' }
 
 /** Dashboard › Menu › Halaman saat ini. Semua crumb dapat diklik. */
+/** pools/proof/assignments numpang di menu Permintaan lewat SECTION_ALIAS */
 export function buildBreadcrumbs(role: Role, path: string, title: string): Crumb[] {
   const home = HOME[role]
   const crumbs: Crumb[] = [{ label: 'Dashboard', to: home }]

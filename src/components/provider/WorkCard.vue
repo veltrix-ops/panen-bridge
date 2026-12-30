@@ -1,3 +1,4 @@
+<!-- Kartu satu pekerjaan provider: adapter dari WorkItem ke ProviderCard. -->
 <script setup lang="ts">
 import { formatDate, formatMoney, formatNumber } from '../../lib/format'
 import type { WorkItem } from '../../lib/providerWork'

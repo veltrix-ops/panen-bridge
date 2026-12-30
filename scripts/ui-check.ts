@@ -1,13 +1,16 @@
+/** Smoke test UI pakai Playwright + Chrome lokal. Butuh app jalan dan data seed; exit code 1 kalau ada yang FAIL. */
 import { chromium } from 'playwright-core'
 import type { Browser, Page } from 'playwright-core'
 
 const baseUrl = process.env.UI_BASE_URL ?? 'http://localhost:5173'
 const results: { label: string; ok: boolean; detail: string }[] = []
 
+/** kumpulin hasil cek dulu, dicetak sekaligus di akhir */
 function check(label: string, ok: boolean, detail = ''): void {
   results.push({ label, ok, detail })
 }
 
+/** Halaman gak boleh bisa di-scroll ke samping (toleransi 1px). */
 async function checkNoOverflow(page: Page, label: string): Promise<void> {
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -20,6 +23,7 @@ async function checkNoOverflow(page: Page, label: string): Promise<void> {
   )
 }
 
+/** Di halaman profil, rating harus muncul di atas blok kontak. */
 async function checkRatingFirst(page: Page, label: string): Promise<void> {
   try {
     const ratingBox = await page
@@ -40,8 +44,10 @@ async function checkRatingFirst(page: Page, label: string): Promise<void> {
   }
 }
 
+/** satu instance browser dipakai semua skenario */
 const browser: Browser = await chromium.launch({ channel: 'chrome', headless: true })
 
+/** Login sekali lewat tombol akun demo, simpan storageState biar bisa dipakai ulang. */
 async function loginState(actor: string, expectedPath: string) {
   const context = await browser.newContext()
   const page = await context.newPage()
@@ -62,6 +68,7 @@ check('login supplier diarahkan ke /app/supplier', supplierLogin.ok, supplierLog
 const providerLogin = await loginState('FreshCheck QC Services', '/app/provider')
 check('login provider diarahkan ke /app/provider', providerLogin.ok, providerLogin.path)
 
+/** ukuran layar yang diuji: HP, tablet, desktop */
 const viewports = [
   { name: 'mobile 360', width: 360, height: 800 },
   { name: 'mobile 390', width: 390, height: 844 },
@@ -70,9 +77,11 @@ const viewports = [
   { name: 'desktop 1440', width: 1440, height: 900 },
 ]
 
+/** ID tetap dari seed.sql */
 const supplierCProfileId = '11111111-1111-4111-8111-111111111104'
 const mainRequestId = '44444444-4444-4444-8444-444444444401'
 
+/* loop utama: alur guest + buyer di tiap ukuran layar */
 for (const viewport of viewports) {
   const guestContext = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
@@ -89,6 +98,7 @@ for (const viewport of viewports) {
   const page = await context.newPage()
   const consoleErrors: string[] = []
 
+  /* 401 itu wajar (cek sesi saat belum login), jadi gak dihitung error */
   page.on('console', (message) => {
     if (message.type() !== 'error') return
     const text = message.text()
@@ -104,6 +114,7 @@ for (const viewport of viewports) {
   )
   await checkNoOverflow(page, `${viewport.name} landing`)
 
+  /* di bawah 1024px menunya masih ketutup hamburger */
   if (viewport.width < 1024) {
     await page.getByRole('button', { name: 'Buka menu' }).click()
   }
@@ -181,6 +192,7 @@ for (const viewport of viewports) {
   await context.close()
 }
 
+/* skenario supplier (desktop aja) */
 {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -221,6 +233,7 @@ for (const viewport of viewports) {
   await context.close()
 }
 
+/* skenario provider: cuma terima rating, gak bisa menilai */
 {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -251,6 +264,7 @@ for (const viewport of viewports) {
   await context.close()
 }
 
+/* skenario logout + route guard setelahnya */
 {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
@@ -275,6 +289,7 @@ for (const viewport of viewports) {
 
 await browser.close()
 
+/** cetak rekap PASS/FAIL */
 const failed = results.filter((result) => !result.ok)
 
 for (const result of results) {

@@ -1,3 +1,4 @@
+/** Semua route app + guard login/role. */
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouterHistory } from 'vue-router'
 import type { Role } from '../../shared/roles'
@@ -5,16 +6,20 @@ import { ROLE_HOME } from '../../shared/roles'
 import { useAuthStore } from '../stores/auth'
 import AppLayout from '../layouts/AppLayout.vue'
 
+// hormati setting aksesibilitas; aman juga di test tanpa matchMedia.
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+// shortcut meta buat route yang butuh login.
 const appMeta = (roles: Role[], title: string) => ({ requiresAuth: true, roles, title })
 
+// factory, biar test bisa pakai memory history.
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
   history,
+  // back = posisi lama, hash = scroll ke anchor, selain itu ke atas.
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition
     if (to.hash) {
@@ -42,6 +47,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       meta: { title: 'Akses ditolak' },
     },
     {
+      // area pembeli. meta.focus = halaman detail.
       path: '/app/buyer',
       component: AppLayout,
       meta: appMeta(['buyer'], 'Dashboard pembeli'),
@@ -145,6 +151,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       ],
     },
     {
+      // area pemasok.
       path: '/app/supplier',
       component: AppLayout,
       meta: appMeta(['supplier'], 'Dashboard pemasok'),
@@ -224,6 +231,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       ],
     },
     {
+      // area mitra layanan.
       path: '/app/provider',
       component: AppLayout,
       meta: appMeta(['service_provider'], 'Dashboard mitra layanan'),
@@ -302,6 +310,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       ],
     },
     {
+      // profil, bisa diakses semua role.
       path: '/app/profile',
       component: AppLayout,
       meta: appMeta(
@@ -330,6 +339,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       ],
     },
     {
+      // area admin.
       path: '/app/admin',
       component: AppLayout,
       meta: appMeta(['admin'], 'Ringkasan admin'),
@@ -343,6 +353,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       ],
     },
     {
+      // catch-all 404, taruh paling bawah.
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('../pages/NotFoundPage.vue'),
@@ -351,6 +362,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   ],
   })
 
+  // guard: cek sesi, redirect ke login / 403 / home role.
   router.beforeEach(async (to) => {
   const auth = useAuthStore()
   await auth.fetchMe()
@@ -373,6 +385,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   return true
   })
 
+  // judul tab ikut halaman.
   router.afterEach((to) => {
     const title = to.meta.title
     document.title = `PanenBridge — ${title ?? 'Panen Bersama, Tumbuh Merata'}`

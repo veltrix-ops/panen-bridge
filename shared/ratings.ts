@@ -5,12 +5,14 @@
 
 import type { RatingSummaryDto } from './dto.js'
 
+/* Progress rating per item history: berapa counterparty, sudah dan belum dinilai. */
 export interface HistoryRatingProgress {
   counterpartyCount: number
   ratedCount: number
   pendingCount: number
 }
 
+/* Batas skor dan panjang pesan. */
 export const RATING_SCORE_MIN = 1
 export const RATING_SCORE_MAX = 5
 export const RATING_MESSAGE_MAX = 500
@@ -19,10 +21,12 @@ export const RATING_REVIEW_TYPES = ['supplier', 'buyer', 'service_provider'] as 
 
 export type RatingReviewType = (typeof RATING_REVIEW_TYPES)[number]
 
+/* Skor harus integer 1-5. */
 export function isValidRatingScore(score: number): boolean {
   return Number.isInteger(score) && score >= RATING_SCORE_MIN && score <= RATING_SCORE_MAX
 }
 
+/* Rata-rata dibulatin 1 desimal, null kalau belum ada rating. */
 export function summarizeRatings(scores: number[]): RatingSummaryDto {
   const valid = scores.filter((score) => Number.isFinite(score))
   if (valid.length === 0) return { average: null, count: 0 }
@@ -38,6 +42,7 @@ export function isRatingEligibleTransaction(input: {
   return input.status === 'completed' && input.closedAt !== null
 }
 
+/* Type guard buat review type. */
 export function isValidReviewType(value: string): value is RatingReviewType {
   return (RATING_REVIEW_TYPES as readonly string[]).includes(value)
 }
@@ -59,6 +64,7 @@ export function buildRatingProgress(
   }
 }
 
+/* Field minimal yang dibutuhin buat misahin rating, biar tipe row-nya fleksibel. */
 export interface RatingActivityLike {
   reviewerUserId: string
   reviewedUserId: string

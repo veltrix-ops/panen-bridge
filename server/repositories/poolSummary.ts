@@ -1,3 +1,4 @@
+/** Sumber kebenaran angka PanenPool: request, offer, batch, inspeksi, dan totalnya. */
 import { desc, eq, inArray } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
 import {
@@ -26,6 +27,7 @@ import {
 } from '../db/schema.js'
 import { getProfilePreviews } from './profiles.js'
 
+// tabel regions di-join tiga kali, jadi butuh alias per level wilayah
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')
 const districtRegion = alias(regions, 'district_region')
@@ -73,6 +75,7 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
   const row = poolRows[0]
   if (!row) return null
 
+  // provider yang ditugaskan untuk request ini
   const assignmentRows = await db
     .select({
       serviceType: requestServiceAssignments.serviceType,
@@ -127,11 +130,13 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
     .where(eq(supplyBatches.panenPoolId, poolId))
     .orderBy(supplyBatches.batchCode)
 
+  // preview profil diambil sekaligus biar nggak N+1 query
   const previews = await getProfilePreviews([
     row.buyerUserId,
     ...offerRows.map((offer) => offer.supplierUserId),
   ])
 
+  // inArray dengan list kosong dihindari, jadi skip query kalau belum ada batch
   const batchIds = batchRows.map((batch) => batch.id)
   const inspectionRows = batchIds.length
     ? await db
@@ -148,12 +153,14 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
         .orderBy(desc(qualityInspections.inspectionDate))
     : []
 
+  // sudah diurutkan terbaru dulu: yang pertama ketemu per batch = inspeksi terakhir, yang voided diabaikan
   const latestInspection = new Map<string, (typeof inspectionRows)[number]>()
   for (const inspection of inspectionRows) {
     if (inspection.status === 'voided') continue
     if (!latestInspection.has(inspection.batchId)) latestInspection.set(inspection.batchId, inspection)
   }
 
+  // offerId disimpan di samping DTO buat grouping, tapi nggak ikut dikirim ke client
   const batchesWithOffer = batchRows.map((batch) => {
     const inspection = latestInspection.get(batch.id)
     const dto: BatchBreakdownDto = {
@@ -172,6 +179,7 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
   })
   const batches: BatchBreakdownDto[] = batchesWithOffer.map((entry) => entry.dto)
 
+  // angka per offer = jumlah dari semua batch miliknya
   const offers: OfferBreakdownDto[] = offerRows.map((offer) => {
     const ownBatches = batchesWithOffer
       .filter((entry) => entry.offerId === offer.id)
@@ -210,6 +218,7 @@ export async function getPoolSummary(poolId: string): Promise<PoolSummaryDto | n
     rejectedQuantity: batch.rejectedQuantity,
   }))
 
+  // total pool dihitung pakai fungsi shared biar sama persis dengan logic di tempat lain
   const totals = computePoolTotals({
     targetQuantity: row.targetQuantity,
     offers: offerQuantities,

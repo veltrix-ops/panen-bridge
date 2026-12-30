@@ -1,16 +1,19 @@
 <script setup lang="ts">
+/* Detail kontribusi pemasok dalam satu PanenPool. */
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatNumber, formatOfferPrice } from '../../lib/format'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import PoolSkeleton from '../../components/skeleton/PoolSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import TargetBar from '../../components/ui/TargetBar.vue'
 import { TONE_CARD } from '../../lib/tone'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import { statusMeta } from '../../../shared/status'
 
+/* cukup field yang dipakai halaman ini */
 interface Summary {
   request: {
     id: string
@@ -30,6 +33,7 @@ interface Summary {
 const route = useRoute()
 const data = ref<Summary | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 async function load() {
   loading.value = true
@@ -48,7 +52,7 @@ onMounted(load)
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <PoolSkeleton v-if="skeleton" variant="detail" />
     <ErrorState v-else-if="error || !data" :message="error" @retry="load" />
 
     <template v-else>
@@ -58,12 +62,14 @@ onMounted(load)
         </template>
       </PageHeader>
 
+      <!-- progres terkumpul, diterima, dan lolos mutu terhadap target -->
       <div class="card grid gap-4 p-5 sm:grid-cols-3">
         <TargetBar :value="data.totals.committedQuantity" :target="data.request.targetQuantity" label="terkumpul" />
         <TargetBar :value="data.totals.receivedQuantity" :target="data.request.targetQuantity" label="diterima" />
         <TargetBar :value="data.totals.passedQuantity" :target="data.request.targetQuantity" label="lolos mutu" />
       </div>
 
+      <!-- daftar offer per pemasok -->
       <EmptyState v-if="data.offers.length === 0" title="Belum ada kontribusi" />
       <div v-else class="grid gap-3 md:grid-cols-2">
         <article

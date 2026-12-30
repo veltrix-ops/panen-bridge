@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Section testimoni: kolase foto, heading, lalu carousel ulasan. */
 import { ref } from 'vue'
 import { ImageIcon } from '@lucide/vue'
 import { content } from '../../content/landing'
@@ -21,12 +22,14 @@ const COLUMNS = [
   { show: 'hidden lg:flex', top: 40, height: 150, photos: ['gudang-3', 'sortir-4'] },
 ]
 
+// foto yang gagal load dicatat di sini, petak placeholder-nya tetap tampil.
 const missing = ref(new Set<string>())
 </script>
 
 <template>
   <section id="testimonials" class="overflow-hidden py-8">
     <AppContainer>
+      <!-- kolase dekoratif, disembunyikan dari screen reader. -->
       <div class="collage flex items-start justify-center gap-2 md:gap-4" data-reveal-group aria-hidden="true">
         <div
           v-for="(column, index) in COLUMNS"
@@ -55,6 +58,7 @@ const missing = ref(new Set<string>())
         </div>
       </div>
 
+      <!-- di desktop heading naik ngisi celah tengah kolase. -->
       <div class="relative mx-auto mt-8 max-w-[34rem] lg:-mt-20" data-reveal>
         <SectionHeading :title="content.testimonials.h2" :lead="content.testimonials.disclaimer" />
       </div>
@@ -62,12 +66,12 @@ const missing = ref(new Set<string>())
 
     <div class="mt-10" data-reveal>
       <ReviewCarousel />
-      <p class="mt-4 px-4 text-center text-xs text-muted">{{ content.testimonials.photoCredit }}</p>
     </div>
   </section>
 </template>
 
 <style scoped>
+/* --s = skala kolase per breakpoint. */
 .collage { --s: 0.6; }
 @media (min-width: 768px) { .collage { --s: 0.8; } }
 @media (min-width: 1024px) { .collage { --s: 1; } }

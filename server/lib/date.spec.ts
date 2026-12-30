@@ -1,3 +1,4 @@
+// Unit test helper tanggal: validasi format ISO dan pergeseran zona ke UTC.
 import { describe, expect, it } from 'vitest'
 import { isIsoCalendarDate, utcDateString } from './date.js'
 

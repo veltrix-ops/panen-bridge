@@ -1,3 +1,4 @@
+<!-- Daftar permintaan milik pembeli dengan tab filter. -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -7,9 +8,11 @@ import RequestCard from '../../components/buyer/RequestCard.vue'
 import AppTabs from '../../components/ui/AppTabs.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import PoolSkeleton from '../../components/skeleton/PoolSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 
+// Predikat per tab.
 const FILTERS: Record<string, (row: BuyerRequestItem) => boolean> = {
   all: () => true,
   attention: needsDecision,
@@ -21,7 +24,9 @@ const route = useRoute()
 const router = useRouter()
 const rows = ref<BuyerRequestItem[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
+// Tab aktif disimpan di query URL biar bisa di-share dan tahan reload.
 const tab = ref(String(route.query.tab ?? '') in FILTERS ? String(route.query.tab) : 'all')
 
 const count = (id: string) => rows.value.filter(FILTERS[id]!).length
@@ -33,6 +38,7 @@ const tabs = computed(() => [
 ])
 const filtered = computed(() => rows.value.filter(FILTERS[tab.value] ?? FILTERS.all!))
 
+// Pindah tab pakai replace supaya history browser tidak numpuk.
 function applyTab(next: string) {
   tab.value = next
   void router.replace({ query: next === 'all' ? {} : { tab: next } })
@@ -56,12 +62,13 @@ onMounted(load)
 <template>
   <section class="space-y-4">
     <PageHeader title="Daftar permintaan">
+          <!-- State: loading, error, kosong, atau isi -->
       <template #actions>
         <RouterLink to="/app/buyer/requests/create" class="btn btn-primary">Buat permintaan</RouterLink>
       </template>
     </PageHeader>
 
-    <LoadingState v-if="loading" />
+    <PoolSkeleton v-if="skeleton" variant="requests" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="rows.length === 0"

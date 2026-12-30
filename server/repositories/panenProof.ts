@@ -1,3 +1,4 @@
+/** Query PanenProof: detail batch pasokan + hasil inspeksi QC, plus rekap per PanenPool. */
 import { desc, eq, inArray, type SQL } from 'drizzle-orm'
 import {
   computePoolTotals,
@@ -26,6 +27,7 @@ import { getProfilePreviews } from './profiles.js'
 
 type BatchRow = Awaited<ReturnType<typeof selectBatchRows>>[number]
 
+/** query dasar batch lengkap dengan supplier, offer, pool, dan request-nya */
 function batchBaseQuery() {
   return db
     .select({
@@ -61,6 +63,7 @@ function selectBatchRows(condition: SQL) {
   return batchBaseQuery().where(condition).orderBy(supplyBatches.batchCode)
 }
 
+/** Ambil inspeksi banyak batch sekaligus (hindari N+1), urut dari yang terbaru. */
 async function loadInspections(batchIds: string[]): Promise<Map<string, InspectionDto[]>> {
   const result = new Map<string, InspectionDto[]>()
   if (batchIds.length === 0) return result
@@ -119,6 +122,7 @@ async function loadInspections(batchIds: string[]): Promise<Map<string, Inspecti
   return result
 }
 
+/** Rakit DTO batch: angka QC diambil dari inspeksi terbaru yang tidak di-void. */
 async function buildBatchDetails(rows: BatchRow[]): Promise<SupplyBatchDetailDto[]> {
   const inspectionsByBatch = await loadInspections(rows.map((row) => row.id))
   const previews = await getProfilePreviews(rows.map((row) => row.supplierUserId))
@@ -169,6 +173,7 @@ async function buildBatchDetails(rows: BatchRow[]): Promise<SupplyBatchDetailDto
   })
 }
 
+/** detail satu batch, null kalau gak ada */
 export async function getSupplyBatchDetail(batchId: string): Promise<SupplyBatchDetailDto | null> {
   const rows = await selectBatchRows(eq(supplyBatches.id, batchId))
   if (!rows[0]) return null
@@ -176,6 +181,7 @@ export async function getSupplyBatchDetail(batchId: string): Promise<SupplyBatch
   return details[0] ?? null
 }
 
+/** semua batch milik satu supplier */
 export async function listSupplierBatches(
   supplierProfileId: string,
 ): Promise<SupplyBatchDetailDto[]> {
@@ -183,11 +189,13 @@ export async function listSupplierBatches(
   return buildBatchDetails(rows)
 }
 
+/** riwayat inspeksi satu batch, termasuk yang voided */
 export async function getBatchInspections(batchId: string): Promise<InspectionDto[]> {
   const map = await loadInspections([batchId])
   return map.get(batchId) ?? []
 }
 
+/** Paket bukti mutu satu pool: info request, total kuantitas, semua batch, dan mitra layanan. */
 export async function getPanenProof(poolId: string): Promise<PanenProofDto | null> {
   const summary = await getPoolSummary(poolId)
   if (!summary) return null

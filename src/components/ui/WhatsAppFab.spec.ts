@@ -1,3 +1,4 @@
+/** Smoke test tombol WhatsApp melayang. */
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import WhatsAppFab from './WhatsAppFab.vue'

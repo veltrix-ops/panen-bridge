@@ -1,3 +1,4 @@
+// Matikan MySQL lokal lewat query SHUTDOWN, pakai koneksi dari DATABASE_URL.
 import 'dotenv/config'
 import mysql from 'mysql2/promise'
 import { resolveMysqlConnectionOptions } from '../server/db/mysql-options'
@@ -9,6 +10,7 @@ if (!databaseUrl) {
   process.exit(1)
 }
 
+// Parse URL koneksi; kalau format salah langsung exit dengan pesan yang kebaca.
 function resolveOptions(databaseUrl: string) {
   try {
     return resolveMysqlConnectionOptions(databaseUrl, process.env)
@@ -22,6 +24,7 @@ const options = resolveOptions(databaseUrl)
 const { host, port } = options
 
 try {
+  // database sengaja dikosongkan: yang dimatikan server-nya, bukan satu schema.
   const connection = await mysql.createConnection({
     ...options,
     database: undefined,
@@ -33,12 +36,14 @@ try {
     console.log(`Perintah SHUTDOWN dikirim ke MySQL di ${host}:${port}.`)
   } catch (error) {
     const message = (error as Error).message
+    // Koneksi putus setelah SHUTDOWN itu wajar (tandanya server beneran mati), jadi bukan error.
     if (!/lost connection|shutdown|closed/i.test(message)) throw error
     console.log(`MySQL di ${host}:${port} dihentikan.`)
   } finally {
     await connection.end().catch(() => undefined)
   }
 } catch (error) {
+  // Ditolak = memang sudah mati, anggap sukses.
   if ((error as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
     console.log(`MySQL tidak berjalan di ${host}:${port}.`)
   } else {

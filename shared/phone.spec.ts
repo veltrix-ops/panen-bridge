@@ -1,3 +1,4 @@
+/** Unit test formatPhone: buang huruf dan kelompokkan nomor lokal maupun +62. */
 import { describe, expect, it } from 'vitest'
 import { formatPhone } from './phone.js'
 

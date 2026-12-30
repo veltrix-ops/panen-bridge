@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Ruang chat grup dan pribadi dalam satu halaman, plus kelola anggota grup. */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ChevronDown, MessageCircle, UserRoundPlus, UsersRound, X } from '@lucide/vue'
@@ -36,6 +37,7 @@ interface ChatDetail {
   createdAt: string
 }
 
+/* State halaman. */
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -59,16 +61,19 @@ const membersDialog = ref<HTMLDialogElement | null>(null)
 const membersDialogOpen = ref(false)
 let timer: number | undefined
 
+/* Area diturunin dari URL biar satu komponen bisa dipakai semua role. */
 const area = computed(() => {
   if (route.path.includes('/supplier/')) return 'supplier'
   if (route.path.includes('/provider/')) return 'provider'
   return 'buyer'
 })
+/* Mode chat juga dari URL, nentuin base endpoint. */
 const isPrivate = computed(() => route.path.includes('/chats/private/'))
 const apiBase = computed(() => (isPrivate.value ? '/private-chats' : '/group-chats'))
 const listPath = computed(
   () => `/app/${area.value}/chats${isPrivate.value ? '/private' : ''}`,
 )
+/* Cuma buyer di grup yang terkait request yang boleh nambah anggota. */
 const canManageMembers = computed(
   () =>
     !isPrivate.value &&
@@ -82,6 +87,7 @@ const privateCounterpart = computed(
 const pageTitle = computed(() =>
   isPrivate.value ? 'Chat pribadi' : chat.value?.title ?? 'Chat grup',
 )
+/* Link ke request asal, beda path tiap role. */
 const contextPath = computed(() => {
   if (!chat.value?.requestId) return ''
   if (area.value === 'supplier') return `/app/supplier/requests/${chat.value.requestId}`
@@ -93,6 +99,7 @@ function roleLabel(role: string): string {
   return ROLE_LABELS[role as keyof typeof ROLE_LABELS] ?? role
 }
 
+/* Auto-scroll ke pesan terbaru setelah DOM update. */
 async function scrollToLatest() {
   await nextTick()
   const element = messageContainer.value
@@ -110,6 +117,7 @@ async function loadChat() {
   }
 }
 
+/* Dipanggil juga oleh polling, sekalian tandain chat sudah dibaca. */
 async function loadMessages() {
   try {
     const result = await apiFetch<{ data: Message[] }>(
@@ -144,6 +152,7 @@ async function sendMessage() {
   }
 }
 
+/* Supplier yang bisa ditambahkan ke grup. */
 async function loadCandidates() {
   if (!canManageMembers.value) return
   loadingCandidates.value = true
@@ -162,6 +171,7 @@ async function loadCandidates() {
   }
 }
 
+/* Dialog native, showModal sudah handle focus trap. */
 function openCandidateDialog() {
   if (!canManageMembers.value || candidateDialog.value?.open) return
   candidateDialog.value?.showModal()
@@ -174,6 +184,7 @@ function closeCandidateDialog() {
   candidateDialogOpen.value = false
 }
 
+/* Klik backdrop: target-nya elemen dialog itu sendiri. */
 function closeCandidateDialogOnBackdrop(event: MouseEvent) {
   if (event.target === candidateDialog.value) closeCandidateDialog()
 }
@@ -211,6 +222,7 @@ async function addMember(candidate: ChatMember) {
   }
 }
 
+/* Buka atau buat chat pribadi dengan anggota grup. */
 async function startPrivateChat(member: ChatMember) {
   startingPrivateChat.value = member.id
   error.value = ''
@@ -228,6 +240,7 @@ async function startPrivateChat(member: ChatMember) {
   }
 }
 
+/* Enter kirim, Shift+Enter baris baru. */
 function handleComposerKeydown(event: KeyboardEvent) {
   if (
     event.key !== 'Enter' ||
@@ -239,10 +252,12 @@ function handleComposerKeydown(event: KeyboardEvent) {
     return
   }
   event.preventDefault()
+  /* Jangan kirim pas IME lagi compose (keyCode 229) atau key ditahan. */
   if (event.isComposing || event.keyCode === 229 || event.repeat) return
   void sendMessage()
 }
 
+/* Reset total waktu pindah percakapan. */
 async function reloadConversation() {
   chat.value = null
   messages.value = []
@@ -255,6 +270,7 @@ async function reloadConversation() {
 
 watch([chatId, isPrivate], () => void reloadConversation())
 
+/* Belum realtime, jadi polling tiap 5 detik. */
 onMounted(() => {
   void reloadConversation()
   timer = window.setInterval(() => void loadMessages(), 5000)
@@ -278,6 +294,7 @@ useUnsavedGuard(() => Boolean(body.value.trim()))
         </div>
       </template>
     </PageHeader>
+    <!-- Kartu profil lawan bicara (chat pribadi). -->
     <section
       v-if="isPrivate && privateCounterpart"
       class="card flex items-center justify-start gap-4 p-5 sm:gap-5 sm:p-6"
@@ -299,6 +316,7 @@ useUnsavedGuard(() => Boolean(body.value.trim()))
         {{ privateCounterpart.name }}
       </h2>
     </section>
+    <!-- Bar anggota grup. -->
     <section
       v-else-if="!isPrivate && chat?.members.length"
       class="card space-y-3 p-4"
@@ -339,6 +357,7 @@ useUnsavedGuard(() => Boolean(body.value.trim()))
       </div>
     </section>
 
+    <!-- Modal daftar anggota. -->
     <dialog
       ref="membersDialog"
       id="group-members-dialog"
@@ -407,6 +426,7 @@ useUnsavedGuard(() => Boolean(body.value.trim()))
       </div>
     </dialog>
 
+    <!-- Modal tambah anggota. -->
     <dialog
       ref="candidateDialog"
       id="add-group-member-dialog"
@@ -486,6 +506,7 @@ useUnsavedGuard(() => Boolean(body.value.trim()))
       {{ error }}
     </p>
 
+    <!-- Thread pesan dan composer. -->
     <div class="overflow-hidden rounded-xl border border-border bg-surface">
       <div
         ref="messageContainer"

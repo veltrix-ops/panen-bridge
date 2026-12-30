@@ -1,3 +1,4 @@
+<!-- Marketplace pemasok: cari permintaan pembeli dengan search dan filter. -->
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -7,7 +8,8 @@ import { formatAge, formatDate, formatNumber } from '../../lib/format'
 import { daysUntil } from '../../lib/deadline'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import PoolSkeleton from '../../components/skeleton/PoolSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import SearchInput from '../../components/ui/SearchInput.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -44,9 +46,12 @@ const district = ref('')
 const range = ref({ minQuantity: '', maxQuantity: '', minOfferQuantity: '', maxOfferQuantity: '' })
 const showFilters = ref(false)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
+// Handle debounce pencarian.
 let timer: number | undefined
 
+// Dropdown wilayah bertingkat: provinsi, kabupaten, kecamatan.
 const provinces = computed(() => regions.value.filter((row) => row.level === 'province'))
 const regencies = computed(() =>
   regions.value.filter((row) => row.level === 'regency' && row.parentCode === province.value),
@@ -54,6 +59,7 @@ const regencies = computed(() =>
 const districts = computed(() =>
   regions.value.filter((row) => row.level === 'district' && row.parentCode === regency.value),
 )
+// Jumlah filter aktif untuk label tombol.
 const activeFilterCount = computed(
   () =>
     [province.value, regency.value, district.value, ...Object.values(range.value)].filter(
@@ -64,6 +70,7 @@ const activeFilterCount = computed(
 const regionLabel = (row: RequestItem) =>
   [row.districtName, row.regencyName, row.provinceName].filter(Boolean).join(', ') || 'Semua wilayah'
 
+// Nomor urut request, respons lama yang telat datang diabaikan.
 let latest = 0
 
 async function load() {
@@ -95,6 +102,7 @@ async function load() {
   }
 }
 
+// Reset filter (kata kunci tidak ikut).
 function reset() {
   province.value = ''
   regency.value = ''
@@ -102,6 +110,7 @@ function reset() {
   range.value = { minQuantity: '', maxQuantity: '', minOfferQuantity: '', maxOfferQuantity: '' }
 }
 
+// Debounce 250ms biar tidak spam API tiap ketikan.
 watch(
   [search, province, regency, district, range],
   () => {
@@ -112,6 +121,7 @@ watch(
 )
 onUnmounted(() => window.clearTimeout(timer))
 
+// Data pelengkap (wilayah + kontribusi saya) boleh gagal tanpa merusak list utama.
 onMounted(async () => {
   await load()
   try {
@@ -150,6 +160,7 @@ onMounted(async () => {
       </button>
     </form>
 
+        <!-- Panel filter: wilayah dan rentang kuantitas -->
     <div v-if="showFilters" id="request-filters" class="card space-y-4 p-4">
       <div class="grid gap-3 sm:grid-cols-3">
         <label>
@@ -209,7 +220,7 @@ onMounted(async () => {
       </div>
     </div>
 
-    <LoadingState v-if="loading" />
+    <PoolSkeleton v-if="skeleton" variant="search" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="rows.length === 0"
@@ -217,6 +228,7 @@ onMounted(async () => {
       description="Ubah kata kunci atau filter."
     />
 
+        <!-- Grid kartu permintaan -->
     <ul v-else class="grid gap-3 lg:grid-cols-2">
       <li v-for="row in rows" :key="row.id">
         <RouterLink

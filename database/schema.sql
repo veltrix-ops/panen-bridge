@@ -14,6 +14,7 @@ CREATE DATABASE IF NOT EXISTS panenbridge
 
 USE panenbridge;
 
+-- FK check dimatikan sebentar supaya urutan DROP tidak rewel. Hati-hati: semua data lama hilang.
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS buyer_addresses;
@@ -47,6 +48,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ----------------------------------------------------------------------------
 -- Akun & sesi
 -- ----------------------------------------------------------------------------
+-- Akun login semua peran. Detail per peran ada di tabel profile masing-masing.
 CREATE TABLE users (
   id CHAR(36) NOT NULL,
   name VARCHAR(120) NOT NULL,
@@ -61,6 +63,7 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_email (email)
 ) ENGINE = InnoDB;
 
+-- Sesi login, yang disimpan cuma hash token-nya.
 CREATE TABLE sessions (
   id CHAR(64) NOT NULL COMMENT 'SHA-256 hex dari token sesi (token asli hanya di cookie)',
   user_id CHAR(36) NOT NULL,
@@ -75,6 +78,7 @@ CREATE TABLE sessions (
 -- ----------------------------------------------------------------------------
 -- Referensi wilayah Indonesia (v1.1)
 -- ----------------------------------------------------------------------------
+-- Wilayah bertingkat (provinsi, kabupaten, kecamatan) lewat self reference parent_code.
 CREATE TABLE regions (
   code VARCHAR(10) NOT NULL,
   name VARCHAR(120) NOT NULL,
@@ -90,6 +94,7 @@ CREATE TABLE regions (
 -- ----------------------------------------------------------------------------
 -- Profil per peran
 -- ----------------------------------------------------------------------------
+-- Profil pembeli, 1 user 1 profil.
 CREATE TABLE buyer_profiles (
   id CHAR(36) NOT NULL,
   user_id CHAR(36) NOT NULL,
@@ -107,6 +112,7 @@ CREATE TABLE buyer_profiles (
   CONSTRAINT fk_buyer_profiles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- Profil pemasok/petani, termasuk perkiraan kapasitas panen.
 CREATE TABLE supplier_profiles (
   id CHAR(36) NOT NULL,
   user_id CHAR(36) NOT NULL,
@@ -125,6 +131,7 @@ CREATE TABLE supplier_profiles (
   CONSTRAINT fk_supplier_profiles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- Profil Mitra Layanan (logistik, gudang, inspeksi, dll).
 CREATE TABLE service_provider_profiles (
   id CHAR(36) NOT NULL,
   user_id CHAR(36) NOT NULL,
@@ -143,6 +150,7 @@ CREATE TABLE service_provider_profiles (
 -- ----------------------------------------------------------------------------
 -- PanenPool: RFQ -> pool -> offer
 -- ----------------------------------------------------------------------------
+-- Buku alamat pembeli, alamatnya JSON biar fleksibel.
 CREATE TABLE buyer_addresses (
   id CHAR(36) NOT NULL,
   buyer_profile_id CHAR(36) NOT NULL,
@@ -156,6 +164,7 @@ CREATE TABLE buyer_addresses (
   CONSTRAINT fk_buyer_addresses_buyer FOREIGN KEY (buyer_profile_id) REFERENCES buyer_profiles (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- RFQ dari pembeli. Snapshot JSON menjaga spek dan alamat saat transaksi berjalan.
 CREATE TABLE buyer_requests (
   id CHAR(36) NOT NULL,
   buyer_profile_id CHAR(36) NOT NULL,
@@ -193,6 +202,7 @@ CREATE TABLE buyer_requests (
   CONSTRAINT fk_buyer_requests_district FOREIGN KEY (region_district_code) REFERENCES regions (code)
 ) ENGINE = InnoDB;
 
+-- Pool penampung kontribusi pemasok, 1 RFQ = 1 pool.
 CREATE TABLE panen_pools (
   id CHAR(36) NOT NULL,
   buyer_request_id CHAR(36) NOT NULL,
@@ -211,6 +221,7 @@ CREATE TABLE panen_pools (
 -- ----------------------------------------------------------------------------
 -- Penugasan Service Provider per request Buyer (v1.1)
 -- ----------------------------------------------------------------------------
+-- Siapa Mitra yang pegang layanan apa di satu RFQ (1 jenis layanan = 1 mitra).
 CREATE TABLE request_service_assignments (
   id CHAR(36) NOT NULL,
   buyer_request_id CHAR(36) NOT NULL,
@@ -226,6 +237,7 @@ CREATE TABLE request_service_assignments (
   CONSTRAINT fk_request_service_assignments_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id)
 ) ENGINE = InnoDB;
 
+-- Penawaran pemasok ke pool. Kolom pending_* menampung revisi yang belum disetujui pembeli.
 CREATE TABLE supplier_offers (
   id CHAR(36) NOT NULL,
   panen_pool_id CHAR(36) NOT NULL,
@@ -263,6 +275,7 @@ CREATE TABLE supplier_offers (
 -- ----------------------------------------------------------------------------
 -- PanenProof: batch & inspeksi mutu
 -- ----------------------------------------------------------------------------
+-- Batch barang fisik yang diterima, dasar untuk inspeksi mutu.
 CREATE TABLE supply_batches (
   id CHAR(36) NOT NULL,
   supplier_offer_id CHAR(36) NOT NULL,
@@ -292,6 +305,7 @@ CREATE TABLE supply_batches (
 -- ----------------------------------------------------------------------------
 -- PanenPartner: layanan, permintaan, penawaran, booking
 -- ----------------------------------------------------------------------------
+-- Katalog jasa milik Mitra Layanan.
 CREATE TABLE service_offerings (
   id CHAR(36) NOT NULL,
   provider_profile_id CHAR(36) NOT NULL,
@@ -313,6 +327,7 @@ CREATE TABLE service_offerings (
   CONSTRAINT fk_service_offerings_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- Lokasi operasional Mitra (gudang, hub, dll).
 CREATE TABLE service_locations (
   id CHAR(36) NOT NULL,
   provider_profile_id CHAR(36) NOT NULL,
@@ -331,6 +346,7 @@ CREATE TABLE service_locations (
   CONSTRAINT fk_service_locations_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- Permintaan jasa yang menempel ke pool tertentu.
 CREATE TABLE service_requests (
   id CHAR(36) NOT NULL,
   panen_pool_id CHAR(36) NOT NULL,
@@ -349,6 +365,7 @@ CREATE TABLE service_requests (
   CONSTRAINT fk_service_requests_buyer FOREIGN KEY (buyer_profile_id) REFERENCES buyer_profiles (id)
 ) ENGINE = InnoDB;
 
+-- Penawaran harga dari Mitra untuk satu service request.
 CREATE TABLE service_quotations (
   id CHAR(36) NOT NULL,
   service_request_id CHAR(36) NOT NULL,
@@ -371,6 +388,7 @@ CREATE TABLE service_quotations (
   CONSTRAINT fk_service_quotations_provider FOREIGN KEY (provider_profile_id) REFERENCES service_provider_profiles (id)
 ) ENGINE = InnoDB;
 
+-- Booking = quotation yang sudah diterima, lalu dikerjakan sampai selesai.
 CREATE TABLE service_bookings (
   id CHAR(36) NOT NULL,
   service_request_id CHAR(36) NOT NULL,
@@ -397,6 +415,7 @@ CREATE TABLE service_bookings (
   CONSTRAINT fk_service_bookings_pool FOREIGN KEY (panen_pool_id) REFERENCES panen_pools (id)
 ) ENGINE = InnoDB;
 
+-- Hasil cek mutu per batch: berapa lolos, berapa ditolak.
 CREATE TABLE quality_inspections (
   id CHAR(36) NOT NULL,
   supply_batch_id CHAR(36) NOT NULL,
@@ -423,6 +442,7 @@ CREATE TABLE quality_inspections (
   CONSTRAINT fk_quality_inspections_inspector FOREIGN KEY (inspector_user_id) REFERENCES users (id)
 ) ENGINE = InnoDB;
 
+-- Laporan kerja Mitra untuk satu booking.
 CREATE TABLE service_reports (
   id CHAR(36) NOT NULL,
   service_booking_id CHAR(36) NOT NULL,
@@ -443,6 +463,7 @@ CREATE TABLE service_reports (
 -- ----------------------------------------------------------------------------
 -- Rating opsional transaksi tertutup (v1.2)
 -- ----------------------------------------------------------------------------
+-- Rating: nempel ke salah satu saja (offer ATAU booking), dan tidak bisa menilai diri sendiri.
 CREATE TABLE ratings (
   id CHAR(36) NOT NULL,
   reviewer_user_id CHAR(36) NOT NULL,
@@ -470,6 +491,7 @@ CREATE TABLE ratings (
 -- ----------------------------------------------------------------------------
 -- Group Chat Buyer dan Supplier (v1.1)
 -- ----------------------------------------------------------------------------
+-- Ruang chat grup, konteks request/pool boleh kosong (free chat).
 CREATE TABLE group_chats (
   id CHAR(36) NOT NULL,
   buyer_request_id CHAR(36) NULL,
@@ -487,6 +509,7 @@ CREATE TABLE group_chats (
   CONSTRAINT fk_group_chats_creator FOREIGN KEY (created_by_user_id) REFERENCES users (id)
 ) ENGINE = InnoDB;
 
+-- Anggota grup, PK gabungan supaya tidak dobel.
 CREATE TABLE group_chat_members (
   chat_id CHAR(36) NOT NULL,
   user_id CHAR(36) NOT NULL,
@@ -498,6 +521,7 @@ CREATE TABLE group_chat_members (
   CONSTRAINT fk_group_chat_members_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE = InnoDB;
 
+-- Isi pesan grup, di-index per waktu.
 CREATE TABLE group_chat_messages (
   id CHAR(36) NOT NULL,
   chat_id CHAR(36) NOT NULL,
@@ -510,6 +534,7 @@ CREATE TABLE group_chat_messages (
   CONSTRAINT fk_group_chat_messages_sender FOREIGN KEY (sender_user_id) REFERENCES users (id)
 ) ENGINE = InnoDB;
 
+-- Chat 1 lawan 1, group_chat_id boleh NULL untuk DM bebas.
 CREATE TABLE private_chats (
   id CHAR(36) NOT NULL,
   group_chat_id CHAR(36) NULL,
@@ -529,6 +554,7 @@ CREATE TABLE private_chats (
   CONSTRAINT fk_private_chats_creator FOREIGN KEY (created_by_user_id) REFERENCES users (id)
 ) ENGINE = InnoDB;
 
+-- Isi pesan private.
 CREATE TABLE private_chat_messages (
   id CHAR(36) NOT NULL,
   chat_id CHAR(36) NOT NULL,

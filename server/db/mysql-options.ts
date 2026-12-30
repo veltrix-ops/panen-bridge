@@ -1,3 +1,4 @@
+/* Racik opsi koneksi MySQL (host, TLS, public key retrieval) dari DATABASE_URL + env. */
 import { readFileSync } from 'node:fs'
 
 export interface MysqlEnvironment {
@@ -25,6 +26,7 @@ export interface MysqlConnectionOptions {
 const DEFAULT_DATABASE = 'panenbridge'
 const DEFAULT_PORT = 3306
 
+/* rapikan hostname, termasuk buang kurung siku IPv6 */
 export function normalizeHostname(hostname: string): string {
   const normalized = hostname.trim().toLowerCase()
   if (normalized.startsWith('[') && normalized.endsWith(']')) {
@@ -33,6 +35,7 @@ export function normalizeHostname(hostname: string): string {
   return normalized
 }
 
+/* host "db" cuma dianggap lokal kalau memang jalan di network Docker */
 export function isLocalDatabaseHost(hostname: string, dockerNetworkEnabled = false): boolean {
   const normalized = normalizeHostname(hostname)
   return (
@@ -50,6 +53,7 @@ export function shouldAllowPublicKeyRetrieval(
   return isLocalDatabaseHost(hostname, dockerNetworkEnabled)
 }
 
+/* parse flag env; kosong = undefined (pakai default), nilai ngaco langsung error */
 function parseBooleanFlag(name: string, value: string | undefined): boolean | undefined {
   if (value === undefined || value.trim() === '') return undefined
   const normalized = value.trim().toLowerCase()
@@ -69,6 +73,7 @@ function parseSslMode(value: string | undefined): SslMode {
   throw new Error(`MYSQL_SSL harus bernilai auto, true, atau false (diterima: "${value}").`)
 }
 
+/* boleh isi PEM langsung atau path ke file CA */
 function loadSslCa(value: string): string {
   const trimmed = value.trim()
   if (trimmed.includes('-----BEGIN')) return trimmed
@@ -79,6 +84,7 @@ function loadSslCa(value: string): string {
   }
 }
 
+/* auto: TLS nyala buat host remote atau kalau CA dikasih */
 export function resolveMysqlSsl(
   hostname: string,
   env: MysqlEnvironment = process.env,
@@ -95,6 +101,7 @@ export function resolveMysqlSsl(
   return { rejectUnauthorized: false }
 }
 
+/* env override menang; kalau kosong cuma diizinkan buat DB lokal */
 export function resolveAllowPublicKeyRetrieval(
   hostname: string,
   env: MysqlEnvironment = process.env,
@@ -107,6 +114,7 @@ export function resolveAllowPublicKeyRetrieval(
   return shouldAllowPublicKeyRetrieval(hostname, env.DOCKER_MYSQL_NETWORK === 'true')
 }
 
+/* pintu utama: URL string jadi object opsi siap dipakai driver */
 export function resolveMysqlConnectionOptions(
   databaseUrl: string,
   env: MysqlEnvironment = process.env,

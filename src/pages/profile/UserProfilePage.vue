@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Halaman profil (sendiri atau orang lain): info, statistik, ulasan, chat, dan buat grup. */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MessageCircle, UsersRound, X } from '@lucide/vue'
@@ -13,7 +14,8 @@ import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ProfileSkeleton from '../../components/skeleton/ProfileSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import RatingStars from '../../components/rating/RatingStars.vue'
 import RatingSummaryComponent from '../../components/rating/RatingSummary.vue'
@@ -23,6 +25,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const editing = ref(false)
+/* tanpa param userId berarti profil sendiri */
 const userId = computed(() => (route.params.userId ? String(route.params.userId) : null))
 const directChatPending = ref(false)
 const creatingGroup = ref(false)
@@ -33,8 +36,10 @@ const groupDialog = ref<HTMLDialogElement | null>(null)
 const profile = ref<UserProfileDto | null>(null)
 const ratings = ref<RatingDto[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
+/* field "Tentang", cuma yang terisi */
 const details = computed(() => {
   const value = profile.value
   if (!value) return [] as { label: string; value: string }[]
@@ -55,6 +60,7 @@ const details = computed(() => {
   return entries
 })
 
+/* statistik beda per role, tampilkan yang ada saja */
 const stats = computed(() => {
   const value = profile.value?.stats
   if (!value) return [] as { label: string; value: string }[]
@@ -91,11 +97,13 @@ const identity = computed(() => {
   ].filter((item) => item.value)
 })
 
+/* field di dialog edit (read-only di demo) */
 const editFields = computed(() => [
   { label: 'Nama', value: profile.value?.user.name ?? '' },
   ...identity.value,
 ])
 
+/* tidak bisa chat diri sendiri atau dengan/sebagai admin */
 const canStartConversation = computed(
   () =>
     Boolean(
@@ -106,12 +114,14 @@ const canStartConversation = computed(
         auth.user.role !== 'admin',
     ),
 )
+/* segmen URL chat sesuai role yang login */
 const chatArea = computed(() => {
   if (auth.user?.role === 'supplier') return 'supplier'
   if (auth.user?.role === 'service_provider') return 'provider'
   return 'buyer'
 })
 
+/* profil dulu, baru ulasan pakai user id hasilnya */
 async function load() {
   loading.value = true
   error.value = ''
@@ -139,6 +149,7 @@ async function load() {
   }
 }
 
+/* buka chat pribadi lalu redirect ke sana */
 async function startDirectChat() {
   const target = profile.value?.user
   if (!target || !canStartConversation.value || directChatPending.value) return
@@ -158,6 +169,7 @@ async function startDirectChat() {
   }
 }
 
+/* isi default nama grup */
 function openGroupDialog() {
   const target = profile.value?.user
   if (!target || !canStartConversation.value || !groupDialog.value) return
@@ -170,10 +182,12 @@ function closeGroupDialog() {
   groupDialog.value?.close()
 }
 
+/* klik backdrop menutup dialog, kecuali lagi submit */
 function closeGroupDialogOnBackdrop(event: MouseEvent) {
   if (event.target === groupDialog.value && !creatingGroup.value) closeGroupDialog()
 }
 
+/* buat grup chat baru dengan user ini */
 async function createGroupWithProfile() {
   const target = profile.value?.user
   const title = groupTitle.value.trim()
@@ -201,11 +215,12 @@ onMounted(load)
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <ProfileSkeleton v-if="skeleton" :address="!userId && auth.user?.role === 'buyer'" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState v-else-if="!profile" title="Profil tidak tersedia" />
 
     <div v-else class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <!-- sidebar identitas -->
       <aside class="card overflow-hidden text-sm">
         <div class="h-20 bg-primary-soft" aria-hidden="true" />
         <div class="-mt-12 flex flex-col items-center px-5 pb-5 text-center">
@@ -259,6 +274,7 @@ onMounted(load)
         </div>
       </aside>
 
+      <!-- konten utama: statistik, tentang, alamat, ulasan -->
       <div class="min-w-0 space-y-4">
         <dl v-if="stats.length" class="card flex flex-wrap gap-x-12 gap-y-3 p-5">
           <div v-for="item in stats" :key="item.label">
@@ -297,6 +313,7 @@ onMounted(load)
       </div>
     </div>
 
+    <!-- dialog buat grup -->
     <dialog
       ref="groupDialog"
       class="m-auto w-[min(30rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface p-0 text-text shadow-lift backdrop:bg-text/40"
@@ -351,6 +368,7 @@ onMounted(load)
       </form>
     </dialog>
 
+    <!-- dialog edit profil, sengaja disabled -->
     <ConfirmDialog
       :open="editing"
       title="Edit profil"

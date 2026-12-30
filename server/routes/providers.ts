@@ -1,3 +1,4 @@
+/** API direktori provider dan penugasan layanan (accept/reject). */
 import { Hono } from 'hono'
 import { and, eq, inArray } from 'drizzle-orm'
 import { requireAuth, requireRole } from '../middleware/auth.js'
@@ -27,6 +28,7 @@ export const providerRoutes = new Hono<AppEnv>()
 
 providerRoutes.use('*', requireAuth)
 
+/* Profil provider milik user yang login. */
 async function currentProviderProfile(userId: string) {
   const rows = await db
     .select()
@@ -36,6 +38,7 @@ async function currentProviderProfile(userId: string) {
   return rows[0] ?? null
 }
 
+/* Bedain "nggak ada" (404) dan "punya orang lain" (403). */
 async function findOwnAssignment(providerProfileId: string, assignmentId: string) {
   const rows = await db
     .select({
@@ -56,6 +59,7 @@ async function findOwnAssignment(providerProfileId: string, assignmentId: string
   return { assignment, forbidden: false } as const
 }
 
+/* Terima penugasan, idempotent kalau sudah accepted. */
 providerRoutes.post('/assignments/:id/accept', requireRole('service_provider'), async (c) => {
   const user = c.get('user')!
   const profile = await currentProviderProfile(user.id)
@@ -85,6 +89,7 @@ providerRoutes.post('/assignments/:id/accept', requireRole('service_provider'), 
   return c.json({ data: detail })
 })
 
+/* Tolak penugasan, cuma bisa selagi status masih assigned. */
 providerRoutes.post('/assignments/:id/reject', requireRole('service_provider'), async (c) => {
   const user = c.get('user')!
   const profile = await currentProviderProfile(user.id)
@@ -111,6 +116,7 @@ providerRoutes.post('/assignments/:id/reject', requireRole('service_provider'), 
     )
   }
 
+  /* Cari service request terkait lewat pool dan tipe layanan. */
   const poolRows = await db
     .select({ id: panenPools.id })
     .from(panenPools)
@@ -129,6 +135,7 @@ providerRoutes.post('/assignments/:id/reject', requireRole('service_provider'), 
         )
     : []
   const serviceRequestIds = serviceRequestRows.map((row) => row.id)
+  /* Nggak boleh reject kalau sudah ada quotation aktif atau booking. */
   if (serviceRequestIds.length > 0) {
     const activeQuotations = await db
       .select({ id: serviceQuotations.id })
@@ -175,6 +182,7 @@ providerRoutes.post('/assignments/:id/reject', requireRole('service_provider'), 
     }
   }
 
+  /* Reject assignment sekaligus decline service request yang masih terbuka. */
   await db.transaction(async (tx) => {
     await tx
       .update(requestServiceAssignments)
@@ -194,6 +202,7 @@ providerRoutes.post('/assignments/:id/reject', requireRole('service_provider'), 
   return c.json({ data: detail })
 })
 
+/* Daftar penugasan milik sendiri. */
 providerRoutes.get('/assignments', requireRole('service_provider'), async (c) => {
   const profile = await currentProviderProfile(c.get('user')!.id)
   if (!profile) {
@@ -203,6 +212,7 @@ providerRoutes.get('/assignments', requireRole('service_provider'), async (c) =>
   return c.json({ data })
 })
 
+/* Detail penugasan, cek ownership dulu. */
 providerRoutes.get('/assignments/:id', requireRole('service_provider'), async (c) => {
   const user = c.get('user')!
   const profile = await currentProviderProfile(user.id)
@@ -228,6 +238,7 @@ providerRoutes.get('/assignments/:id', requireRole('service_provider'), async (c
   return c.json({ data: detail })
 })
 
+/* Direktori provider dengan filter. */
 providerRoutes.get('/', async (c) => {
   const result = await listProviderDirectory({
     serviceType: c.req.query('serviceType'),
@@ -237,6 +248,7 @@ providerRoutes.get('/', async (c) => {
   return c.json({ data: result.items, meta: result.meta })
 })
 
+/* Detail publik provider, visibilitas data tergantung viewer. */
 providerRoutes.get('/:id', async (c) => {
   const user = c.get('user')!
   const detail = await getProviderDetail(c.req.param('id'), { id: user.id, role: user.role })
@@ -246,6 +258,7 @@ providerRoutes.get('/:id', async (c) => {
   return c.json({ data: detail })
 })
 
+/* Daftar layanan yang ditawarkan provider. */
 providerRoutes.get('/:id/offerings', async (c) => {
   const offerings = await getProviderOfferings(c.req.param('id'))
   if (!offerings) {

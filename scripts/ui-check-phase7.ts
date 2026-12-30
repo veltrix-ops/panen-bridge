@@ -1,3 +1,4 @@
+/** Audit UI end-to-end pakai Playwright: route, CTA, form, guard role, privasi, responsive, sampai rehearsal alur RFQ. */
 import { chromium } from 'playwright-core'
 import type { Browser, BrowserContext, ConsoleMessage, Page } from 'playwright-core'
 
@@ -16,6 +17,7 @@ function check(label: string, ok: boolean, detail = ''): void {
   results.push({ label, ok, detail })
 }
 
+// Gagal kalau halaman bisa digeser ke samping (toleransi 1px).
 async function checkNoOverflow(page: Page, label: string): Promise<void> {
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -36,6 +38,7 @@ async function visible(page: Page, text: string | RegExp): Promise<boolean> {
     .catch(() => false)
 }
 
+// Buka route, lalu cek heading, URL, overflow, dan error konsol sekaligus.
 async function visit(
   page: Page,
   path: string,
@@ -47,6 +50,7 @@ async function visit(
   const onConsole = (message: ConsoleMessage) => {
     if (message.type() !== 'error') return
     const text = message.text()
+    // 401 wajar buat guest yang cek sesi, jadi di-skip.
     if (/status of 401/.test(text)) return
     if ((options.ignoreStatuses ?? []).some((status) => text.includes(`status of ${status}`))) {
       return
@@ -72,6 +76,7 @@ async function visit(
   page.off('pageerror', onPageError)
 }
 
+// Urutan UI rating-first: rating harus di atas link profil.
 async function ratingBeforeLink(page: Page, label: string, scope?: ReturnType<Page['locator']>) {
   const root = scope ?? page
   const rating = root.getByText(/\(\d+ rating\)|Belum ada rating/).first()
@@ -89,6 +94,7 @@ async function ratingBeforeLink(page: Page, label: string, scope?: ReturnType<Pa
 
 const browser: Browser = await chromium.launch({ channel: 'chrome', headless: true })
 
+// Login sekali per akun, simpan storageState buat dipakai ulang biar gak kena rate limit.
 async function loginState(actor: string, expectedPath: string) {
   const context = await browser.newContext()
   const page = await context.newPage()
@@ -102,6 +108,7 @@ async function loginState(actor: string, expectedPath: string) {
   return { ok, state, path: new URL(page.url()).pathname }
 }
 
+// Browser context baru yang sudah login, plus ukuran viewport.
 async function contextWith(state: Awaited<ReturnType<typeof loginState>>['state'], width = 1280, height = 900): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -111,6 +118,7 @@ async function contextWith(state: Awaited<ReturnType<typeof loginState>>['state'
   return { context, page }
 }
 
+// ID fixture dari seed demo.
 const BUYER_REQUEST_ID = '44444444-4444-4444-8444-444444444401'
 const BUYER_POOL_ID = '55555555-5555-4555-8555-555555555501'
 const BUYER_BOOKING_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccc01'
@@ -244,6 +252,7 @@ check('login admin diarahkan ke /app/admin', adminLogin.ok, adminLogin.path)
     'chat grup: popup anggota ditutup Escape dan fokus kembali',
     await memberTrigger.evaluate((element) => element === document.activeElement),
   )
+  // Mock response API, biar bisa tes DM yang berasal dari grup tanpa siapin datanya.
   const privateChatsRoute = '**/api/private-chats'
   await page.route(privateChatsRoute, async (requestRoute) => {
     if (requestRoute.request().method() !== 'GET') {
@@ -625,6 +634,7 @@ const viewports = [
   { name: 'desktop 1440', width: 1440, height: 900 },
 ]
 
+// Cek overflow ulang di tiap ukuran layar.
 for (const viewport of viewports) {
   const buyer = await contextWith(buyerLogin.state, viewport.width, viewport.height)
   for (const path of [
@@ -676,6 +686,7 @@ for (const viewport of viewports) {
 // Rehearsal UI: Buyer membuat RFQ tanpa provider -> Supplier C filter + offer
 // -> Buyer terima -> Supplier C konfirmasi -> Group Chat (P7.14, P7.16-P7.18)
 // ---------------------------------------------------------------------------
+// Judul unik buat RFQ rehearsal, gampang dicari lagi.
 const playTitle = 'QA Phase 7 UI Rehearsal - Cabai Merah 1.000 kg'
 
 {
@@ -880,6 +891,7 @@ const playTitle = 'QA Phase 7 UI Rehearsal - Cabai Merah 1.000 kg'
 
 await browser.close()
 
+// Rekap PASS/FAIL; exit code 1 kalau ada yang gagal (buat CI).
 const failed = results.filter((result) => !result.ok)
 
 for (const result of results) {

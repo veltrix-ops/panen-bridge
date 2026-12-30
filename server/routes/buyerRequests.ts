@@ -1,3 +1,4 @@
+/** API sisi buyer: opsi form, daftar/buat/detail/tutup RFQ, dan bikin group chat. */
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -43,10 +44,12 @@ import { buildAutoServiceRequestDraft, defaultServiceSchedule, MIN_DEADLINE_DAYS
 import { minimumOfferFloor } from '../../shared/quantities.js'
 import { notImplemented } from './helpers.js'
 
+/* Alias tabel regions karena di-join tiga kali (provinsi, kabupaten, kecamatan). */
 const provinceRegion = alias(regions, 'province_region')
 const regencyRegion = alias(regions, 'regency_region')
 const districtRegion = alias(regions, 'district_region')
 
+/* Error bertipe biar bisa di-throw dari dalam transaction lalu diubah jadi JSON. */
 class BuyerHttpError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409,
@@ -57,6 +60,7 @@ class BuyerHttpError extends Error {
   }
 }
 
+/* Mapping error ke response, error lain diterusin ke handler global. */
 function respondBuyerError(c: Context<AppEnv>, error: unknown) {
   if (error instanceof BuyerHttpError) {
     return c.json({ error: { code: error.code, message: error.message } }, error.status)
@@ -70,8 +74,10 @@ function respondBuyerError(c: Context<AppEnv>, error: unknown) {
  */
 export const buyerRequestRoutes = new Hono<AppEnv>()
 
+/* Semua endpoint di file ini khusus buyer. */
 buyerRequestRoutes.use('*', requireRole('buyer'))
 
+/* Data dropdown buat form RFQ. */
 buyerRequestRoutes.get('/options', async (c) => {
   const provinceRows = await db.select().from(regions).where(eq(regions.level, 'province'))
   const regencyRows = await db.select().from(regions).where(eq(regions.level, 'regency'))
@@ -90,6 +96,7 @@ buyerRequestRoutes.get('/options', async (c) => {
   })
 })
 
+/* Provider aktif per kategori layanan, buat dipilih di form. */
 buyerRequestRoutes.get('/providers', async (c) => {
   const category = c.req.query('category')
   if (!category) return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Kategori wajib dipilih.' } }, 400)
@@ -124,6 +131,7 @@ buyerRequestRoutes.get('/providers', async (c) => {
   })
 })
 
+/* Daftar RFQ milik buyer plus counter offer, layanan, dan quotation. */
 buyerRequestRoutes.get('/', async (c) => {
   const user = c.get('user')!
   const profile = await db.select().from(buyerProfiles).where(eq(buyerProfiles.userId, user.id)).limit(1)
@@ -156,6 +164,7 @@ buyerRequestRoutes.get('/', async (c) => {
     .where(eq(buyerRequests.buyerProfileId, profile[0].id))
     .orderBy(desc(buyerRequests.createdAt))
 
+  /* Data turunan di-fetch batch per pool, bukan per row. */
   const poolIds = rows.map((row) => row.poolId)
   const requestIds = rows.map((row) => row.id)
   const [offerRows, assignmentRows, serviceRequestRows, quotationRows] = poolIds.length
@@ -197,6 +206,7 @@ buyerRequestRoutes.get('/', async (c) => {
     string,
     { offerCount: number; pendingOfferCount: number; serviceRequestCount: number; pendingQuotationCount: number }
   >()
+  /* Lazy init bucket counter per pool. */
   const ensurePool = (poolId: string) => {
     const current = countsByPool.get(poolId)
     if (current) return current
@@ -216,6 +226,7 @@ buyerRequestRoutes.get('/', async (c) => {
       bucket.pendingOfferCount += 1
     }
   }
+  /* Offer yang lagi ajukan revisi kuantitas dan nunggu persetujuan buyer. */
   const changesByPool = new Map<string, OfferChangeDto[]>()
   for (const offer of offerRows) {
     if (offer.pendingQuantity === null || !(EDITABLE_OFFER_STATUSES as readonly string[]).includes(offer.status)) continue
@@ -229,6 +240,7 @@ buyerRequestRoutes.get('/', async (c) => {
     })
     changesByPool.set(offer.poolId, list)
   }
+  /* Total committed cuma dari status yang dihitung komitmen. */
   const committedByPool = new Map<string, number>()
   for (const offer of offerRows) {
     if (!(COMMITTED_OFFER_STATUSES as readonly string[]).includes(offer.status)) continue
@@ -255,6 +267,7 @@ buyerRequestRoutes.get('/', async (c) => {
   })
 })
 
+/* Schema lokal RFQ versi lengkap (alamat, wilayah, assignment provider). */
 const createRequestSchema = z.object({
   title: z.string().trim().min(3).max(160),
   targetQuantity: z.number().positive(),
@@ -275,6 +288,7 @@ const createRequestSchema = z.object({
   assignments: z.array(z.object({ serviceType: z.string().min(1), providerProfileId: z.string().uuid(), requiredSchedule: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() })).default([]),
 })
 
+/* Bikin RFQ: validasi bisnis dulu, baru tulis DB. */
 buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c) => {
   if (!result.success) return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Data permintaan tidak valid.', fields: {} } }, 400)
 }), async (c) => {
@@ -295,6 +309,7 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Target harga minimum tidak boleh melebihi maksimum.' } }, 400)
   }
 
+  /* Wilayah dan alamat divalidasi lewat API eksternal, kalau down balas 502. */
   let deliveryAddress
   let supplierRegion
   try {
@@ -316,6 +331,7 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
   if (body.useServiceProvider && body.assignments.length === 0) {
     return c.json({ error: { code: 'VALIDATION_ERROR', message: 'Pilih minimal satu Service Provider.' } }, 400)
   }
+  /* Satu kategori layanan maksimal satu provider. */
   const assignmentsToSave = body.useServiceProvider ? body.assignments : []
   const assignedServiceTypes = new Set<string>()
   for (const assignment of assignmentsToSave) {
@@ -332,6 +348,7 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
   const profile = await db.select().from(buyerProfiles).where(eq(buyerProfiles.userId, user.id)).limit(1)
   if (!profile[0]) return c.json({ error: { code: 'PROFILE_NOT_FOUND', message: 'Profil buyer tidak ditemukan.' } }, 404)
 
+  /* Cek provider yang dipilih masih aktif dan memang nawarin layanan itu. */
   const activeProviders = assignmentsToSave.length
     ? await db
         .selectDistinct({
@@ -361,6 +378,7 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
     }
   }
 
+  /* Request, pool, assignment, dan service request dibuat atomik. */
   const created = await db.transaction(async (tx) => {
     const requiredServices = [
       ...new Set([
@@ -429,6 +447,7 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
         status: 'requested',
       })
     }
+    /* Simpan alamat ke buku alamat, yang pertama otomatis jadi default. */
     if (body.saveAddress) {
       const [existing] = await tx
         .select({ id: buyerAddresses.id })
@@ -448,6 +467,7 @@ buyerRequestRoutes.post('/', zValidator('json', createRequestSchema, (result, c)
   return c.json({ data: created }, 201)
 })
 
+/* Buat group chat: buyer, supplier yang offer-nya aktif, dan provider yang di-assign. */
 buyerRequestRoutes.post('/:id/group-chats', async (c) => {
   const requestId = c.req.param('id')
   const user = c.get('user')!
@@ -502,6 +522,7 @@ buyerRequestRoutes.post('/:id/group-chats', async (c) => {
       ),
     )
 
+  /* Boleh lebih dari satu grup per request, judulnya dikasih nomor urut. */
   const existingChats = await db
     .select({ id: groupChats.id })
     .from(groupChats)
@@ -550,6 +571,7 @@ buyerRequestRoutes.post('/:id/group-chats', async (c) => {
   return c.json({ data: { id: chatId, title } }, 201)
 })
 
+/* Detail satu RFQ: pool, assignment, quotation, booking, dan chat. */
 buyerRequestRoutes.get('/:id', async (c) => {
   const id = c.req.param('id')
   const user = c.get('user')!
@@ -651,10 +673,12 @@ buyerRequestRoutes.get('/:id', async (c) => {
   })
 })
 
+/* Belum diimplementasi, balikin stub. */
 buyerRequestRoutes.patch('/:id', (c) =>
   notImplemented(c, 'Fase 4', 'Ubah RFQ sesuai status belum diaktifkan (P4.4).'),
 )
 
+/* Tutup RFQ: stop intake, row di-lock FOR UPDATE biar aman dari race. */
 buyerRequestRoutes.post('/:id/close', async (c) => {
   const id = c.req.param('id')
   const user = c.get('user')!

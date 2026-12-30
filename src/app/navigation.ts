@@ -1,3 +1,4 @@
+/** Sumber tunggal menu sidebar per role; dipakai layout dan breadcrumb. */
 import type { Component } from 'vue'
 import {
   Briefcase,
@@ -31,6 +32,7 @@ export interface AppNavGroup {
   items: AppNavItem[]
 }
 
+/** menu dikelompokkan per section */
 export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
   buyer: [
     {
@@ -175,6 +177,7 @@ export const NAV_GROUPS_BY_ROLE: Record<Role, AppNavGroup[]> = {
   ],
 }
 
+/** versi datar tanpa grup, buat lookup */
 const flatten = (role: Role): AppNavItem[] =>
   NAV_GROUPS_BY_ROLE[role].flatMap((group) => group.items)
 

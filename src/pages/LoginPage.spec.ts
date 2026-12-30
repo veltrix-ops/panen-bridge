@@ -1,3 +1,4 @@
+/** Test halaman login: akun demo, redirect per role, dan pesan error. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -5,6 +6,7 @@ import { createMemoryHistory } from 'vue-router'
 import LoginPage from './LoginPage.vue'
 import { createAppRouter } from '../router'
 
+// bikin Response palsu buat mock fetch.
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -22,6 +24,7 @@ const buyer = {
 let pinia: ReturnType<typeof createPinia>
 let testRouter: ReturnType<typeof createAppRouter>
 
+// tiap test: pinia + router baru, fetch di-stub.
 beforeEach(async () => {
   pinia = createPinia()
   setActivePinia(pinia)

@@ -1,3 +1,4 @@
+// Wrapper fetch untuk semua panggilan API, biar error handling seragam.
 export interface ApiErrorBody {
   error?: {
     code?: string
@@ -6,6 +7,7 @@ export interface ApiErrorBody {
   }
 }
 
+/** Error API yang bawa status, code, dan error per field untuk form. */
 export class ApiError extends Error {
   status: number
   code: string
@@ -20,6 +22,7 @@ export class ApiError extends Error {
   }
 }
 
+/** Fetch ke /api dengan cookie sesi. Gagal apa pun dilempar sebagai ApiError. */
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) {
@@ -33,6 +36,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     throw new ApiError(0, 'NETWORK_ERROR', 'Tidak dapat terhubung ke API. Pastikan server berjalan.')
   }
 
+    // Baca sebagai text dulu, jaga-jaga body kosong atau bukan JSON.
   const text = await response.text()
   let payload: unknown = null
   if (text) {

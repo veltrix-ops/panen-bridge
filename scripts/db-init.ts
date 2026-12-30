@@ -1,3 +1,4 @@
+/** Init database: jalanin schema.sql + seed.sql. Pakai flag --reset kalau mau drop dan mulai dari nol. */
 import 'dotenv/config'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -16,6 +17,7 @@ if (!databaseUrl) {
 
 const reset = process.argv.includes('--reset')
 
+/** Wrapper biar config DB yang salah langsung exit dengan pesan jelas, bukan stack trace. */
 function resolveOptions(databaseUrl: string) {
   try {
     return resolveMysqlConnectionOptions(databaseUrl, process.env)
@@ -31,6 +33,7 @@ function readSql(file: string): Promise<string> {
   return readFile(path.join(root, 'database', file), 'utf8')
 }
 
+/* validasi nama database dulu sebelum dipakai di query SQL mentah */
 try {
   quoteMysqlIdentifier(databaseName)
 } catch (error) {
@@ -38,6 +41,7 @@ try {
   process.exit(1)
 }
 
+/** multipleStatements dibutuhkan karena file .sql isinya banyak statement */
 const connection = await mysql.createConnection({
   ...connectionOptions,
   multipleStatements: true,
@@ -53,6 +57,7 @@ try {
     'SHOW DATABASES LIKE ?',
     [databaseName],
   )
+  /** kalau database sudah ada, schema jangan bikin CREATE DATABASE lagi */
   const databaseExists = databaseRows.length > 0
 
   console.log(`Menjalankan database/schema.sql (database \`${databaseName}\`) ...`)
@@ -65,6 +70,7 @@ try {
   console.log(`Menjalankan database/seed.sql (database \`${databaseName}\`) ...`)
   await connection.query(applyDatabaseName(await readSql('seed.sql'), databaseName))
 
+  /** hitung jumlah data seed buat ringkasan di terminal */
   const quotedDatabase = quoteMysqlIdentifier(databaseName)
   const [userRows] = await connection.query<mysql.RowDataPacket[]>(
     `SELECT COUNT(*) AS total FROM ${quotedDatabase}.users`,

@@ -1,3 +1,4 @@
+<!-- Halaman direktori mitra layanan: cari, filter jenis dan area. -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -7,7 +8,8 @@ import { formatMoney } from '../../lib/format'
 import RatingSummary from '../../components/rating/RatingSummary.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import PartnerSkeleton from '../../components/skeleton/PartnerSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import SearchInput from '../../components/ui/SearchInput.vue'
 import VerifiedIcon from '../../components/ui/VerifiedIcon.vue'
@@ -18,9 +20,11 @@ const serviceType = ref('')
 const area = ref('')
 const q = ref('')
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const hasFilter = computed(() => Boolean(serviceType.value || area.value || q.value.trim()))
 
+/** label harga: rentang, "Mulai ...", atau belum tersedia */
 function priceLabel(item: ProviderDirectoryItemDto): string {
   if (item.indicativePriceMin === null && item.indicativePriceMax === null) {
     return 'Harga indikatif belum tersedia'
@@ -36,6 +40,7 @@ function priceLabel(item: ProviderDirectoryItemDto): string {
   return `Mulai ${formatMoney(price, 'IDR')}`
 }
 
+/** penanda request terakhir, biar respons lama gak menimpa hasil baru */
 let latest = 0
 
 async function load() {
@@ -61,6 +66,7 @@ async function load() {
   }
 }
 
+/** kosongkan semua filter */
 function resetFilters() {
   serviceType.value = ''
   area.value = ''
@@ -75,6 +81,7 @@ onMounted(load)
   <section class="space-y-4">
     <PageHeader title="Mitra layanan" />
 
+    <!-- bar pencarian dan filter -->
     <form role="search" class="flex flex-wrap gap-2" @submit.prevent>
       <SearchInput v-model="q" label="Cari perusahaan" placeholder="Cari perusahaan" class="min-w-52 flex-1" />
       <select v-model="serviceType" aria-label="Jenis layanan" class="field-select !w-auto">
@@ -87,13 +94,14 @@ onMounted(load)
       </select>
     </form>
 
-    <LoadingState v-if="loading" />
+    <PartnerSkeleton v-if="skeleton" variant="directory" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState v-else-if="items.length === 0" title="Mitra tidak ditemukan">
       <button v-if="hasFilter" type="button" class="btn btn-secondary" @click="resetFilters">
         Hapus filter
       </button>
     </EmptyState>
+    <!-- grid kartu mitra -->
     <div v-else class="grid gap-3 md:grid-cols-2">
       <RouterLink
         v-for="item in items"

@@ -1,3 +1,4 @@
+/** Unit test hitungan kuantitas pool: committed, received, dan passed harus tetap terpisah. */
 import { describe, expect, it } from 'vitest'
 import {
   computeCommitmentOutcome,
@@ -13,6 +14,7 @@ import {
   type OfferQuantityRow,
 } from './quantities.js'
 
+// fixture meniru skenario demo 2.000 kg
 const offers: OfferQuantityRow[] = [
   { offeredQuantity: 500, acceptedQuantity: 500, committedQuantity: 500, status: 'received' },
   { offeredQuantity: 700, acceptedQuantity: 700, committedQuantity: 700, status: 'received' },

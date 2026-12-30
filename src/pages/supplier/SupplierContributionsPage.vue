@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Daftar kontribusi milik supplier dengan pencarian, filter status, dan konfirmasi cepat. */
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { apiFetch, ApiError } from '../../lib/http'
@@ -9,13 +10,15 @@ import { TONE_CARD } from '../../lib/tone'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import PoolSkeleton from '../../components/skeleton/PoolSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import SearchInput from '../../components/ui/SearchInput.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 
 const rows = ref<MyContribution[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const actionError = ref('')
 const search = ref('')
@@ -23,6 +26,7 @@ const filter = ref('')
 const confirming = ref<MyContribution | null>(null)
 const busy = ref(false)
 
+// filter mengelompokkan berdasarkan tone badge, bukan status mentah
 const FILTERS = [
   { value: 'warning', label: 'Perlu perhatian' },
   { value: 'success', label: 'Disetujui' },
@@ -30,6 +34,7 @@ const FILTERS = [
   { value: 'danger', label: 'Ditolak atau gagal' },
 ]
 
+// search judul + filter, semuanya di client
 const shown = computed(() =>
   rows.value.filter(
     (row) =>
@@ -50,6 +55,7 @@ async function load() {
   }
 }
 
+// konfirmasi komitmen langsung dari kartu
 async function confirm() {
   if (!confirming.value) return
   actionError.value = ''
@@ -77,6 +83,7 @@ onMounted(load)
       </template>
     </PageHeader>
 
+    <!-- toolbar; @submit.prevent biar Enter nggak reload halaman -->
     <form role="search" class="flex flex-wrap gap-2" @submit.prevent>
       <SearchInput v-model="search" label="Cari judul" placeholder="Cari judul" class="min-w-52 flex-1" />
       <select v-model="filter" aria-label="Status" class="field-select !w-auto">
@@ -86,7 +93,7 @@ onMounted(load)
     </form>
 
     <p v-if="actionError" class="text-sm text-danger" role="alert">{{ actionError }}</p>
-    <LoadingState v-if="loading" />
+    <PoolSkeleton v-if="skeleton" variant="contributions" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="shown.length === 0"
@@ -95,6 +102,7 @@ onMounted(load)
       <RouterLink v-if="!rows.length" to="/app/supplier/requests" class="btn btn-primary">Cari permintaan</RouterLink>
     </EmptyState>
 
+    <!-- satu kartu per kontribusi -->
     <ul v-else class="space-y-3">
       <li
         v-for="row in shown"

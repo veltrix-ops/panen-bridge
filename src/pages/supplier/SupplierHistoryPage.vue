@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Riwayat pemasok: kontribusi yang sudah ditutup, hasil mutu, dan rating. */
 import { onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type {
@@ -11,7 +12,8 @@ import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ListSkeleton from '../../components/skeleton/ListSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import { TONE_CARD } from '../../lib/tone'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -25,8 +27,10 @@ const pending = ref<PendingReviewDto[]>([])
 const status = ref('')
 const search = ref('')
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
+// nomor request terakhir, biar respons lama gak nimpa hasil filter baru.
 let latest = 0
 
 async function load() {
@@ -61,8 +65,10 @@ onMounted(load)
   <section class="space-y-4">
     <PageHeader title="Riwayat" />
 
+    <!-- tugas rating yang belum dikerjakan. -->
     <ReviewQueue :items="pending" @rated="load" />
 
+    <!-- search & filter status. -->
     <form role="search" class="flex flex-wrap gap-2" @submit.prevent>
       <SearchInput v-model="search" label="Cari judul" placeholder="Cari judul" class="min-w-52 flex-1" />
       <select v-model="status" aria-label="Status" class="field-select !w-auto" @change="load">
@@ -72,7 +78,7 @@ onMounted(load)
       </select>
     </form>
 
-    <LoadingState v-if="loading" />
+    <ListSkeleton v-if="skeleton" variant="supplier-history" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="contributions.length === 0"
@@ -101,6 +107,7 @@ onMounted(load)
           <RatingSummary :rating="item.buyer.rating" />
         </p>
 
+        <!-- angka mutu per kontribusi. -->
         <dl class="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
           <div>
             <dt class="text-muted">Terkonfirmasi</dt>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Tab per audiens di landing: pill geser, navigasi keyboard, dan CTA ke form join. */
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { content } from '../../content/landing'
 import { selectRoleAndScroll } from '../../lib/joinIntent'
@@ -16,6 +17,7 @@ function updateIndicator() {
   indicatorStyle.value = { left: `${button.offsetLeft}px`, width: `${button.offsetWidth}px` }
 }
 
+// tunggu DOM update dulu baru ukur posisi tab
 watch(activeIndex, () => nextTick(updateIndicator))
 onMounted(() => {
   updateIndicator()
@@ -27,11 +29,13 @@ function selectTab(index: number) {
   activeIndex.value = index
 }
 
+// fokus ikut pindah saat navigasi pakai keyboard
 function focusTab(index: number) {
   const buttons = tablistRef.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
   buttons?.[index]?.focus()
 }
 
+// pola ARIA tabs: panah muter, Home/End ke ujung
 function onKeydown(event: KeyboardEvent) {
   const count = tabs.length
   let nextIndex = activeIndex.value
@@ -69,6 +73,7 @@ function onKeydown(event: KeyboardEvent) {
         :aria-label="content.audiences.tabsLabel"
         @keydown="onKeydown"
       >
+        <!-- pill indikator, posisi dan lebarnya diatur dari JS -->
         <span
           class="absolute top-1 bottom-1 rounded-full bg-primary transition-[left,width] duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)]"
           :style="indicatorStyle"
@@ -92,6 +97,7 @@ function onKeydown(event: KeyboardEvent) {
       </div>
     </div>
 
+    <!-- semua panel tetap di DOM (v-show) biar aria-controls selalu valid -->
     <div
       v-for="(tab, index) in tabs"
       v-show="index === activeIndex"

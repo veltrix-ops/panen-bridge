@@ -1,3 +1,4 @@
+<!-- Detail booking provider: ubah status, lihat rincian, dan kirim laporan pekerjaan. -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -11,7 +12,8 @@ import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../lib/format'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DetailSkeleton from '../../components/skeleton/DetailSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import DeliveryAddressText from '../../components/ui/DeliveryAddressText.vue'
@@ -21,10 +23,12 @@ import { toast } from '../../lib/feedback'
 const route = useRoute()
 const detail = ref<ServiceBookingDetailDto | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const actionError = ref('')
 const updatingStatus = ref('')
 const submittingReport = ref(false)
+/** isian form laporan */
 const reportForm = ref({
   workPerformed: '',
   quantityHandled: '',
@@ -47,6 +51,7 @@ const canReport = computed(() =>
   detail.value ? canSubmitReportForStatus(detail.value.status) : false,
 )
 
+/** urutan dan label field laporan */
 const REPORT_FIELDS = [
   ['workPerformed', 'Pekerjaan'],
   ['quantityHandled', 'Kuantitas (kg)'],
@@ -54,12 +59,14 @@ const REPORT_FIELDS = [
   ['notes', 'Catatan'],
 ] as const
 
+/** reportData jadi baris label-nilai, field kosong dibuang */
 function reportRows(data: Record<string, unknown>) {
   return REPORT_FIELDS.map(([key, label]) => ({ label, value: data[key] })).filter(
     (row) => row.value !== null && row.value !== undefined && row.value !== '',
   )
 }
 
+/** ambil detail booking */
 async function load() {
   loading.value = true
   error.value = ''
@@ -74,6 +81,7 @@ async function load() {
   }
 }
 
+/** PATCH status booking */
 async function updateStatus(nextStatus: string) {
   actionError.value = ''
   updatingStatus.value = nextStatus
@@ -92,6 +100,7 @@ async function updateStatus(nextStatus: string) {
   }
 }
 
+/** validasi kuantitas, kirim laporan, lalu reset form */
 async function submitReport() {
   actionError.value = ''
   const quantity =
@@ -129,12 +138,13 @@ async function submitReport() {
 watch(bookingId, load)
 onMounted(load)
 
+/* warning kalau mau pindah halaman saat form masih ada isinya */
 useUnsavedGuard(() => Object.values(reportForm.value).some((value) => String(value ?? '').trim() !== ''))
 </script>
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <DetailSkeleton v-if="skeleton" variant="provider-booking" />
     <ErrorState v-else-if="error || !detail" :message="error" @retry="load" />
 
     <template v-else>
@@ -159,6 +169,7 @@ useUnsavedGuard(() => Object.values(reportForm.value).some((value) => String(val
       </PageHeader>
       <p v-if="actionError" class="text-sm text-danger" role="alert">{{ actionError }}</p>
 
+      <!-- kartu rincian booking + breakdown biaya -->
       <div class="card divide-y divide-border text-sm">
         <div class="flex flex-wrap items-end justify-between gap-3 p-5">
           <div>
@@ -205,6 +216,7 @@ useUnsavedGuard(() => Object.values(reportForm.value).some((value) => String(val
         </dl>
       </div>
 
+      <!-- form laporan, hanya muncul kalau statusnya masih boleh lapor -->
       <form v-if="canReport" class="card grid gap-4 p-5 md:grid-cols-2" @submit.prevent="submitReport">
         <h2 class="font-display text-lg font-bold md:col-span-2">Kirim laporan pekerjaan</h2>
         <label class="md:col-span-2">
@@ -230,6 +242,7 @@ useUnsavedGuard(() => Object.values(reportForm.value).some((value) => String(val
         </div>
       </form>
 
+      <!-- riwayat laporan -->
       <h2 class="pt-2 font-display text-lg font-bold">Laporan pekerjaan</h2>
       <p v-if="detail.reports.length === 0" class="text-sm text-muted">Belum ada laporan.</p>
       <article v-for="report in detail.reports" :key="report.id" class="card p-4 text-sm">

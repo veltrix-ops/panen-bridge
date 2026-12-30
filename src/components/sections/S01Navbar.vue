@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Navbar landing: efek pil saat scroll, scrollspy, dan menu mobile. */
 import { onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Menu, X } from '@lucide/vue'
@@ -22,6 +23,7 @@ function onScroll() {
   }
   active.value = current
 }
+// ref tombol menu, buat balikin fokus setelah Escape.
 const menuButton = ref<HTMLButtonElement | null>(null)
 
 function closeMenu() {
@@ -32,6 +34,7 @@ function toggleMenu() {
   isOpen.value = !isOpen.value
 }
 
+// Escape nutup menu mobile.
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && isOpen.value) {
     closeMenu()
@@ -39,6 +42,7 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+// pasang listener global, dilepas lagi pas unmount.
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('scroll', onScroll, { passive: true })
@@ -72,6 +76,7 @@ onUnmounted(() => {
           <img src="/images/logo.webp" alt="PanenBridge" width="180" height="40" class="h-10 w-auto" />
         </a>
 
+        <!-- menu desktop. -->
         <nav class="hidden items-center gap-7 text-sm text-muted-strong lg:flex" :aria-label="content.nav.ariaLabel">
           <a
             v-for="item in content.nav.items"
@@ -85,6 +90,7 @@ onUnmounted(() => {
           </a>
         </nav>
 
+        <!-- aksi kanan: masuk + CTA. -->
         <div class="hidden items-center gap-5 lg:flex">
           <RouterLink to="/login" class="text-sm text-muted-strong transition-colors duration-150 hover:text-text">
             {{ content.nav.login }}

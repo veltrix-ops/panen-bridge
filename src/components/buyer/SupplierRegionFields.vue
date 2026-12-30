@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Filter wilayah target pemasok: provinsi, kabupaten/kota, kecamatan. */
 import { onMounted } from 'vue'
 import { useIndonesiaRegions, type RegionLevel } from '../../composables/useIndonesiaRegions'
 import SearchableSelect from '../ui/SearchableSelect.vue'
@@ -14,6 +15,7 @@ defineProps<{ errors: Partial<SupplierRegion> }>()
 
 const { levels, load } = useIndonesiaRegions()
 
+// Ganti level atas otomatis reset level di bawahnya.
 function choose(level: RegionLevel, code: string) {
   if (level === 'provinces') {
     region.value = { provinceCode: code, regencyCode: '', districtCode: '' }
@@ -29,6 +31,7 @@ onMounted(() => load('provinces'))
 
 <template>
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <!-- cascading: dropdown bawah disabled sampai atasnya dipilih. -->
     <SearchableSelect
       id="supplier-province"
       label="Provinsi"

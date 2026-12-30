@@ -1,3 +1,4 @@
+/** Unit test agenda: buang event tanpa tanggal dan yang duplikat. */
 import { describe, expect, it } from 'vitest'
 import { scheduleEvents } from './schedule'
 

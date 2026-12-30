@@ -1,3 +1,4 @@
+/** Bentuk data kartu permintaan buyer plus aturan statusnya. */
 import type { BuyerRequestCountsDto } from '../../shared/dto'
 import { statusMeta, type StatusTone } from '../../shared/status'
 
@@ -14,9 +15,11 @@ export interface BuyerRequestItem extends BuyerRequestCountsDto {
   poolStatus: string
 }
 
+// true kalau ada yang nunggu klik buyer
 export const needsDecision = (row: BuyerRequestItem) =>
   row.pendingOfferCount > 0 || row.pendingQuotationCount > 0 || Boolean(row.offerChanges?.length)
 
+// fulfilled masih dianggap aktif karena transaksinya belum ditutup
 export const isOpenRequest = (row: BuyerRequestItem) =>
   row.status === 'open' || row.status === 'partially_fulfilled' || row.status === 'fulfilled'
 

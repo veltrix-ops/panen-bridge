@@ -1,3 +1,4 @@
+/** Semua logic rating: baca, hitung rata-rata, validasi siapa boleh menilai, dan daftar yang belum dinilai. */
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, inArray, isNotNull, isNull, or, type SQL } from 'drizzle-orm'
 import type {
@@ -26,6 +27,7 @@ import {
   users,
 } from '../db/schema.js'
 
+/** Error bisnis yang sudah bawa status HTTP dan kode, tinggal diteruskan route. */
 export class RatingHttpError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409,
@@ -42,6 +44,7 @@ const committedStatuses = [...COMMITTED_OFFER_STATUSES] as Array<
   (typeof supplierOffers.status.enumValues)[number]
 >
 
+/** rating plus info aktivitas yang dinilai (offer atau booking) */
 export interface RatingActivityRow {
   id: string
   reviewerUserId: string
@@ -56,6 +59,7 @@ export interface RatingActivityRow {
   createdAt: string
 }
 
+/** select dasar rating + nama dan role penilai */
 function ratingSelect() {
   return db
     .select({
@@ -77,6 +81,7 @@ function ratingSelect() {
 
 type RatingSelectRow = Awaited<ReturnType<typeof ratingSelect>>[number]
 
+/** row DB ke bentuk aplikasi (null dan tanggal dirapikan) */
 function mapRatingRow(row: RatingSelectRow): RatingActivityRow {
   return {
     id: row.id,
@@ -93,6 +98,7 @@ function mapRatingRow(row: RatingSelectRow): RatingActivityRow {
   }
 }
 
+/** versi publik: ID aktivitas dan user yang dinilai gak ikut dikirim */
 export function toRatingDto(row: RatingActivityRow): RatingDto {
   return {
     id: row.id,
@@ -106,6 +112,7 @@ export function toRatingDto(row: RatingActivityRow): RatingDto {
   }
 }
 
+/** semua rating yang diterima satu user, terbaru dulu */
 export async function listRatingsForUser(userId: string): Promise<RatingDto[]> {
   const rows = await ratingSelect()
     .where(eq(ratings.reviewedUserId, userId))
@@ -113,6 +120,7 @@ export async function listRatingsForUser(userId: string): Promise<RatingDto[]> {
   return rows.map((row) => toRatingDto(mapRatingRow(row)))
 }
 
+/** rating untuk sekumpulan offer/booking sekaligus */
 export async function listRatingsForActivities(
   offerIds: string[],
   bookingIds: string[],
@@ -125,6 +133,7 @@ export async function listRatingsForActivities(
   return rows.map(mapRatingRow)
 }
 
+/** rata-rata rating banyak user dalam sekali query */
 export async function getRatingSummaries(
   userIds: string[],
 ): Promise<Map<string, RatingSummaryDto>> {
@@ -147,6 +156,7 @@ export async function getRatingSummaries(
   return result
 }
 
+/** versi satu user dari getRatingSummaries */
 export async function getRatingSummary(userId: string): Promise<RatingSummaryDto> {
   const summaries = await getRatingSummaries([userId])
   return summaries.get(userId) ?? { average: null, count: 0 }
@@ -163,6 +173,7 @@ interface OfferRatingContext {
   requestTitle: string
 }
 
+/** data offer yang dibutuhkan buat cek kelayakan rating */
 async function loadOfferRatingContext(offerId: string): Promise<OfferRatingContext | null> {
   const rows = await db
     .select({
@@ -195,6 +206,7 @@ interface BookingRatingContext {
   requestTitle: string
 }
 
+/** data booking yang dibutuhkan buat cek kelayakan rating */
 async function loadBookingRatingContext(
   bookingId: string,
 ): Promise<BookingRatingContext | null> {
@@ -230,6 +242,7 @@ export interface CreateRatingParams {
   relatedBookingId?: string
 }
 
+/** Simpan rating setelah lolos validasi: transaksi selesai, penilai memang peserta, dan belum pernah menilai. */
 export async function createRating(params: CreateRatingParams): Promise<RatingDto> {
   const { reviewer, score } = params
   if (!isValidRatingScore(score)) {
@@ -239,6 +252,7 @@ export async function createRating(params: CreateRatingParams): Promise<RatingDt
   if (message && message.length > 500) {
     throw new RatingHttpError(400, 'VALIDATION_ERROR', 'Pesan rating maksimal 500 karakter.')
   }
+  /* harus salah satu: offer atau booking, gak boleh dua-duanya atau kosong */
   if (Boolean(params.relatedOfferId) === Boolean(params.relatedBookingId)) {
     throw new RatingHttpError(
       400,
@@ -252,6 +266,7 @@ export async function createRating(params: CreateRatingParams): Promise<RatingDt
   let relatedOfferId: string | null = null
   let relatedBookingId: string | null = null
 
+  /* jalur offer: buyer dan supplier saling menilai */
   if (params.relatedOfferId) {
     const offer = await loadOfferRatingContext(params.relatedOfferId)
     if (!offer) {
@@ -300,6 +315,7 @@ export async function createRating(params: CreateRatingParams): Promise<RatingDt
     if (existing[0]) {
       throw new RatingHttpError(409, 'RATING_EXISTS', 'Anda sudah menilai aktivitas ini.')
     }
+  /* jalur booking: hanya buyer yang menilai provider */
   } else {
     const booking = await loadBookingRatingContext(params.relatedBookingId!)
     if (!booking) {
@@ -342,6 +358,7 @@ export async function createRating(params: CreateRatingParams): Promise<RatingDt
     throw new RatingHttpError(403, 'SELF_RATING', 'Tidak dapat menilai diri sendiri.')
   }
 
+  /** ER_DUP_ENTRY = jaga-jaga kalau dua request barengan lolos cek di atas */
   const id = randomUUID()
   try {
     await db.insert(ratings).values({
@@ -378,6 +395,7 @@ export async function createRating(params: CreateRatingParams): Promise<RatingDt
   return toRatingDto(mapRatingRow(rows[0]))
 }
 
+/** To-do rating: transaksi selesai yang belum dinilai user ini. Provider dan admin gak punya. */
 export async function listPendingReviews(
   user: { id: string; role: Role },
 ): Promise<PendingReviewDto[]> {
@@ -399,6 +417,7 @@ export async function listPendingReviews(
       .innerJoin(buyerProfiles, eq(buyerRequests.buyerProfileId, buyerProfiles.id))
       .innerJoin(supplierProfiles, eq(supplierOffers.supplierProfileId, supplierProfiles.id))
       .innerJoin(users, eq(supplierProfiles.userId, users.id))
+      /* leftJoin + isNull(ratings.id) = cari yang belum ada rating-nya */
       .leftJoin(
         ratings,
         and(eq(ratings.reviewerUserId, user.id), eq(ratings.relatedOfferId, supplierOffers.id)),
@@ -482,6 +501,7 @@ export async function listPendingReviews(
     }
   }
 
+  /* supplier menilai balik buyer */
   if (user.role === 'supplier') {
     const rows = await db
       .select({

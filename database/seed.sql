@@ -19,6 +19,7 @@
 
 USE panenbridge;
 
+-- FK check dimatikan sebentar biar TRUNCATE bisa jalan tanpa mikirin urutan relasi; seed jadi aman di-run berulang
 SET FOREIGN_KEY_CHECKS = 0;
 
 TRUNCATE TABLE ratings;
@@ -88,6 +89,7 @@ INSERT INTO regions (code, name, level, parent_code) VALUES
 -- ----------------------------------------------------------------------------
 -- Profil per peran
 -- ----------------------------------------------------------------------------
+-- satu profil per akun, dipisah per role (buyer / supplier / provider)
 INSERT INTO buyer_profiles
   (id, user_id, company_name, country, business_type, contact_person, phone, address, verification_status)
 VALUES
@@ -119,6 +121,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 -- Skenario demo: RFQ 2.000 kg cabai merah untuk Singapura
 -- ----------------------------------------------------------------------------
+-- RFQ utama yang jadi bintang demo
 INSERT INTO buyer_requests
   (id, buyer_profile_id, title, target_quantity, unit, min_request_quantity,
    target_price_min, target_price_max, quality_specification, quality_specification_snapshot,
@@ -134,6 +137,7 @@ VALUES
    TRUE, '2026-12-30', JSON_ARRAY('Quality Inspection', 'Transportasi & Logistik'),
    NULL, 'fulfilled');
 
+-- PanenPool = wadah tempat banyak supplier patungan memenuhi satu RFQ
 INSERT INTO panen_pools (id, buyer_request_id, status, intake_open) VALUES
   ('55555555-5555-4555-8555-555555555501', '44444444-4444-4444-8444-444444444401', 'quality_check', FALSE);
 
@@ -148,6 +152,7 @@ VALUES
   ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeee02', '44444444-4444-4444-8444-444444444401',
    'Transportasi & Logistik', '22222222-2222-4222-8222-222222222207', 'assigned');
 
+-- offer dari tiap supplier; totalnya pas 2.000 kg
 INSERT INTO supplier_offers
   (id, panen_pool_id, supplier_profile_id, offered_quantity, accepted_quantity, committed_quantity,
    proposed_price, availability_date, notes, status)
@@ -165,6 +170,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 -- Batch & hasil PanenProof
 -- ----------------------------------------------------------------------------
+-- batch = barang fisik yang benar-benar diterima, beda dengan angka yang dijanjikan di offer
 INSERT INTO supply_batches
   (id, supplier_offer_id, panen_pool_id, supplier_profile_id, batch_code, expected_quantity,
    received_quantity, received_at, location, packaging_condition, photos, status)
@@ -185,6 +191,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 -- PanenPartner: layanan & direktori
 -- ----------------------------------------------------------------------------
+-- katalog layanan yang dipajang tiap provider
 INSERT INTO service_offerings
   (id, provider_profile_id, service_type, name, description, capacity,
    capacity_unit, coverage_areas, indicative_price, availability, qualification_details, status)
@@ -210,6 +217,7 @@ VALUES
    1500.00, 'kg/hari', 'Jawa Timur', 900000.00, 'Senin–Sabtu',
    'Belum ada akreditasi terverifikasi.', 'active');
 
+-- lokasi operasional provider
 INSERT INTO service_locations
   (id, provider_profile_id, name, address, city, province, country, latitude, longitude, capacity, operating_hours)
 VALUES
@@ -253,6 +261,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 -- Hasil inspeksi (1.820 kg lolos, 180 kg ditolak, pass rate 91%)
 -- ----------------------------------------------------------------------------
+-- angka QC di sini yang bikin passed beda dari received
 INSERT INTO quality_inspections
   (id, supply_batch_id, service_booking_id, inspector_user_id, inspection_date, standard_snapshot,
    passed_quantity, rejected_quantity, result, grade, photos, notes, status)
@@ -273,6 +282,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 -- Transaksi tertutup selesai (v1.2)
 -- ----------------------------------------------------------------------------
+-- data ini buat ngisi halaman Riwayat dan alur rating
 INSERT INTO buyer_requests
   (id, buyer_profile_id, title, target_quantity, unit, min_request_quantity,
    target_price_min, target_price_max, quality_specification, quality_specification_snapshot,
@@ -410,6 +420,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 -- Rating demo (v1.2) — rating opsional, sebagian counterparty belum dinilai
 -- ----------------------------------------------------------------------------
+-- rating dua arah antar pihak yang pernah transaksi
 INSERT INTO ratings
   (id, reviewer_user_id, reviewed_user_id, review_type, related_offer_id, related_booking_id, score, message, created_at)
 VALUES
@@ -433,6 +444,7 @@ VALUES
 -- ----------------------------------------------------------------------------
 -- Group Chat demo Buyer <-> Supplier (v1.1)
 -- ----------------------------------------------------------------------------
+-- room chat plus anggotanya, lalu isi pesannya
 INSERT INTO group_chats
   (id, buyer_request_id, panen_pool_id, title, created_by_user_id, status, created_at)
 VALUES

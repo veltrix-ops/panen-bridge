@@ -1,3 +1,4 @@
+/* Schema Drizzle semua tabel MySQL PanenBridge; sumber tipe row di server. */
 import { randomUUID } from 'node:crypto'
 import type { AnyMySqlColumn } from 'drizzle-orm/mysql-core'
 import {
@@ -20,16 +21,19 @@ import {
 import { sql } from 'drizzle-orm'
 import type { DeliveryAddress } from '../../shared/address.js'
 
+/* primary key UUID, di-generate di app */
 const uuidPk = () =>
   char('id', { length: 36 })
     .primaryKey()
     .$defaultFn(() => randomUUID())
 
+/* kolom created_at/updated_at yang dipakai berulang */
 const timestamps = {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull(),
 }
 
+/* akun login semua role */
 export const users = mysqlTable('users', {
   id: uuidPk(),
   name: varchar('name', { length: 120 }).notNull(),
@@ -41,6 +45,7 @@ export const users = mysqlTable('users', {
   ...timestamps,
 })
 
+/* session login; id = hash token */
 export const sessions = mysqlTable(
   'sessions',
   {
@@ -57,9 +62,11 @@ export const sessions = mysqlTable(
   ],
 )
 
+/* status verifikasi, dipakai di tiga tabel profil */
 const verificationStatus = () =>
   mysqlEnum('verification_status', ['unverified', 'pending', 'verified', 'rejected'])
 
+/* profil perusahaan buyer */
 export const buyerProfiles = mysqlTable('buyer_profiles', {
   id: uuidPk(),
   userId: char('user_id', { length: 36 })
@@ -75,6 +82,7 @@ export const buyerProfiles = mysqlTable('buyer_profiles', {
   ...timestamps,
 })
 
+/* profil pemasok + estimasi kapasitas */
 export const supplierProfiles = mysqlTable('supplier_profiles', {
   id: uuidPk(),
   userId: char('user_id', { length: 36 })
@@ -91,6 +99,7 @@ export const supplierProfiles = mysqlTable('supplier_profiles', {
   ...timestamps,
 })
 
+/* profil mitra layanan (QC, logistik, dll) */
 export const serviceProviderProfiles = mysqlTable('service_provider_profiles', {
   id: uuidPk(),
   userId: char('user_id', { length: 36 })
@@ -104,6 +113,7 @@ export const serviceProviderProfiles = mysqlTable('service_provider_profiles', {
   ...timestamps,
 })
 
+/* master wilayah, hirarki lewat parent_code */
 export const regions = mysqlTable(
   'regions',
   {
@@ -116,6 +126,7 @@ export const regions = mysqlTable(
   (table) => [index('idx_regions_level').on(table.level), index('idx_regions_parent').on(table.parentCode)],
 )
 
+/* RFQ dari buyer, awal semua transaksi */
 export const buyerRequests = mysqlTable(
   'buyer_requests',
   {
@@ -157,6 +168,7 @@ export const buyerRequests = mysqlTable(
   ],
 )
 
+/* address book buyer */
 export const buyerAddresses = mysqlTable(
   'buyer_addresses',
   {
@@ -172,6 +184,7 @@ export const buyerAddresses = mysqlTable(
   (table) => [index('idx_buyer_addresses_buyer').on(table.buyerProfileId)],
 )
 
+/* pool pengumpulan pasokan, satu per request (lihat unique index) */
 export const panenPools = mysqlTable(
   'panen_pools',
   {
@@ -201,6 +214,7 @@ export const panenPools = mysqlTable(
   ],
 )
 
+/* provider yang dipilih buyer per jenis layanan, maksimal satu per jenis */
 export const requestServiceAssignments = mysqlTable(
   'request_service_assignments',
   {
@@ -223,6 +237,7 @@ export const requestServiceAssignments = mysqlTable(
   ],
 )
 
+/* penawaran pemasok ke pool, satu pemasok satu offer per pool */
 export const supplierOffers = mysqlTable(
   'supplier_offers',
   {
@@ -273,6 +288,7 @@ export const supplierOffers = mysqlTable(
   ],
 )
 
+/* batch fisik pasokan yang diterima, objek yang diinspeksi */
 export const supplyBatches = mysqlTable(
   'supply_batches',
   {
@@ -315,6 +331,7 @@ export const supplyBatches = mysqlTable(
   ],
 )
 
+/* katalog layanan milik provider */
 export const serviceOfferings = mysqlTable(
   'service_offerings',
   {
@@ -340,6 +357,7 @@ export const serviceOfferings = mysqlTable(
   ],
 )
 
+/* lokasi operasional provider */
 export const serviceLocations = mysqlTable(
   'service_locations',
   {
@@ -361,6 +379,7 @@ export const serviceLocations = mysqlTable(
   (table) => [index('idx_service_locations_provider').on(table.providerProfileId)],
 )
 
+/* permintaan layanan buyer untuk satu pool */
 export const serviceRequests = mysqlTable(
   'service_requests',
   {
@@ -386,6 +405,7 @@ export const serviceRequests = mysqlTable(
   ],
 )
 
+/* quotation provider atas permintaan layanan */
 export const serviceQuotations = mysqlTable(
   'service_quotations',
   {
@@ -412,6 +432,7 @@ export const serviceQuotations = mysqlTable(
   ],
 )
 
+/* booking hasil quotation yang diterima */
 export const serviceBookings = mysqlTable(
   'service_bookings',
   {
@@ -455,6 +476,7 @@ export const serviceBookings = mysqlTable(
   ],
 )
 
+/* hasil cek mutu per batch */
 export const qualityInspections = mysqlTable(
   'quality_inspections',
   {
@@ -491,6 +513,7 @@ export const qualityInspections = mysqlTable(
   ],
 )
 
+/* laporan pekerjaan provider per booking */
 export const serviceReports = mysqlTable(
   'service_reports',
   {
@@ -513,6 +536,7 @@ export const serviceReports = mysqlTable(
   (table) => [index('idx_service_reports_booking').on(table.serviceBookingId)],
 )
 
+/* rating antar user, terikat ke satu offer atau booking */
 export const ratings = mysqlTable(
   'ratings',
   {
@@ -542,6 +566,7 @@ export const ratings = mysqlTable(
       table.relatedBookingId,
     ),
     index('idx_ratings_reviewed').on(table.reviewedUserId, table.createdAt),
+    /* DB ikut jaga: skor 1-5, tidak boleh rating diri sendiri, aktivitas harus salah satu */
     check('chk_ratings_score', sql`${table.score} between 1 and 5`),
     check('chk_ratings_self', sql`${table.reviewerUserId} <> ${table.reviewedUserId}`),
     check(
@@ -551,6 +576,7 @@ export const ratings = mysqlTable(
   ],
 )
 
+/* group chat per transaksi */
 export const groupChats = mysqlTable(
   'group_chats',
   {
@@ -573,6 +599,7 @@ export const groupChats = mysqlTable(
   ],
 )
 
+/* anggota group chat; PK gabungan biar tidak dobel */
 export const groupChatMembers = mysqlTable(
   'group_chat_members',
   {
@@ -591,6 +618,7 @@ export const groupChatMembers = mysqlTable(
   ],
 )
 
+/* isi pesan group chat */
 export const groupChatMessages = mysqlTable(
   'group_chat_messages',
   {
@@ -607,6 +635,7 @@ export const groupChatMessages = mysqlTable(
   (table) => [index('idx_group_chat_messages_chat').on(table.chatId, table.createdAt)],
 )
 
+/* chat 1-on-1 */
 export const privateChats = mysqlTable(
   'private_chats',
   {
@@ -637,6 +666,7 @@ export const privateChats = mysqlTable(
   ],
 )
 
+/* isi pesan private chat */
 export const privateChatMessages = mysqlTable(
   'private_chat_messages',
   {
@@ -653,6 +683,7 @@ export const privateChatMessages = mysqlTable(
   (table) => [index('idx_private_chat_messages_chat').on(table.chatId, table.createdAt)],
 )
 
+/* shortcut tipe hasil SELECT */
 export type UserRow = typeof users.$inferSelect
 export type BuyerRequestRow = typeof buyerRequests.$inferSelect
 export type RegionRow = typeof regions.$inferSelect

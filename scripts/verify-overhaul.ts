@@ -12,10 +12,12 @@ const baseUrl = (process.env.API_BASE_URL ?? 'http://localhost:8787').replace(/\
 
 const results: { label: string; ok: boolean; detail: string }[] = []
 
+/* catat hasil cek; semua dikumpulkan dulu, di-print di akhir */
 function check(label: string, ok: boolean, detail = ''): void {
   results.push({ label, ok, detail })
 }
 
+/* bandingkan lewat JSON biar object/array ikut bisa dicek */
 function equals(label: string, actual: unknown, expected: unknown): void {
   const ok = JSON.stringify(actual) === JSON.stringify(expected)
   results.push({
@@ -31,6 +33,7 @@ interface ApiResponse {
   cookie: string
 }
 
+/* wrapper fetch ke API, sekalian tangkap cookie session buat request berikutnya */
 async function request(
   method: string,
   path: string,
@@ -51,6 +54,7 @@ async function request(
   } catch {
     body = text
   }
+  /* getSetCookie belum ada di semua runtime Node, jadi ada fallback */
   const rawCookies =
     typeof (response.headers as any).getSetCookie === 'function'
       ? (response.headers as any).getSetCookie()
@@ -59,6 +63,7 @@ async function request(
   return { status: response.status, body, cookie }
 }
 
+/* login akun demo, balikin cookie-nya */
 async function login(email: string): Promise<string> {
   const response = await request('POST', '/auth/login', {
     body: { email, password: 'Demo1234!' },
@@ -69,10 +74,12 @@ async function login(email: string): Promise<string> {
   return response.cookie
 }
 
+/* ID profil provider dari data seed; title pakai timestamp biar tiap run unik */
 const QC_PROFILE_ID = '22222222-2222-4222-8222-222222222205'
 const LOGISTICS_PROFILE_ID = '22222222-2222-4222-8222-222222222207'
 const title = `Overhaul E2E ${Date.now()}`
 
+/* login semua role sekaligus biar cepat */
 const [buyer, supplierA, qc, logistics, admin] = await Promise.all([
   login('buyer@demo.panenbridge.id'),
   login('tani.makmur@demo.panenbridge.id'),
@@ -406,6 +413,7 @@ equals(
   403,
 )
 
+/* rangkum hasil; exit code 1 kalau ada yang gagal biar ketahuan di CI/terminal */
 const failed = results.filter((result) => !result.ok)
 for (const result of results) {
   console.log(

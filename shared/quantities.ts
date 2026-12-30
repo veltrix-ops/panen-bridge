@@ -5,17 +5,21 @@
 
 import { COMMITTED_OFFER_STATUSES } from './status.js'
 
+// Set biar cek status committed O(1).
 const committedStatuses = new Set<string>(COMMITTED_OFFER_STATUSES)
 
+/** Persentase 1 desimal, aman kalau pembaginya 0. */
 export function ratioPercent(part: number, whole: number): number {
   if (whole <= 0) return 0
   return Math.round((part / whole) * 1000) / 10
 }
 
+/** Type guard: angka valid dan lebih dari 0. */
 export function isPositiveQuantity(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
+/** Bentuk minimal data offer yang dibutuhkan untuk hitungan. */
 export interface OfferQuantityRow {
   offeredQuantity: number
   acceptedQuantity: number | null
@@ -23,6 +27,7 @@ export interface OfferQuantityRow {
   status: string
 }
 
+/** Bentuk minimal data batch. */
 export interface BatchQuantityRow {
   receivedQuantity: number
   passedQuantity: number
@@ -40,26 +45,32 @@ export function sumCommitted(offers: OfferQuantityRow[]): number {
   )
 }
 
+/** Total yang ditawarkan, apa pun statusnya. */
 export function sumOffered(offers: OfferQuantityRow[]): number {
   return sum(offers.map((offer) => offer.offeredQuantity))
 }
 
+/** Total barang yang sudah diterima fisik. */
 export function sumReceived(batches: BatchQuantityRow[]): number {
   return sum(batches.map((batch) => batch.receivedQuantity))
 }
 
+/** Total yang lolos QC. */
 export function sumPassed(batches: BatchQuantityRow[]): number {
   return sum(batches.map((batch) => batch.passedQuantity))
 }
 
+/** Total yang ditolak QC. */
 export function sumRejected(batches: BatchQuantityRow[]): number {
   return sum(batches.map((batch) => batch.rejectedQuantity))
 }
 
+/** Rasio lolos QC terhadap barang diterima. */
 export function passRate(passedQuantity: number, receivedQuantity: number): number {
   return ratioPercent(passedQuantity, receivedQuantity)
 }
 
+/** Ringkasan angka satu pool untuk progress bar. */
 export interface PoolTotals {
   targetQuantity: number
   committedQuantity: number
@@ -73,6 +84,7 @@ export interface PoolTotals {
   passedProgress: number
 }
 
+/** Hitung semua metrik pool sekaligus. Kekurangan dihitung dari yang lolos QC, bukan yang dijanjikan. */
 export function computePoolTotals(input: {
   targetQuantity: number
   offers: OfferQuantityRow[]
@@ -97,6 +109,7 @@ export function computePoolTotals(input: {
   }
 }
 
+/** Status baru RFQ dan pool setelah ada komitmen. */
 export interface CommitmentOutcome {
   requestStatus: 'open' | 'partially_fulfilled' | 'fulfilled'
   poolStatus: 'target_reached' | null
@@ -120,6 +133,7 @@ export function computeCommitmentOutcome(
   return { requestStatus: 'open', poolStatus: null, intakeOpen: true }
 }
 
+/** Hasil validasi plus pesan error-nya. */
 export interface InspectionCheck {
   ok: boolean
   message?: string
@@ -157,12 +171,14 @@ export function deriveInspectionResult(input: {
   return 'partially_passed'
 }
 
+/** Status batch yang bisa muncul setelah inspeksi. */
 export type BatchQualityStatus =
   | 'inspection_pending'
   | 'partially_passed'
   | 'passed'
   | 'rejected'
 
+/** Turunkan status batch dari hasil inspeksi. */
 export function deriveBatchStatus(
   result: InspectionResultValue | null,
   receivedQuantity: number,

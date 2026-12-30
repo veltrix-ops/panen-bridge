@@ -1,3 +1,4 @@
+<!-- Kotak notifikasi inline dengan 4 tone, ada slot untuk tombol aksi. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { CircleAlert, CircleCheck, CircleX, Info } from '@lucide/vue'
@@ -10,6 +11,7 @@ const props = withDefaults(
   { tone: 'info', title: '' },
 )
 
+// Warna dan ikon mengikuti tone.
 const styles = computed(() => {
   const map = {
     info: 'border-info-soft bg-info-soft/50 text-info',

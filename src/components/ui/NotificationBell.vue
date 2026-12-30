@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Lonceng notifikasi di header dengan badge unread dan dropdown. */
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Bell } from '@lucide/vue'
@@ -9,6 +10,7 @@ const route = useRoute()
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 
+/* Klik di luar atau Escape nutup dropdown. */
 function onPointer(event: PointerEvent) {
   if (!root.value?.contains(event.target as Node)) open.value = false
 }
@@ -16,6 +18,7 @@ function onKey(event: KeyboardEvent) {
   if (event.key === 'Escape') open.value = false
 }
 
+/* Tiap pindah halaman: tutup panel dan refresh notifikasi. */
 watch(
   () => route.fullPath,
   () => {
@@ -58,6 +61,7 @@ onUnmounted(() => {
       v-if="open"
       class="origin-top-right absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface shadow-lift"
     >
+      <!-- Header panel plus aksi tandai semua dibaca. -->
       <div class="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
         <h2 class="font-display text-sm font-bold">Notifikasi</h2>
         <button
@@ -70,6 +74,7 @@ onUnmounted(() => {
         </button>
       </div>
       <p v-if="!items.length" class="px-4 py-6 text-center text-sm text-muted">Belum ada notifikasi.</p>
+      <!-- Item diklik langsung dianggap dibaca. -->
       <ul v-else class="divide-y divide-border">
         <li v-for="item in items" :key="item.id">
           <RouterLink

@@ -1,3 +1,4 @@
+<!-- Detail permintaan buyer: tab ringkasan, penawaran pemasok, layanan mitra, dan chat. -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -15,7 +16,8 @@ import AppTabs from '../../components/ui/AppTabs.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DetailSkeleton from '../../components/skeleton/DetailSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import TargetBar from '../../components/ui/TargetBar.vue'
@@ -24,6 +26,7 @@ import { fullAddressLines, type DeliveryAddress } from '../../../shared/address'
 import { confirmDiscard, useUnsavedGuard } from '../../lib/unsaved'
 import { toast } from '../../lib/feedback'
 
+/** bentuk data dari GET /buyer/requests/:id */
 interface Assignment {
   serviceType: string
   providerId: string
@@ -114,6 +117,7 @@ interface DetailData {
   chats: { id: string; title: string; status: string; createdAt: string }[]
 }
 
+/** satu baris per jenis layanan, gabungan assignment sampai booking */
 interface PipelineItem {
   serviceType: string
   assignment: Assignment | null
@@ -128,6 +132,7 @@ const isEditable = (status: string) => (EDITABLE_OFFER_STATUSES as readonly stri
 type TransactionTab = 'overview' | 'offers' | 'services' | 'chats'
 const TAB_IDS: TransactionTab[] = ['overview', 'offers', 'services', 'chats']
 
+/** aksi yang menunggu konfirmasi di dialog */
 interface Decision {
   kind: 'offer' | 'quotation' | 'change' | 'close'
   id: string
@@ -139,6 +144,7 @@ const route = useRoute()
 const router = useRouter()
 const detail = ref<DetailData | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const actionError = ref('')
 const acting = ref(false)
@@ -156,6 +162,7 @@ const regionLabel = computed(() => {
     [region?.districtName, region?.regencyName, region?.provinceName].filter(Boolean).join(', ') || '-'
   )
 })
+/** status yang masih butuh keputusan buyer */
 const isPending = (status: string) => status === 'submitted' || status === 'pending_approval'
 const pendingOffers = computed(() => summary.value?.offers.filter((offer) => isPending(offer.status)) ?? [])
 const submittedQuotations = computed(
@@ -169,6 +176,7 @@ const canClose = computed(
 )
 const status = computed(() => statusMeta('rfq', request.value?.status ?? ''))
 
+/** gabungkan data layanan per serviceType */
 const pipeline = computed<PipelineItem[]>(() => {
   const value = detail.value
   if (!value) return []
@@ -199,6 +207,7 @@ const pipeline = computed<PipelineItem[]>(() => {
   })
 })
 
+/** tab plus counter; warna warning = ada yang harus diputuskan */
 const tabs = computed(() => [
   { id: 'overview', label: 'Ringkasan' },
   {
@@ -216,6 +225,7 @@ const tabs = computed(() => [
   { id: 'chats', label: 'Chat', count: detail.value?.chats.length ?? 0 },
 ])
 
+/** daftar fakta di tab ringkasan */
 const facts = computed(() => {
   const value = request.value
   if (!value) return []
@@ -236,12 +246,14 @@ const facts = computed(() => {
   ]
 })
 
+/** status paling maju menang: booking, lalu request, lalu assignment */
 const serviceStatus = (item: PipelineItem) => {
   if (item.booking) return statusMeta('booking', item.booking.status)
   if (item.serviceRequests[0]) return statusMeta('serviceRequest', item.serviceRequests[0].status)
   return statusMeta('serviceAssignment', item.assignment?.status ?? 'assigned')
 }
 
+/** ganti tab sekaligus sinkron ke query URL */
 function applyTab(next: string) {
   if (!(TAB_IDS as string[]).includes(next)) return
   tab.value = next as TransactionTab
@@ -257,6 +269,7 @@ function initialTab(): TransactionTab {
   return 'overview'
 }
 
+/** fetch ulang tanpa spinner, dipakai juga setelah aksi */
 async function load() {
   error.value = ''
   try {
@@ -267,6 +280,7 @@ async function load() {
   }
 }
 
+/** load awal / pindah request: tampilkan loading lalu pilih tab */
 async function open() {
   loading.value = true
   detail.value = null
@@ -275,12 +289,14 @@ async function open() {
   loading.value = false
 }
 
+/** buka dialog konfirmasi */
 function ask(next: Decision) {
   rejectionReason.value = ''
   actionError.value = ''
   decision.value = next
 }
 
+/** teks dialog sesuai jenis keputusan */
 const dialog = computed(() => {
   const value = decision.value
   if (!value) return { title: '', message: '', confirm: '', danger: false }
@@ -302,6 +318,7 @@ const dialog = computed(() => {
   }
 })
 
+/** eksekusi keputusan ke endpoint yang sesuai */
 async function confirmDecision() {
   const value = decision.value
   if (!value) return
@@ -336,6 +353,7 @@ async function confirmDecision() {
   }
 }
 
+/** buat group chat untuk permintaan ini */
 async function createChat() {
   actionError.value = ''
   creatingChat.value = true
@@ -353,6 +371,7 @@ async function createChat() {
 watch(requestId, open)
 onMounted(open)
 
+/** alasan tolak yang sudah diketik jangan sampai hilang tanpa konfirmasi */
 const typedReason = () => Boolean(decision.value && rejectionReason.value.trim())
 useUnsavedGuard(typedReason)
 
@@ -365,7 +384,7 @@ async function closeDecision() {
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <DetailSkeleton v-if="skeleton" variant="request" />
     <ErrorState v-else-if="error || !detail || !request" :message="error" @retry="open" />
 
     <template v-else>
@@ -399,6 +418,7 @@ async function closeDecision() {
         :aria-labelledby="`buyer-transaction-tab-${tab}`"
         class="space-y-3"
       >
+        <!-- Tab Ringkasan: progres target + detail permintaan -->
         <template v-if="tab === 'overview'">
           <div class="card divide-y divide-border">
             <div class="grid gap-4 p-5 sm:grid-cols-3">
@@ -424,6 +444,7 @@ async function closeDecision() {
           </div>
         </template>
 
+        <!-- Tab Penawaran: accept/reject offer dan pengajuan perubahan -->
         <template v-else-if="tab === 'offers'">
           <EmptyState
             v-if="!summary?.offers.length"
@@ -501,6 +522,7 @@ async function closeDecision() {
           </article>
         </template>
 
+        <!-- Tab Layanan: status mitra, quotation, dan booking -->
         <template v-else-if="tab === 'services'">
           <EmptyState
             v-if="pipeline.length === 0"
@@ -577,6 +599,7 @@ async function closeDecision() {
           </article>
         </template>
 
+        <!-- Tab Chat -->
         <template v-else>
           <EmptyState v-if="detail.chats.length === 0" title="Belum ada chat">
             <button type="button" class="btn btn-primary" :disabled="creatingChat" @click="createChat">
@@ -605,6 +628,7 @@ async function closeDecision() {
       </div>
     </template>
 
+    <!-- satu dialog dipakai semua keputusan -->
     <ConfirmDialog
       :open="Boolean(decision)"
       :title="dialog.title"

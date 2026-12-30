@@ -1,6 +1,8 @@
+/** Test rewrite nama database di script SQL sebelum dieksekusi (misal buat Railway). */
 import { describe, expect, it } from 'vitest'
 import { applyDatabaseName, quoteMysqlIdentifier } from './sql-script.js'
 
+/* Mini schema buat fixture. */
 const SCHEMA_FIXTURE = `-- komentar
 CREATE DATABASE IF NOT EXISTS panenbridge
   CHARACTER SET utf8mb4
@@ -17,6 +19,7 @@ describe('quoteMysqlIdentifier', () => {
     expect(quoteMysqlIdentifier('panen_bridge_2')).toBe('`panen_bridge_2`')
   })
 
+  /* Nama database masuk ke SQL mentah, jadi input aneh wajib ditolak (anti injection). */
   it.each(['bad-name', 'db name', 'x`; DROP DATABASE y', ''])('rejects unsafe name %j', (name) => {
     expect(() => quoteMysqlIdentifier(name)).toThrow(/Nama database tidak valid/)
   })
@@ -42,6 +45,7 @@ describe('applyDatabaseName', () => {
     expect(result).toContain('USE `railway`;')
   })
 
+  /* Replace cuma boleh kena statement database, bukan domain email di seed. */
   it('does not touch email addresses or other occurrences of panenbridge', () => {
     const seed = `USE panenbridge;
 INSERT INTO users (email) VALUES ('buyer@demo.panenbridge.id');

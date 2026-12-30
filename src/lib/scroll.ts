@@ -1,6 +1,8 @@
+/** Guard buat animasi scroll GSAP. */
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
+/* Flag biar plugin cuma didaftarin sekali. */
 let registered = false
 
 /**

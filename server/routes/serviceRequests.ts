@@ -1,3 +1,4 @@
+// REST layanan: service request, quotation, dan accept/reject yang berujung booking.
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -31,6 +32,7 @@ import {
   QUOTABLE_REQUEST_STATUSES,
 } from '../../shared/workflow.js'
 
+// Error domain, dilempar di dalam transaksi supaya otomatis rollback.
 class ServiceHttpError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409,
@@ -41,6 +43,7 @@ class ServiceHttpError extends Error {
   }
 }
 
+// Error domain jadi JSON, sisanya diteruskan.
 function respondServiceError(c: Context<AppEnv>, error: unknown) {
   if (error instanceof ServiceHttpError) {
     return c.json({ error: { code: error.code, message: error.message } }, error.status)
@@ -48,6 +51,7 @@ function respondServiceError(c: Context<AppEnv>, error: unknown) {
   throw error
 }
 
+// Error zod jadi satu pesan per field.
 function validationErrorBody(issues: readonly { path?: PropertyKey[]; message: string }[]) {
   const fields: Record<string, string> = {}
   for (const issue of issues) {
@@ -57,12 +61,14 @@ function validationErrorBody(issues: readonly { path?: PropertyKey[]; message: s
   return { error: { code: 'VALIDATION_ERROR', message: 'Isian belum benar.', fields } }
 }
 
+// Cek format sekaligus tanggalnya beneran ada (31 Februari ditolak).
 function isValidDateString(value: string | undefined): boolean {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const parsed = new Date(`${value}T00:00:00Z`)
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
 }
 
+// Lookup profil dari userId untuk cek kepemilikan.
 async function currentBuyerProfile(userId: string) {
   const rows = await db
     .select()
@@ -88,8 +94,10 @@ async function currentProviderProfile(userId: string) {
  */
 export const serviceRequestRoutes = new Hono<AppEnv>()
 
+// Semua route wajib login.
 serviceRequestRoutes.use('*', requireAuth)
 
+// List service request, di-scope sesuai peran.
 serviceRequestRoutes.get('/', async (c) => {
   const user = c.get('user')!
   const status = c.req.query('status') || undefined
@@ -127,6 +135,7 @@ serviceRequestRoutes.get('/', async (c) => {
   return c.json({ error: { code: 'FORBIDDEN', message: 'Peran ini tidak memiliki akses ke daftar service request.' } }, 403)
 })
 
+// Pembeli bikin service request, provider boleh langsung dipilih.
 serviceRequestRoutes.post(
   '/',
   requireRole('buyer'),
@@ -174,6 +183,7 @@ serviceRequestRoutes.post(
       return c.json({ error: { code: 'INVALID_STATUS', message: 'PanenPool sudah dibatalkan.' } }, 409)
     }
 
+        // Provider yang dipilih harus aktif dan memang jual kategori jasa ini.
     if (body.providerProfileId) {
       const providerRows = await db
         .select({ id: serviceProviderProfiles.id })
@@ -204,6 +214,7 @@ serviceRequestRoutes.post(
     }
 
     try {
+            // Assignment, flag di RFQ, dan request dibuat dalam satu transaksi.
       const requestId = await db.transaction(async (tx) => {
         if (body.providerProfileId) {
           const existingRows = await tx
@@ -298,6 +309,7 @@ serviceRequestRoutes.post(
   },
 )
 
+// Detail request, mitra cuma lihat yang memang ditujukan ke dia.
 serviceRequestRoutes.get('/:id', async (c) => {
   const id = c.req.param('id')
   const user = c.get('user')!
@@ -339,6 +351,7 @@ serviceRequestRoutes.get('/:id', async (c) => {
   return c.json({ error: { code: 'FORBIDDEN', message: 'Peran ini tidak memiliki akses ke service request.' } }, 403)
 })
 
+// Mitra kirim penawaran harga.
 serviceRequestRoutes.post(
   '/:id/quotations',
   requireRole('service_provider'),
@@ -397,6 +410,7 @@ serviceRequestRoutes.post(
           throw new ServiceHttpError(409, 'INVALID_STATUS', 'Service request ini sudah tidak menerima quotation.')
         }
 
+                // Satu mitra cuma boleh punya satu quotation aktif per request.
         const existingRows = await tx
           .select({ id: serviceQuotations.id })
           .from(serviceQuotations)
@@ -460,10 +474,12 @@ serviceRequestRoutes.post(
   },
 )
 
+// Router terpisah untuk aksi pembeli atas quotation.
 export const quotationRoutes = new Hono<AppEnv>()
 
 quotationRoutes.use('*', requireAuth)
 
+// Terima quotation: tolak pesaing, sinkronkan assignment, lalu bikin booking (atomik).
 quotationRoutes.post('/:id/accept', requireRole('buyer'), async (c) => {
   const quotationId = c.req.param('id')
   const user = c.get('user')!
@@ -621,6 +637,7 @@ quotationRoutes.post('/:id/accept', requireRole('buyer'), async (c) => {
   }
 })
 
+// Tolak satu quotation, request balik ke 'requested' kalau tidak ada penawaran tersisa.
 quotationRoutes.post('/:id/reject', requireRole('buyer'), async (c) => {
   const quotationId = c.req.param('id')
   const user = c.get('user')!

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Section ekosistem: modul produk disusun sebagai timeline vertikal; animasinya digerakkan lewat atribut data-*. */
 import { content } from '../../content/landing'
 import AppContainer from '../ui/AppContainer.vue'
 import SectionHeading from '../ui/SectionHeading.vue'
@@ -15,9 +16,11 @@ const modules = content.ecosystem.modules
 
       <!-- Vertical timeline: the line fills with scroll, each module lights its dot when reached. -->
       <div data-timeline class="relative mx-auto mt-20 max-w-2xl">
+        <!-- dua garis ditumpuk: abu sebagai rel, hijau sebagai progres scroll -->
         <span class="absolute top-2 bottom-2 left-[56px] w-px bg-border" aria-hidden="true" />
         <span data-timeline-line class="absolute top-2 bottom-2 left-[56px] w-px bg-primary" aria-hidden="true" />
 
+        <!-- nomor, dot, lalu penjelasan tiap modul -->
         <ol class="space-y-16">
           <li v-for="(module, index) in modules" :key="module.name" data-timeline-item class="relative pl-20 text-left">
             <span class="absolute top-0 left-0 w-8 text-right font-display text-lg font-semibold tabular-nums text-primary" aria-hidden="true">0{{ index + 1 }}</span>

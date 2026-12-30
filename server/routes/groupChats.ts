@@ -1,3 +1,4 @@
+/** API group chat: list, buat grup, kelola anggota, dan kirim/baca pesan. */
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -23,10 +24,12 @@ groupChatRoutes.use('*', requireAuth)
 
 type ChatMemberRole = 'buyer' | 'supplier' | 'service_provider'
 
+/** role yang boleh jadi anggota chat (admin gak termasuk) */
 function chatMemberRole(role: string): ChatMemberRole | null {
   return role === 'buyer' || role === 'supplier' || role === 'service_provider' ? role : null
 }
 
+/** cek keanggotaan, dipakai sebagai guard akses */
 async function isMember(chatId: string, userId: string) {
   const rows = await db
     .select({ chatId: groupChatMembers.chatId })
@@ -44,6 +47,7 @@ async function getMembers(chatId: string) {
     .where(eq(groupChatMembers.chatId, chatId))
 }
 
+/** chat yang request-nya punya buyer ini; chat bebas (tanpa request) gak akan ketemu */
 async function getBuyerOwnedChat(chatId: string, userId: string) {
   const rows = await db
     .select({
@@ -59,6 +63,7 @@ async function getBuyerOwnedChat(chatId: string, userId: string) {
   return rows[0]
 }
 
+/** supplier aktif yang punya offer di pool ini dan belum masuk grup */
 async function eligibleSuppliers(poolId: string, chatId: string) {
   const [offers, memberships] = await Promise.all([
     db
@@ -83,11 +88,13 @@ async function eligibleSuppliers(poolId: string, chatId: string) {
   return offers.filter((supplier) => !existing.has(supplier.id))
 }
 
+/** judul lawan bicara = nama anggota selain diri sendiri */
 function counterpartLabel(members: { id: string; name: string }[], currentUserId: string): string {
   const others = members.filter((member) => member.id !== currentUserId)
   return others.map((member) => member.name).join(', ') || 'Anggota chat'
 }
 
+/** bedakan 403 (chat ada, bukan anggota) dan 404 (chat gak ada) */
 async function forbiddenOrNotFound(c: Context<AppEnv>, chatId: string) {
   const exists = await db.select({ id: groupChats.id }).from(groupChats).where(eq(groupChats.id, chatId)).limit(1)
   return c.json(
@@ -98,6 +105,7 @@ async function forbiddenOrNotFound(c: Context<AppEnv>, chatId: string) {
   )
 }
 
+/* daftar chat milik user, yang terakhir di-update di atas */
 groupChatRoutes.get('/', async (c) => {
   const user = c.get('user')!
   const memberships = await db
@@ -149,6 +157,7 @@ groupChatRoutes.get('/', async (c) => {
   return c.json({ data })
 })
 
+/* buat grup bebas berdua, gak terikat request */
 groupChatRoutes.post(
   '/',
   zValidator(
@@ -212,6 +221,7 @@ groupChatRoutes.post(
   },
 )
 
+/* daftar supplier yang bisa diundang */
 groupChatRoutes.get('/:id/candidates', async (c) => {
   const user = c.get('user')!
   if (user.role !== 'buyer') {
@@ -224,6 +234,7 @@ groupChatRoutes.get('/:id/candidates', async (c) => {
   return c.json({ data: await eligibleSuppliers(chat.poolId, chat.id) })
 })
 
+/* buyer pemilik request menambah supplier ke grup */
 groupChatRoutes.post(
   '/:id/members',
   zValidator('json', z.object({ userId: z.string().uuid() })),
@@ -238,6 +249,7 @@ groupChatRoutes.post(
     }
     const poolId = chat.poolId
     const { userId } = c.req.valid('json')
+    /** lock row chat biar undangan dobel gak lolos barengan */
     const result = await db.transaction(async (tx) => {
       await tx
         .select({ id: groupChats.id })
@@ -273,6 +285,7 @@ groupChatRoutes.post(
   },
 )
 
+/* detail satu chat + anggotanya */
 groupChatRoutes.get('/:id', async (c) => {
   const chatId = c.req.param('id')
   const user = c.get('user')!
@@ -306,6 +319,7 @@ groupChatRoutes.get('/:id', async (c) => {
   })
 })
 
+/* semua pesan, dari yang paling lama */
 groupChatRoutes.get('/:id/messages', async (c) => {
   const chatId = c.req.param('id')
   const user = c.get('user')!
@@ -327,6 +341,7 @@ groupChatRoutes.get('/:id/messages', async (c) => {
   return c.json({ data: messages })
 })
 
+/* kirim pesan, maksimal 2000 karakter */
 groupChatRoutes.post('/:id/messages', async (c) => {
   const chatId = c.req.param('id')
   const user = c.get('user')!

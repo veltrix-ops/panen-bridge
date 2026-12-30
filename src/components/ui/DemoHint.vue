@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Ikon tanda tanya dengan tooltip pengingat kalau semua data itu demo. */
 import { CircleHelp } from '@lucide/vue'
 </script>
 
@@ -12,6 +13,7 @@ import { CircleHelp } from '@lucide/vue'
     >
       <CircleHelp class="size-5" aria-hidden="true" />
     </button>
+    <!-- Tooltip murni CSS, muncul pas hover atau fokus keyboard. -->
     <p
       id="demo-hint"
       role="tooltip"

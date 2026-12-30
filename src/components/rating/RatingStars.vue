@@ -1,3 +1,4 @@
+<!-- Bintang rating 1-5: mode tampil saja, atau interactive buat input nilai. -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Star } from '@lucide/vue'
@@ -13,6 +14,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:score': [value: number] }>()
 
+/** bulatkan dan jepit ke 0-5 buat jumlah bintang terisi */
 const rounded = computed(() => Math.max(0, Math.min(5, Math.round(props.score ?? 0))))
 const ariaLabel = computed(() =>
   props.score === null ? `${props.label}: belum ada rating` : `${props.label}: ${props.score} dari 5`,
@@ -24,6 +26,7 @@ const EMPTY = 'fill-border-strong text-border-strong'
 <template>
   <span class="inline-flex items-center gap-0.5 align-middle" :aria-label="ariaLabel">
     <template v-for="star in 5" :key="star">
+      <!-- mode input: tiap bintang jadi tombol -->
       <button
         v-if="interactive"
         type="button"

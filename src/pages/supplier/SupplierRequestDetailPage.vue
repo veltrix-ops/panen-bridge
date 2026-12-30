@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Detail permintaan sisi pemasok: info RFQ + form ajukan kontribusi + chat buyer. */
 import { computed, onMounted, ref } from 'vue'
 import { MessageCircle } from '@lucide/vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -12,13 +13,15 @@ import { useUnsavedGuard } from '../../lib/unsaved'
 import DateInput from '../../components/ui/DateInput.vue'
 import DeliveryAddressText from '../../components/ui/DeliveryAddressText.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DetailSkeleton from '../../components/skeleton/DetailSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import MoneyInput from '../../components/ui/MoneyInput.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import TargetBar from '../../components/ui/TargetBar.vue'
 import ProfilePreviewCard from '../../components/profile/ProfilePreviewCard.vue'
 
+// bentuk response /pools/requests/:id (yang dipakai halaman ini).
 interface Summary {
   deliveryAddress: DeliveryAddress | null
   request: {
@@ -60,6 +63,7 @@ const availabilityDate = ref('')
 const price = ref<number | undefined>()
 const notes = ref('')
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const submitting = ref(false)
 const startingChat = ref(false)
 const loadError = ref('')
@@ -70,11 +74,13 @@ const chatError = ref('')
 const active = computed(() =>
   myOffer.value && !['rejected', 'cancelled', 'failed'].includes(myOffer.value.status) ? myOffer.value : null,
 )
+// sisa kg yang masih dibutuhkan.
 const remaining = computed(() =>
   summary.value
     ? Math.max(summary.value.request.targetQuantity - summary.value.totals.committedQuantity, 0)
     : 0,
 )
+// form cuma aktif kalau intake masih buka.
 const canOffer = computed(() => {
   const value = summary.value
   if (!value) return false
@@ -93,6 +99,7 @@ const region = computed(() => {
   ]
 })
 
+// detail + offer sendiri diambil paralel.
 async function load() {
   loadError.value = ''
   try {
@@ -109,9 +116,11 @@ async function load() {
   }
 }
 
+// buat warning kalau pindah halaman padahal form keisi.
 const dirty = () =>
   !active.value && Boolean(quantity.value || availabilityDate.value || price.value || notes.value.trim())
 
+// kirim kontribusi, reset form, tampilkan success dialog.
 async function submit() {
   if (!summary.value) return
   error.value = ''
@@ -149,6 +158,7 @@ async function submit() {
   }
 }
 
+// buka/bikin DM dengan buyer.
 async function startBuyerChat() {
   const buyer = summary.value?.request.buyerProfile
   if (!buyer || startingChat.value) return
@@ -173,7 +183,7 @@ useUnsavedGuard(dirty)
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <DetailSkeleton v-if="skeleton" variant="supplier-request" />
     <ErrorState v-else-if="loadError" :message="loadError" @retry="load" />
 
     <template v-else-if="summary">
@@ -186,6 +196,7 @@ useUnsavedGuard(dirty)
       <p class="-mt-2 text-sm text-muted">Dipublikasikan {{ formatAge(summary.request.createdAt) }}</p>
 
       <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <!-- kolom kiri: detail permintaan. -->
         <div class="card divide-y divide-border">
           <div class="space-y-4 p-5">
             <TargetBar
@@ -257,6 +268,7 @@ useUnsavedGuard(dirty)
           </div>
         </div>
 
+        <!-- kolom kanan: status kontribusi atau form pengajuan. -->
         <div class="card p-5">
           <template v-if="active">
             <div class="flex items-start justify-between gap-2">

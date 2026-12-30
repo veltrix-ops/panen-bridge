@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Halaman 403 kalau role user nggak cocok sama route. */
 import { RouterLink } from 'vue-router'
 import { ShieldAlert } from '@lucide/vue'
 import AuthLayout from '../layouts/AuthLayout.vue'
@@ -24,6 +25,7 @@ const auth = useAuthStore()
         <template v-else>Anda belum masuk ke akun demo.</template>
       </p>
 
+      <!-- Tombol balik ke dashboard atau ganti akun. -->
       <div class="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
         <RouterLink
           v-if="auth.user"

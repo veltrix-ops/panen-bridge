@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Placeholder kalau list kosong, slot default buat tombol aksi. */
 withDefaults(
   defineProps<{
     title: string

@@ -1,9 +1,11 @@
 <script setup lang="ts">
+/** Tooltip kecil murni CSS (hover/focus), tanpa state JS. */
 import { useId } from 'vue'
 import { Info } from '@lucide/vue'
 
 /** Catatan pendek di balik ikon "i": muncul saat diarahkan, difokus, atau diketuk. */
 defineProps<{ text: string; label: string }>()
+// id unik biar aria-describedby nggak bentrok kalau dipakai berkali-kali
 const id = useId()
 </script>
 

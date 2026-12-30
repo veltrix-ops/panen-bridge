@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Dashboard buyer: statistik, permintaan aktif, booking, to-do, dan kalender. */
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PendingReviewDto, ServiceBookingSummaryDto } from '../../../shared/dto'
@@ -11,7 +12,8 @@ import { TONE_CARD } from '../../lib/tone'
 import RequestCard from '../../components/buyer/RequestCard.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DashboardSkeleton from '../../components/skeleton/DashboardSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import TargetBar from '../../components/ui/TargetBar.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
@@ -22,8 +24,10 @@ const requests = ref<BuyerRequestItem[]>([])
 const bookings = ref<ServiceBookingSummaryDto[]>([])
 const reviews = ref<PendingReviewDto[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
+/* status booking yang masih berjalan */
 const RUNNING = ['scheduled', 'in_progress', 'report_submitted', 'accepted_by_client']
 const activeRequests = computed(() => requests.value.filter(isOpenRequest))
 /** Yang butuh keputusan tampil lebih dulu. */
@@ -32,6 +36,7 @@ const shownRequests = computed(() =>
     .sort((a, b) => Number(needsDecision(b)) - Number(needsDecision(a)))
     .slice(0, 3),
 )
+/* total terkumpul vs target semua request aktif */
 const supply = computed(() => ({
   collected: activeRequests.value.reduce((total, row) => total + row.committedQuantity, 0),
   target: activeRequests.value.reduce((total, row) => total + row.targetQuantity, 0),
@@ -41,6 +46,7 @@ const todos = computed(() =>
   buildBuyerNotifications(requests.value, [], reviews.value).filter((item) => !item.id.startsWith('deadline-')),
 )
 const activeBookings = computed(() => bookings.value.filter((row) => RUNNING.includes(row.status)))
+/* deadline request + jadwal booking digabung ke kalender */
 const agenda = computed(() =>
   scheduleEvents([
     ...activeRequests.value.map((row) => ({
@@ -57,6 +63,7 @@ const agenda = computed(() =>
     })),
   ]),
 )
+/* jumlahkan counter dari semua request */
 const sum = (key: 'pendingOfferCount' | 'pendingQuotationCount') =>
   requests.value.reduce((total, row) => total + row[key], 0)
 
@@ -67,6 +74,7 @@ const stats = computed(() => [
   { label: 'Booking berjalan', value: activeBookings.value.length, to: '/app/buyer/bookings' },
 ])
 
+/* fetch tiga endpoint paralel */
 async function load() {
   loading.value = true
   error.value = ''
@@ -96,9 +104,10 @@ onMounted(load)
       </template>
     </PageHeader>
 
-    <LoadingState v-if="loading" />
+    <DashboardSkeleton v-if="skeleton" variant="buyer" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <template v-else>
+      <!-- kartu angka yang bisa diklik -->
       <ul class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <li v-for="stat in stats" :key="stat.label">
           <RouterLink :to="stat.to" class="card block p-4 transition-colors hover:border-primary active:bg-surface-muted">
@@ -109,6 +118,7 @@ onMounted(load)
       </ul>
 
       <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <!-- kolom utama -->
         <div class="min-w-0 space-y-4">
           <div v-if="supply.target" class="card p-5">
             <h2 class="mb-2 font-display text-base font-bold">Pasokan permintaan aktif</h2>
@@ -143,6 +153,7 @@ onMounted(load)
           </div>
         </div>
 
+        <!-- sidebar: to-do dan jadwal -->
         <div class="space-y-4">
           <div class="card overflow-hidden text-sm">
             <h2 class="border-b border-border px-4 py-3 font-display text-base font-bold">Perlu tindakan</h2>

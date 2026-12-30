@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Section FAQ di landing: accordion pertanyaan plus panel CTA WhatsApp. */
 import { content } from '../../content/landing'
 import FaqAccordion from '../interactive/FaqAccordion.vue'
 import AppContainer from '../ui/AppContainer.vue'
@@ -14,6 +15,7 @@ import { MessageCircleQuestion } from '@lucide/vue'
       </div>
 
       <div class="mt-14 grid gap-6 md:grid-cols-12 md:gap-8">
+        <!-- Panel CTA, di mobile turun ke bawah accordion. -->
         <aside
           class="relative order-2 flex flex-col items-center justify-center gap-10 overflow-hidden rounded-2xl bg-primary bg-cover bg-center p-8 text-center text-on-primary md:order-none md:col-span-5"
           style="background-image: url(/landing/faq-bg.webp)"

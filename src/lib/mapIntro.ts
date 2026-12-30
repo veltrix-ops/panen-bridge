@@ -1,5 +1,7 @@
+/* Animasi intro peta di hero landing, versi desktop dan mobile. */
 import { canScrollAnimate } from './scroll'
 
+/* layar kecil atau touch dianggap mobile */
 const MOBILE_QUERY = '(max-width: 767px), (pointer: coarse)'
 
 export function isMobileMap(): boolean {
@@ -14,6 +16,7 @@ export function isMobileMap(): boolean {
  */
 function playMobileIntro(root: HTMLElement): void {
   const animations: Animation[] = []
+  /* buat animasi dalam keadaan pause, diputar bareng belakangan */
   const add = (element: Element | null, frames: Keyframe[], duration: number, delay = 0) => {
     if (!element) return
     const animation = element.animate(frames, { duration, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' })
@@ -48,9 +51,11 @@ function playMobileIntro(root: HTMLElement): void {
  * akhirnya tetap persis CSS statis dan tidak bentrok dengan efek hover.
  */
 export function playMapIntro(root: HTMLElement): void {
+  /* skip kalau animasi tidak diizinkan atau browser tidak support WAAPI */
   if (!canScrollAnimate() || typeof root.animate !== 'function') return
   if (isMobileMap()) return playMobileIntro(root)
 
+  /* posisi tengah tiap heksagon buat hitung delay */
   const hexes = [...root.querySelectorAll<SVGGraphicsElement>('.hx')]
   const points = hexes.map((hex) => {
     const box = hex.getBBox()
@@ -65,6 +70,7 @@ export function playMapIntro(root: HTMLElement): void {
   const cy = middle(solid.map((point) => point.y))
   const far = Math.max(...points.map((point) => Math.hypot(point.x - cx, point.y - cy)))
 
+  /* durasi (ms) gelombang dari tengah ke tepi */
   const SPREAD = 1500
   for (const { hex, x, y } of points) {
     // Sedikit acak supaya tepinya menjalar tidak rata.
@@ -79,6 +85,7 @@ export function playMapIntro(root: HTMLElement): void {
     )
   }
 
+  /* helper animasi naik untuk kartu negara */
   const rise = (selector: string, delay: number) => {
     root.querySelector(selector)?.animate(
       [{ opacity: 0, transform: 'translateY(70px)' }, { opacity: 1, transform: 'translateY(0)' }],

@@ -1,3 +1,4 @@
+/** Composable data wilayah Indonesia bertingkat, pakai cache. */
 import { reactive } from 'vue'
 import { apiFetch, ApiError } from '../lib/http'
 
@@ -10,6 +11,7 @@ interface LevelState {
 }
 
 const ORDER: RegionLevel[] = ['provinces', 'regencies', 'districts', 'villages']
+// cache level modul, dibagi semua komponen selama sesi.
 const cache = new Map<string, LevelState['options']>()
 
 export function useIndonesiaRegions() {
@@ -31,6 +33,7 @@ export function useIndonesiaRegions() {
     }
   }
 
+  // Load satu level; respons basi diabaikan.
   async function load(level: RegionLevel, parent = '') {
     reset(level)
     if (level !== 'provinces' && !parent) return

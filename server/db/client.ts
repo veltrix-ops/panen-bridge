@@ -1,8 +1,10 @@
+// Pintu tunggal ke MySQL: pool koneksi + instance Drizzle, dibuat lazy.
 import mysql from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import * as schema from './schema.js'
 import { resolveMysqlConnectionOptions } from './mysql-options.js'
 
+/** Ukuran pool dari env, default 5 (aman untuk serverless). Nilai ngawur langsung ditolak. */
 function connectionLimit(): number {
   const raw = process.env.MYSQL_CONNECTION_LIMIT
   if (raw === undefined || raw.trim() === '') return 5
@@ -13,6 +15,7 @@ function connectionLimit(): number {
   return parsed
 }
 
+/** Rakit pool baru dari DATABASE_URL, plus paksa sesi ke UTC. */
 function createPool(): mysql.Pool {
   const databaseUrl = process.env.DATABASE_URL
 
@@ -37,12 +40,14 @@ function createPool(): mysql.Pool {
   return pool
 }
 
+/** Bungkus pool dengan Drizzle supaya query-nya type-safe sesuai schema. */
 function createDb(pool: mysql.Pool) {
   return drizzle(pool, { schema, mode: 'default' })
 }
 
 type Database = ReturnType<typeof createDb>
 
+// Singleton per proses: satu pool dipakai rame-rame.
 let poolInstance: mysql.Pool | null = null
 let dbInstance: Database | null = null
 
@@ -56,6 +61,7 @@ export function getDb(): Database {
   return dbInstance
 }
 
+// Proxy yang baru resolve objek aslinya saat properti disentuh. bind() menjaga `this` method tetap benar.
 function lazyProxy<T extends object>(resolve: () => T): T {
   return new Proxy({} as T, {
     get(_target, property) {

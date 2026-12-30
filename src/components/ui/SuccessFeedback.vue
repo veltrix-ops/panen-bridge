@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Host global buat feedback sukses: dialog modal dan toast, state-nya dari lib/feedback. */
 import { nextTick, ref, watch } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { Check, CircleCheck } from '@lucide/vue'
@@ -7,6 +8,7 @@ import { successDialog, toastMessage } from '../../lib/feedback'
 const router = useRouter()
 const dialog = ref<HTMLDialogElement | null>(null)
 
+/* Sinkronin state reaktif ke API native dialog. */
 watch(successDialog, async (state) => {
   await nextTick()
   const element = dialog.value
@@ -15,6 +17,7 @@ watch(successDialog, async (state) => {
   if (!state && element.open) element.close?.()
 })
 
+/* Tutup dialog dulu baru navigasi. */
 function go(to: RouteLocationRaw) {
   successDialog.value = null
   void router.push(to)
@@ -28,6 +31,7 @@ function go(to: RouteLocationRaw) {
     aria-labelledby="success-title"
     @cancel.prevent="successDialog && go(successDialog.primary.to)"
   >
+    <!-- Escape di-prevent dan diarahkan ke aksi utama, jadi user nggak nyangkut tanpa tujuan. -->
     <template v-if="successDialog">
       <span class="success-mark mx-auto flex size-16 items-center justify-center rounded-full bg-primary text-white">
         <Check class="size-8" aria-hidden="true" />
@@ -45,6 +49,7 @@ function go(to: RouteLocationRaw) {
     </template>
   </dialog>
 
+  <!-- Toast di bawah layar, role status biar dibacain screen reader. -->
   <div class="pointer-events-none fixed inset-x-0 bottom-4 z-60 flex justify-center px-4" role="status">
     <Transition name="pop">
       <p
@@ -59,6 +64,7 @@ function go(to: RouteLocationRaw) {
 </template>
 
 <style scoped>
+/* Animasi pop kecil buat ikon centang. */
 .success-mark {
   animation: success-mark 260ms ease-out;
 }

@@ -1,3 +1,4 @@
+/** Notifikasi lonceng di sisi client untuk buyer, supplier, dan provider. */
 import { computed, ref } from 'vue'
 import type { PendingReviewDto, ServiceBookingSummaryDto } from '../../shared/dto'
 import { apiFetch } from './http'
@@ -14,6 +15,7 @@ export interface AppNotification {
   to: string
 }
 
+// status booking yang dianggap masih jalan
 const RUNNING = ['scheduled', 'in_progress', 'report_submitted', 'accepted_by_client']
 const STORAGE_KEY = 'pb-read-notifications'
 
@@ -37,6 +39,7 @@ export function buildBuyerNotifications(
       })
     }
   }
+  // cukup satu keputusan tertunda, biar lonceng nggak kebanjiran
   const decision = requests.find(needsDecision)
   if (decision) {
     const offers = decision.pendingOfferCount
@@ -79,6 +82,7 @@ export function buildBuyerNotifications(
   return list
 }
 
+// supplier: komitmen, hasil perubahan, penolakan, review, lalu peluang terdekat
 export function buildSupplierNotifications(
   offers: MyContribution[],
   requests: { id: string; title: string; deadline: string }[],
@@ -110,6 +114,7 @@ export function buildSupplierNotifications(
       to: '/app/supplier/history',
     })
   }
+  // cuma tawarkan permintaan yang belum pernah dia offer
   const offered = new Set(offers.map((offer) => offer.requestId))
   const open = requests
     .filter((row) => !offered.has(row.id))
@@ -125,6 +130,7 @@ export function buildSupplierNotifications(
   return list
 }
 
+// provider: tugas yang butuh aksi plus status booking
 export function buildProviderNotifications(
   work: WorkItem[],
   bookings: ServiceBookingSummaryDto[],
@@ -143,6 +149,7 @@ export function buildProviderNotifications(
   return list
 }
 
+// null = belum pernah disimpan (kunjungan pertama); try/catch karena storage bisa diblokir
 function readStored(): string[] | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -152,12 +159,14 @@ function readStored(): string[] | null {
   }
 }
 
+// state di level module, jadi dibagi semua komponen yang pakai composable ini
 const items = ref<AppNotification[]>([])
 const readIds = ref<string[] | null>(readStored())
 
 /** Kunjungan pertama: booking dan pengingat deadline dianggap sudah dibaca karena hanya informasi. */
 const isRead = (id: string) => (readIds.value ? readIds.value.includes(id) : /^(booking|deadline)-/.test(id))
 
+// simpan hanya id yang masih ada, plus yang baru dibaca
 function markRead(ids: string[]) {
   const known = items.value.map((item) => item.id).filter(isRead)
   readIds.value = [...new Set([...(readIds.value ?? []), ...known, ...ids])]
@@ -168,6 +177,7 @@ function markRead(ids: string[]) {
   }
 }
 
+// fetch sesuai role lalu susun ulang notifikasinya
 async function refresh() {
   try {
     if (useAuthStore().role === 'service_provider') {
@@ -198,6 +208,7 @@ async function refresh() {
   }
 }
 
+// composable yang dipakai UI
 export function useNotifications() {
   return {
     items,

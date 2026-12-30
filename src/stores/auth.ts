@@ -1,3 +1,4 @@
+/* Pinia store auth: user yang sedang login, role, dan home path-nya. */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { Role, SessionUser } from '../../shared/roles'
@@ -13,6 +14,7 @@ export const useAuthStore = defineStore('auth', () => {
   const role = computed<Role | null>(() => user.value?.role ?? null)
   const homePath = computed(() => (user.value ? ROLE_HOME[user.value.role] : '/login'))
 
+  /* cek session sekali saja kecuali dipaksa; gagal berarti belum login */
   async function fetchMe(force = false): Promise<void> {
     if (initialized.value && !force) return
     loading.value = true
@@ -34,6 +36,7 @@ export const useAuthStore = defineStore('auth', () => {
     return response.user
   }
 
+  /* state lokal tetap dibersihkan walau API logout gagal */
   async function logout(): Promise<void> {
     try {
       await authService.logout()

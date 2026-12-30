@@ -1,7 +1,9 @@
+/** Test daftar route: semua halaman MVP terdaftar dan role meta-nya benar. */
 import { describe, expect, it } from 'vitest'
 import { router } from './index'
 import { NAV_GROUPS_BY_ROLE } from '../app/navigation'
 
+// kalau nambah atau hapus halaman, update list ini juga
 const expectedPaths = [
   '/',
   '/login',

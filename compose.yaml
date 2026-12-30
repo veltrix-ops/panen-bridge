@@ -1,3 +1,4 @@
+# Stack Docker buat dev lokal: MySQL + app (web & API). Env diambil dari .env.docker.
 services:
   db:
     image: mysql:8.4
@@ -5,6 +6,7 @@ services:
       - .env.docker
     volumes:
       - mysql-data:/var/lib/mysql
+    # app nunggu ini hijau dulu, biar gak connect ke DB yang belum siap.
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -u\"$${MYSQL_USER}\" -p\"$${MYSQL_PASSWORD}\" --silent"]
       interval: 5s
@@ -19,15 +21,19 @@ services:
       dockerfile: Dockerfile
     env_file:
       - .env.docker
+    # start app setelah db healthy, bukan cuma setelah container-nya nyala.
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "5173:5173"
     volumes:
+      # bind mount source biar hot reload jalan.
       - .:/app
+      # node_modules punya container jangan ketimpa punya host.
       - /app/node_modules
     restart: unless-stopped
 
 volumes:
+  # volume bernama: data DB tetap ada walau container dihapus.
   mysql-data:

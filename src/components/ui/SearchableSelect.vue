@@ -23,15 +23,18 @@ const emit = defineEmits<{ 'update:modelValue': [value: string]; retry: [] }>()
 
 const open = ref(false)
 const query = ref('')
+// index opsi yang lagi disorot
 const active = ref(0)
 const list = ref<HTMLElement | null>(null)
 
 const selected = computed(() => props.options.find((item) => item.value === props.modelValue)?.label ?? '')
+// filter case-insensitive berdasarkan label
 const matches = computed(() => {
   const needle = query.value.trim().toLowerCase()
   return needle ? props.options.filter((item) => item.label.toLowerCase().includes(needle)) : props.options
 })
 
+// buka list dengan sorotan di pilihan sekarang
 function show() {
   if (props.disabled || open.value) return
   open.value = true
@@ -45,11 +48,13 @@ function close() {
   query.value = ''
 }
 
+// emit hanya kalau nilainya berubah
 function choose(value: string) {
   if (value !== props.modelValue) emit('update:modelValue', value)
   close()
 }
 
+// jaga opsi yang disorot tetap kelihatan saat list di-scroll
 async function scrollToActive() {
   await nextTick()
   list.value?.children[active.value]?.scrollIntoView?.({ block: 'nearest' })
@@ -61,6 +66,7 @@ function onInput(event: Event) {
   active.value = 0
 }
 
+// keyboard: panah buat geser (muter), Enter pilih, Esc tutup
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
@@ -79,6 +85,7 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+// kalau tiba-tiba disabled, tutup dropdown
 watch(() => props.disabled, close)
 </script>
 
@@ -88,6 +95,7 @@ watch(() => props.disabled, close)
       {{ label }} <span v-if="optional" class="font-normal text-muted">opsional</span>
     </label>
     <div class="relative">
+      <!-- input merangkap display pilihan dan kotak pencarian -->
       <input
         :id="id"
         type="text"
@@ -122,6 +130,7 @@ watch(() => props.disabled, close)
         :aria-label="label"
         class="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-border bg-surface py-1 shadow-lift"
       >
+        <!-- mousedown.prevent: cegah blur nutup list sebelum pilihan kepilih -->
         <li
           v-for="(item, index) in matches"
           :id="`${id}-option-${index}`"
@@ -138,6 +147,7 @@ watch(() => props.disabled, close)
         <li v-if="matches.length === 0" class="px-3 py-2 text-sm text-muted">Tidak ada hasil.</li>
       </ul>
     </div>
+    <!-- error muat data diprioritaskan di atas error validasi -->
     <p v-if="loadError" :id="`${id}-error`" class="field-hint !text-danger" role="alert">
       {{ loadError }}
       <button type="button" class="font-semibold underline" @click="emit('retry')">Coba lagi</button>

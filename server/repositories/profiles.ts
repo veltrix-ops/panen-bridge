@@ -1,3 +1,4 @@
+/** Query profil user: statistik per role, preview kartu profil, dan aturan siapa boleh lihat kontak. */
 import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
 import type {
   ProfilePreviewDto,
@@ -25,10 +26,12 @@ import { getRatingSummaries, getRatingSummary } from './ratings.js'
 
 const iso = (value: Date | string) => new Date(value).toISOString()
 
+/** status offer yang dianggap sudah ada hubungan bisnis */
 const contactOfferStatuses = ['accepted', ...COMMITTED_OFFER_STATUSES] as Array<
   (typeof supplierOffers.status.enumValues)[number]
 >
 
+/** Buyer dan supplier dianggap terhubung kalau pernah ada offer yang diterima/committed. */
 async function hasSupplierBuyerRelation(
   viewerUserId: string,
   targetUserId: string,
@@ -51,6 +54,7 @@ async function hasSupplierBuyerRelation(
   return Boolean(rows[0])
 }
 
+/** Buyer dan provider terhubung lewat booking, atau penugasan yang masih aktif. */
 async function hasBuyerProviderRelation(
   viewerUserId: string,
   targetUserId: string,
@@ -96,6 +100,7 @@ async function hasBuyerProviderRelation(
   return Boolean(assignmentRows[0])
 }
 
+/** Kontak itu data privat: cuma diri sendiri atau pihak yang punya hubungan transaksi. */
 export async function canViewContact(
   viewerUserId: string,
   targetUserId: string,
@@ -113,6 +118,7 @@ export async function canViewContact(
   return false
 }
 
+/** statistik supplier: jumlah offer, total diterima, dan pass rate */
 async function loadSupplierStats(supplierProfileId: string) {
   const offerRows = await db
     .select({ id: supplierOffers.id })
@@ -142,6 +148,7 @@ async function loadSupplierStats(supplierProfileId: string) {
         .orderBy(desc(qualityInspections.inspectionDate))
     : []
 
+  /** per batch cukup inspeksi terbaru yang tidak di-void */
   const latest = new Map<string, (typeof inspectionRows)[number]>()
   for (const inspection of inspectionRows) {
     if (inspection.status === 'voided') continue
@@ -162,6 +169,7 @@ async function loadSupplierStats(supplierProfileId: string) {
   }
 }
 
+/** statistik buyer: jumlah request dan transaksi yang sudah ditutup */
 async function loadBuyerStats(buyerProfileId: string) {
   const requestRows = await db
     .select({ id: buyerRequests.id })
@@ -185,6 +193,7 @@ async function loadBuyerStats(buyerProfileId: string) {
   }
 }
 
+/** statistik provider: booking yang selesai */
 async function loadProviderStats(providerProfileId: string) {
   const rows = await db
     .select({ id: serviceBookings.id, status: serviceBookings.status })
@@ -195,6 +204,7 @@ async function loadProviderStats(providerProfileId: string) {
   }
 }
 
+/** Profil lengkap untuk halaman profil; kontak di-null-kan kalau viewer gak berhak. Admin gak punya profil publik. */
 export async function getProfile(
   targetUserId: string,
   viewer: { id: string; role: Role },
@@ -298,6 +308,7 @@ export async function getProfile(
   const profile = rows[0]
   if (!profile) return null
 
+  /** alamat provider diambil dari service location, hanya kalau boleh lihat kontak */
   const [stats, locationRows] = await Promise.all([
     loadProviderStats(profile.id),
     contactAllowed
@@ -335,6 +346,7 @@ export async function getProfile(
   }
 }
 
+/** bentuk antara sebelum dipetakan ke ProfilePreviewDto */
 interface ProfilePreviewRow {
   userId: string
   name: string
@@ -343,6 +355,7 @@ interface ProfilePreviewRow {
   subtitle: string | null
 }
 
+/** Versi ringkas untuk banyak user sekaligus (batch query, bukan satu-satu). */
 export async function getProfilePreviews(
   userIds: string[],
 ): Promise<Map<string, ProfilePreviewDto>> {
@@ -381,6 +394,7 @@ export async function getProfilePreviews(
       .where(inArray(serviceProviderProfiles.userId, uniqueIds)),
   ])
 
+  /* timpa nama dan subtitle sesuai jenis profilnya */
   for (const profile of buyerRows) {
     const row = rowByUser.get(profile.userId)
     if (!row) continue

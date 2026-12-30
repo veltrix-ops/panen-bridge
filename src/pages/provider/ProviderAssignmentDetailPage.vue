@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Detail penugasan sisi mitra: terima atau tolak. */
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { ProviderAssignmentDetailDto } from '../../../shared/dto'
@@ -7,13 +8,15 @@ import { formatDate, formatNumber } from '../../lib/format'
 import { toast } from '../../lib/feedback'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DetailSkeleton from '../../components/skeleton/DetailSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
 const detail = ref<ProviderAssignmentDetailDto | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const actionError = ref('')
 const busy = ref(false)
@@ -35,6 +38,7 @@ async function load() {
   }
 }
 
+// terima/tolak, lalu reload data.
 async function respond(action: 'accept' | 'reject') {
   busy.value = true
   actionError.value = ''
@@ -54,7 +58,7 @@ onMounted(load)
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <DetailSkeleton v-if="skeleton" variant="assignment" />
     <ErrorState v-else-if="error || !detail" :message="error" @retry="load" />
 
     <template v-else>
@@ -66,6 +70,7 @@ onMounted(load)
       </PageHeader>
       <p v-if="actionError" class="text-sm text-danger" role="alert">{{ actionError }}</p>
 
+      <!-- info singkat penugasan. -->
       <dl class="card grid gap-4 p-5 text-sm sm:grid-cols-2">
         <div>
           <dt class="text-muted">Layanan</dt>
@@ -82,6 +87,7 @@ onMounted(load)
       </dl>
       <p class="text-sm text-muted">Penawaran harga bisa dikirim setelah pembeli melengkapi kebutuhan layanan.</p>
 
+      <!-- penolakan wajib konfirmasi. -->
       <ConfirmDialog
         :open="rejectOpen"
         title="Tolak penugasan?"

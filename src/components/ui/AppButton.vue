@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Tombol standar; otomatis jadi <a> kalau dikasih href. */
 import { computed } from 'vue'
 
 const props = withDefaults(
@@ -12,6 +13,7 @@ const props = withDefaults(
   { variant: 'primary', size: 'md', href: '', type: 'button', disabled: false },
 )
 
+// rakit class Tailwind dari size + variant.
 const classes = computed(() => {
   const base =
     'inline-flex items-center justify-center gap-2 rounded-xl transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60'

@@ -1,3 +1,4 @@
+<!-- Section ajakan gabung di landing: copy + foto di kiri, form di kanan. -->
 <script setup lang="ts">
 import { content } from '../../content/landing'
 import JoinForm from '../interactive/JoinForm.vue'

@@ -1,3 +1,4 @@
+<!-- Buku alamat pengiriman buyer: list, tambah, ubah, hapus, dan set alamat utama. -->
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { Trash2 } from '@lucide/vue'
@@ -13,12 +14,14 @@ import AppAlert from '../ui/AppAlert.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import DeliveryAddressText from '../ui/DeliveryAddressText.vue'
 import ErrorState from '../ui/ErrorState.vue'
-import LoadingState from '../ui/LoadingState.vue'
+import AddressSkeleton from '../skeleton/AddressSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import DeliveryAddressFields from './DeliveryAddressFields.vue'
 import { toast } from '../../lib/feedback'
 
 const items = ref<SavedAddress[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const loadError = ref('')
 const error = ref('')
 const busy = ref(false)
@@ -28,12 +31,15 @@ const editing = ref<string | null>(null)
 const label = ref('')
 const address = ref(emptyDeliveryAddress())
 const errors = ref<Record<string, string>>({})
+/** snapshot form saat mulai edit, buat deteksi perubahan */
 let pristine = ''
 
+/** dirty = form lagi terbuka dan isinya sudah berubah */
 const snapshot = () => JSON.stringify([label.value, address.value])
 const dirty = () => editing.value !== null && snapshot() !== pristine
 useUnsavedGuard(dirty)
 
+/** ambil daftar alamat dari API */
 async function load() {
   loading.value = true
   loadError.value = ''
@@ -47,6 +53,7 @@ async function load() {
 }
 onMounted(load)
 
+/** tanpa item = form alamat baru */
 function edit(item?: SavedAddress) {
   editing.value = item?.id ?? ''
   label.value = item?.label ?? ''
@@ -56,11 +63,13 @@ function edit(item?: SavedAddress) {
   pristine = snapshot()
 }
 
+/** konfirmasi dulu kalau ada isian yang bakal hilang */
 async function cancel() {
   if (dirty() && !(await confirmDiscard())) return
   editing.value = null
 }
 
+/** semua mutasi alamat lewat sini; API selalu balikin list terbaru */
 async function send(path: string, init: RequestInit) {
   busy.value = true
   error.value = ''
@@ -75,12 +84,14 @@ async function send(path: string, init: RequestInit) {
   }
 }
 
+/** validasi di klien, lalu POST (baru) atau PUT (ubah) */
 async function save() {
   const parsed = deliveryAddressInputSchema.safeParse(address.value)
   errors.value = Object.fromEntries(
     (parsed.error?.issues ?? []).map((issue) => [String(issue.path[0]), issue.message]),
   )
-  if (!parsed.success) return
+  if (!label.value.trim()) errors.value.label = 'Isi judul alamat.'
+  if (!parsed.success || errors.value.label) return
   const ok = await send(editing.value ? `/${editing.value}` : '', {
     method: editing.value ? 'PUT' : 'POST',
     body: JSON.stringify({ label: label.value, address: parsed.data }),
@@ -91,10 +102,12 @@ async function save() {
   }
 }
 
+/** jadikan alamat utama */
 async function makeDefault(item: SavedAddress) {
   if (await send(`/${item.id}/default`, { method: 'POST' })) toast('Alamat utama diganti')
 }
 
+/** hapus setelah dikonfirmasi lewat dialog */
 async function remove() {
   const target = removing.value
   if (!target) return
@@ -112,13 +125,23 @@ async function remove() {
       </button>
     </div>
     <AppAlert v-if="error" tone="danger">{{ error }}</AppAlert>
-    <LoadingState v-if="loading" />
+    <AddressSkeleton v-if="skeleton" />
     <ErrorState v-else-if="loadError" :message="loadError" @retry="load" />
 
+    <!-- form tambah/ubah -->
     <form v-else-if="editing !== null" class="card space-y-4 p-5" novalidate @submit.prevent="save">
       <label class="block">
-        <span class="field-label">Nama alamat <span class="font-normal text-muted">opsional</span></span>
-        <input v-model="label" maxlength="60" class="field-input" autocomplete="off" placeholder="Contoh: Gudang utama" />
+        <span class="field-label">Judul alamat</span>
+        <input
+          v-model="label"
+          required
+          maxlength="60"
+          class="field-input"
+          autocomplete="off"
+          placeholder="Contoh: Gudang utama"
+          :aria-invalid="Boolean(errors.label)"
+        />
+        <span v-if="errors.label" class="field-hint block !text-danger">{{ errors.label }}</span>
       </label>
       <DeliveryAddressFields v-model="address" :errors="errors" />
       <div class="flex justify-end gap-2">
@@ -129,9 +152,11 @@ async function remove() {
       </div>
     </form>
 
+    <!-- empty state -->
     <p v-else-if="items.length === 0" class="card p-5 text-sm text-muted">
       Belum ada alamat tersimpan. Alamat pertama otomatis menjadi alamat utama.
     </p>
+    <!-- daftar alamat tersimpan -->
     <ul v-else class="card divide-y divide-border text-sm">
       <li v-for="item in items" :key="item.id" class="p-4">
         <p class="flex flex-wrap items-center gap-2 font-semibold">
@@ -162,6 +187,7 @@ async function remove() {
       </li>
     </ul>
 
+    <!-- dialog konfirmasi hapus -->
     <ConfirmDialog
       :open="Boolean(removing)"
       title="Hapus alamat ini?"

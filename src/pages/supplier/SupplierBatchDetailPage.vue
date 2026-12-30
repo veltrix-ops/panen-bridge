@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Detail satu batch pasokan + hasil QC. */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { SupplyBatchDetailDto } from '../../../shared/dto'
@@ -6,14 +7,17 @@ import { apiFetch, ApiError } from '../../lib/http'
 import BatchDetailCard from '../../components/panenproof/BatchDetailCard.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
 import InfoTip from '../../components/ui/InfoTip.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ProofSkeleton from '../../components/skeleton/ProofSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 
 const route = useRoute()
 const batch = ref<SupplyBatchDetailDto | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
+// ambil ID dari URL.
 const batchId = computed(() => String(route.params.id))
 
 async function load() {
@@ -36,6 +40,7 @@ onMounted(load)
 
 <template>
   <section class="space-y-4">
+    <!-- disclaimer mutu ditaruh di InfoTip. -->
     <PageHeader :title="batch ? `Batch ${batch.code}` : 'Detail batch'">
       <template #meta>
         <InfoTip
@@ -45,7 +50,7 @@ onMounted(load)
       </template>
     </PageHeader>
 
-    <LoadingState v-if="loading" />
+    <ProofSkeleton v-if="skeleton" variant="batch" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <BatchDetailCard v-else-if="batch" :batch="batch" hide-title />
   </section>

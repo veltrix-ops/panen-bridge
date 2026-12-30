@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/** Deklarasi tipe: env Vite dan import file .vue biar TypeScript paham. */
 
 declare module '*.vue' {
   import type { DefineComponent } from 'vue'

@@ -1,3 +1,5 @@
+/** Sumber tunggal semua status: label Indonesia + warna badge, dipakai FE dan BE. */
+// tone menentukan warna badge.
 export type StatusTone = 'success' | 'warning' | 'danger' | 'neutral'
 
 export interface StatusMeta {
@@ -5,6 +7,7 @@ export interface StatusMeta {
   tone: StatusTone
 }
 
+// permintaan pembeli (RFQ).
 export const RFQ_STATUS = {
   draft: { label: 'Draf', tone: 'neutral' },
   open: { label: 'Terbuka', tone: 'success' },
@@ -14,6 +17,7 @@ export const RFQ_STATUS = {
   cancelled: { label: 'Dibatalkan', tone: 'danger' },
 } as const satisfies Record<string, StatusMeta>
 
+// PanenPool, wadah gabungan pasokan.
 export const POOL_STATUS = {
   open: { label: 'Terbuka', tone: 'success' },
   target_reached: { label: 'Target tercapai', tone: 'warning' },
@@ -25,6 +29,7 @@ export const POOL_STATUS = {
   cancelled: { label: 'Dibatalkan', tone: 'danger' },
 } as const satisfies Record<string, StatusMeta>
 
+// kontribusi pemasok.
 export const OFFER_STATUS = {
   submitted: { label: 'Diajukan', tone: 'neutral' },
   pending_approval: { label: 'Menunggu persetujuan', tone: 'warning' },
@@ -39,6 +44,7 @@ export const OFFER_STATUS = {
   failed: { label: 'Gagal', tone: 'danger' },
 } as const satisfies Record<string, StatusMeta>
 
+// batch fisik barang.
 export const BATCH_STATUS = {
   expected: { label: 'Diharapkan', tone: 'neutral' },
   received: { label: 'Diterima', tone: 'success' },
@@ -49,6 +55,7 @@ export const BATCH_STATUS = {
   reinspection_required: { label: 'Perlu inspeksi ulang', tone: 'warning' },
 } as const satisfies Record<string, StatusMeta>
 
+// status dokumen inspeksi.
 export const INSPECTION_STATUS = {
   draft: { label: 'Draf', tone: 'neutral' },
   submitted: { label: 'Terkirim', tone: 'success' },
@@ -57,12 +64,14 @@ export const INSPECTION_STATUS = {
   voided: { label: 'Dibatalkan', tone: 'neutral' },
 } as const satisfies Record<string, StatusMeta>
 
+// hasil mutunya.
 export const INSPECTION_RESULT = {
   passed: { label: 'Lolos', tone: 'success' },
   partially_passed: { label: 'Lolos sebagian', tone: 'warning' },
   rejected: { label: 'Ditolak', tone: 'danger' },
 } as const satisfies Record<string, StatusMeta>
 
+// permintaan layanan ke mitra.
 export const SERVICE_REQUEST_STATUS = {
   requested: { label: 'Diminta', tone: 'warning' },
   quoted: { label: 'Diberi penawaran', tone: 'warning' },
@@ -71,6 +80,7 @@ export const SERVICE_REQUEST_STATUS = {
   cancelled: { label: 'Dibatalkan', tone: 'neutral' },
 } as const satisfies Record<string, StatusMeta>
 
+// penawaran harga mitra.
 export const QUOTATION_STATUS = {
   submitted: { label: 'Diajukan', tone: 'warning' },
   accepted: { label: 'Diterima', tone: 'success' },
@@ -78,6 +88,7 @@ export const QUOTATION_STATUS = {
   expired: { label: 'Kedaluwarsa', tone: 'neutral' },
 } as const satisfies Record<string, StatusMeta>
 
+// booking layanan.
 export const BOOKING_STATUS = {
   scheduled: { label: 'Terjadwal', tone: 'warning' },
   in_progress: { label: 'Berjalan', tone: 'warning' },
@@ -88,6 +99,7 @@ export const BOOKING_STATUS = {
   cancelled: { label: 'Dibatalkan', tone: 'neutral' },
 } as const satisfies Record<string, StatusMeta>
 
+// verifikasi profil.
 export const VERIFICATION_STATUS = {
   unverified: { label: 'Belum diverifikasi', tone: 'neutral' },
   pending: { label: 'Menunggu verifikasi', tone: 'warning' },
@@ -95,6 +107,7 @@ export const VERIFICATION_STATUS = {
   rejected: { label: 'Ditolak', tone: 'danger' },
 } as const satisfies Record<string, StatusMeta>
 
+// penugasan mitra pada permintaan.
 export const SERVICE_ASSIGNMENT_STATUS = {
   assigned: { label: 'Ditugaskan', tone: 'warning' },
   accepted: { label: 'Diterima provider', tone: 'success' },
@@ -105,6 +118,7 @@ export const SERVICE_ASSIGNMENT_STATUS = {
 /** Status penugasan yang masih aktif dan memberi akses ke transaksi. */
 export const ACTIVE_SERVICE_ASSIGNMENT_STATUSES = ['assigned', 'accepted'] as const
 
+// laporan kerja mitra.
 export const SERVICE_REPORT_STATUS = {
   draft: { label: 'Draf', tone: 'neutral' },
   submitted: { label: 'Terkirim', tone: 'success' },
@@ -112,6 +126,7 @@ export const SERVICE_REPORT_STATUS = {
   revision_requested: { label: 'Perlu revisi', tone: 'warning' },
 } as const satisfies Record<string, StatusMeta>
 
+// registry biar bisa lookup by domain.
 export const STATUS_MAPS = {
   rfq: RFQ_STATUS,
   pool: POOL_STATUS,
@@ -129,6 +144,7 @@ export const STATUS_MAPS = {
 
 export type StatusDomain = keyof typeof STATUS_MAPS
 
+// Status tak dikenal tetap tampil apa adanya (neutral), UI gak crash.
 export function statusMeta(domain: StatusDomain, status: string): StatusMeta {
   const map = STATUS_MAPS[domain] as Record<string, StatusMeta>
   return map[status] ?? { label: status, tone: 'neutral' }

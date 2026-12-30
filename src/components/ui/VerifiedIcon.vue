@@ -1,3 +1,4 @@
+<!-- Badge centang "Terverifikasi", warnanya ikut currentColor. -->
 <template>
   <svg
     viewBox="0 0 24 24"

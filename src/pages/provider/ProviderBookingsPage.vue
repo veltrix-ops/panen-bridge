@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Daftar booking yang ditangani provider, bisa difilter per status. */
 import { computed, onMounted, ref, watch } from 'vue'
 import type { ServiceBookingSummaryDto } from '../../../shared/dto'
 import { BOOKING_STATUS, statusMeta } from '../../../shared/status'
@@ -7,18 +8,21 @@ import { formatDate, formatMoney } from '../../lib/format'
 import ProviderCard from '../../components/provider/ProviderCard.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import PartnerSkeleton from '../../components/skeleton/PartnerSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 
 const rows = ref<ServiceBookingSummaryDto[]>([])
 const status = ref('')
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
 const statusOptions = computed(() =>
   Object.entries(BOOKING_STATUS).map(([value, meta]) => ({ value, label: meta.label })),
 )
 
+/* Filter status dikirim ke server. */
 async function load() {
   loading.value = true
   error.value = ''
@@ -33,6 +37,7 @@ async function load() {
   }
 }
 
+/* Ganti filter langsung reload. */
 watch(status, load)
 onMounted(load)
 </script>
@@ -48,7 +53,7 @@ onMounted(load)
       </template>
     </PageHeader>
 
-    <LoadingState v-if="loading" />
+    <PartnerSkeleton v-if="skeleton" variant="work" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <EmptyState
       v-else-if="rows.length === 0"

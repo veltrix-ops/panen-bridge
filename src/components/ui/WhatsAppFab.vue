@@ -1,5 +1,9 @@
 <script setup lang="ts">
+/** Tombol WhatsApp melayang. */
 import { content } from '../../content/landing'
+
+// shifted: beri ruang di kanan untuk tombol kembali ke atas.
+defineProps<{ shifted?: boolean }>()
 </script>
 
 <!-- Ponsel: hanya ikon. Layar lebar: ikon dengan teks. Warna WhatsApp, agar tidak tertukar dengan tombol utama. -->
@@ -9,7 +13,8 @@ import { content } from '../../content/landing'
     target="_blank"
     rel="noopener noreferrer"
     aria-label="Hubungi Kami lewat WhatsApp"
-    class="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-40 flex h-14 min-w-14 items-center justify-center gap-2.5 rounded-full bg-[#25d366] text-white shadow-lift transition-colors duration-150 hover:bg-[#1fbe5b] md:right-6 md:border md:border-border md:bg-white md:pr-5 md:pl-2 md:text-text md:hover:bg-[#eefcf3]"
+    class="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-40 flex h-14 min-w-14 items-center justify-center gap-2.5 rounded-full bg-[#25d366] text-white shadow-lift transition-[translate,background-color] duration-300 ease-out hover:bg-[#1fbe5b] md:right-6 md:border md:border-border md:bg-white md:pr-5 md:pl-2 md:text-text md:hover:bg-[#eefcf3]"
+    :class="{ '-translate-x-[4.25rem]': shifted }"
   >
     <span class="flex size-10 items-center justify-center rounded-full bg-[#25d366] text-white">
       <svg viewBox="0 0 24 24" class="size-7" fill="currentColor" aria-hidden="true">

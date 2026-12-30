@@ -3,6 +3,7 @@ export function formatPhone(value: string): string {
   const plus = value.trim().startsWith('+')
   const digits = value.replace(/\D/g, '').slice(0, 15)
   if (!digits) return plus ? '+' : ''
+  /** potong digit sesuai ukuran grup, sisanya jadi grup terakhir */
   const groups = (text: string, sizes: number[]) => {
     const parts: string[] = []
     let rest = text

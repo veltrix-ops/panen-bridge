@@ -1,3 +1,4 @@
+<!-- Halaman PanenProof buyer: rekap kuantitas dan mutu per batch dalam satu pool. -->
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -7,22 +8,26 @@ import { formatDate, formatNumber, formatPercent } from '../../lib/format'
 import BatchDetailCard from '../../components/panenproof/BatchDetailCard.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import ProofSkeleton from '../../components/skeleton/ProofSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 
 const route = useRoute()
 const proof = ref<PanenProofDto | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
 const poolId = computed(() => String(route.params.id))
 
+/** spesifikasi mutu (object) jadi satu kalimat */
 const specification = computed(() =>
   Object.entries(proof.value?.request.qualitySpecification ?? {})
     .map(([key, value]) => `${key}: ${value}`)
     .join(', '),
 )
 
+/** ambil data proof berdasarkan ID pool di URL */
 async function load() {
   loading.value = true
   error.value = ''
@@ -43,13 +48,14 @@ onMounted(load)
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <ProofSkeleton v-if="skeleton" variant="proof" />
     <ErrorState v-else-if="error || !proof" :message="error" @retry="load" />
 
     <template v-else>
       <PageHeader title="Bukti mutu" :description="proof.request.title" />
       <p class="text-sm text-muted">Catatan operasional, bukan sertifikat resmi atau jaminan mutu independen.</p>
 
+      <!-- angka total pool -->
       <dl class="card grid grid-cols-2 gap-4 p-5 lg:grid-cols-4">
         <div>
           <dt class="text-sm text-muted">Diterima</dt>
@@ -73,6 +79,7 @@ onMounted(load)
         {{ [specification, proof.request.notes].filter(Boolean).join('. ') }}
       </p>
 
+      <!-- batch satu per satu, atau empty state -->
       <EmptyState
         v-if="proof.batches.length === 0"
         title="Belum ada batch"

@@ -1,4 +1,6 @@
+/* Design token (warna, font, radius, shadow) buat Tailwind v4; sumber tunggal tema. */
 @theme {
+  /* palet brand & status. */
   --color-primary: #166534;
   --color-primary-hover: #14532d;
   --color-primary-soft: #dcfce7;
@@ -21,14 +23,17 @@
   --color-info-soft: #dbeafe;
   --color-on-primary: #ffffff;
 
+  /* font: display buat heading, sans buat body. */
   --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
+  /* radius sudut. */
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
 
+  /* level bayangan. */
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06);
   --shadow-lift: 0 4px 12px rgb(15 23 42 / 0.08);
   --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);

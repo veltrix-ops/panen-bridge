@@ -1,3 +1,4 @@
+/* Entry point server API Node; flag --static sekalian serve hasil build frontend. */
 import 'dotenv/config'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -6,6 +7,7 @@ import { apiPort } from './env.js'
 
 const withStatic = process.argv.includes('--static')
 
+/* selain /api: kirim asset dist, sisanya fallback ke index.html (SPA routing) */
 if (withStatic) {
   const assets = serveStatic({ root: './dist' })
   const fallback = serveStatic({ path: './dist/index.html' })
@@ -23,6 +25,7 @@ try {
     console.log(`PanenBridge ${mode} berjalan di http://localhost:${info.port}`)
   })
 
+  /* error listen (mis. port bentrok) muncul async, jadi ditangkap di sini */
   server.on('error', (error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE') {
       console.error(

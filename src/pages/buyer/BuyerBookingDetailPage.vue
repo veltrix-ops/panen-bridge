@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Detail booking layanan sisi buyer (read only): mitra, biaya, jadwal, laporan. */
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import type { ServiceBookingDetailDto } from '../../../shared/dto'
@@ -6,7 +7,8 @@ import { statusMeta } from '../../../shared/status'
 import { apiFetch, ApiError } from '../../lib/http'
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DetailSkeleton from '../../components/skeleton/DetailSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import DeliveryAddressText from '../../components/ui/DeliveryAddressText.vue'
@@ -14,10 +16,12 @@ import DeliveryAddressText from '../../components/ui/DeliveryAddressText.vue'
 const route = useRoute()
 const detail = ref<ServiceBookingDetailDto | null>(null)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
 const bookingId = computed(() => String(route.params.id))
 
+// key laporan ke label yang ditampilkan.
 const REPORT_FIELDS = [
   ['workPerformed', 'Pekerjaan'],
   ['quantityHandled', 'Kuantitas (kg)'],
@@ -25,6 +29,7 @@ const REPORT_FIELDS = [
   ['notes', 'Catatan'],
 ] as const
 
+// buang field kosong.
 function reportRows(data: Record<string, unknown>) {
   return REPORT_FIELDS.map(([key, label]) => ({ label, value: data[key] })).filter(
     (row) => row.value !== null && row.value !== undefined && row.value !== '',
@@ -45,13 +50,14 @@ async function load() {
   }
 }
 
+// reload kalau pindah booking tanpa unmount.
 watch(bookingId, load)
 onMounted(load)
 </script>
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <DetailSkeleton v-if="skeleton" variant="booking" />
     <ErrorState v-else-if="error || !detail" :message="error" @retry="load" />
 
     <template v-else>
@@ -66,6 +72,7 @@ onMounted(load)
         </template>
       </PageHeader>
 
+      <!-- ringkasan booking. -->
       <div class="card divide-y divide-border text-sm">
         <div class="flex flex-wrap items-end justify-between gap-3 p-5">
           <div>
@@ -117,6 +124,7 @@ onMounted(load)
         </dl>
       </div>
 
+      <!-- daftar laporan dari mitra. -->
       <h2 class="pt-2 font-display text-lg font-bold">Laporan pekerjaan</h2>
       <p v-if="detail.reports.length === 0" class="text-sm text-muted">Belum ada laporan dari mitra.</p>
       <article v-for="report in detail.reports" :key="report.id" class="card p-4 text-sm">

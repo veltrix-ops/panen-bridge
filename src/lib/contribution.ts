@@ -1,3 +1,4 @@
+/** Tipe dan aturan tampilan kontribusi (offer) milik supplier. */
 import { statusMeta, EDITABLE_OFFER_STATUSES, type StatusTone } from '../../shared/status'
 
 export interface MyContribution {
@@ -23,12 +24,14 @@ export interface MyContribution {
   unit: string
 }
 
+/** masih boleh diubah selama belum ada batch dan request belum ditutup */
 export const canEdit = (row: MyContribution) =>
   (EDITABLE_OFFER_STATUSES as readonly string[]).includes(row.status) &&
   row.batchCount === 0 &&
   row.requestStatus !== 'closed' &&
   row.requestStatus !== 'cancelled'
 
+/** ada pengajuan perubahan yang belum diputuskan buyer */
 export const hasPendingChange = (row: MyContribution) => row.pendingQuantity !== null && canEdit(row)
 
 /** Satu status per kontribusi: perubahan yang menunggu mengalahkan status offer. */

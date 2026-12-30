@@ -1,3 +1,4 @@
+<!-- Picker alamat kirim: pilih dari buku alamat atau ketik baru. -->
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -10,7 +11,8 @@ import {
 import { apiFetch } from '../../lib/http'
 import { confirmDiscard } from '../../lib/unsaved'
 import DeliveryAddressText from '../ui/DeliveryAddressText.vue'
-import LoadingState from '../ui/LoadingState.vue'
+import AddressSkeleton from '../skeleton/AddressSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import DeliveryAddressFields from './DeliveryAddressFields.vue'
 
 const address = defineModel<Required<DeliveryAddressInput>>({ required: true })
@@ -25,11 +27,14 @@ const items = ref<SavedAddress[]>([])
 const selectedId = ref('')
 const choosing = ref(false)
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const selected = computed(() => items.value.find((item) => item.id === selectedId.value) ?? null)
 
+// Ada isian manual yang bakal hilang kalau pindah ke alamat tersimpan?
 const typedNew = () =>
   !selectedId.value && Boolean(address.value.streetAddress || address.value.provinceCode || address.value.cityName)
 
+// Ganti pilihan alamat, konfirmasi dulu kalau ada ketikan yang belum disimpan.
 async function select(item: SavedAddress | null) {
   if (typedNew() && item && !(await confirmDiscard())) return
   selectedId.value = item?.id ?? ''
@@ -38,6 +43,7 @@ async function select(item: SavedAddress | null) {
   if (item) choosing.value = false
 }
 
+// Auto-pilih alamat utama, kalau tidak ada langsung buka mode pilih.
 onMounted(async () => {
   try {
     items.value = (await apiFetch<{ data: SavedAddress[] }>('/buyer/addresses')).data
@@ -58,8 +64,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <LoadingState v-if="loading" />
+  <AddressSkeleton v-if="skeleton" />
   <div v-else-if="selected && !choosing" class="flex flex-wrap items-start justify-between gap-3 text-sm">
+    <!-- Mode ringkas: cukup tampilkan alamat terpilih -->
     <div>
       <p class="flex flex-wrap items-center gap-2 font-semibold">
         {{ selected.label }}
@@ -73,6 +80,7 @@ onMounted(async () => {
   </div>
 
   <div v-else class="space-y-4">
+    <!-- Mode pilih: list alamat tersimpan + form alamat baru -->
     <div v-if="items.length">
       <ul class="divide-y divide-border text-sm" role="radiogroup" aria-label="Alamat tersimpan">
         <li v-for="item in items" :key="item.id">

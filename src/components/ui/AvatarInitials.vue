@@ -15,6 +15,7 @@ const initials = computed(() =>
     .map((part) => part[0]?.toUpperCase())
     .join(''),
 )
+/* jumlahkan char code nama biar warnanya konsisten */
 const color = computed(
   () => COLORS[[...props.name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % COLORS.length],
 )

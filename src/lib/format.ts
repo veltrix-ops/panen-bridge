@@ -1,3 +1,4 @@
+/** Formatter angka, tanggal, dan uang gaya id-ID. */
 const numberFormatter = new Intl.NumberFormat('id-ID')
 
 export function formatNumber(value: number): string {
@@ -12,6 +13,7 @@ export function formatPercent(value: number): string {
   return `${formatNumber(value)}%`
 }
 
+/** tanggal polos YYYY-MM-DD di-parse sebagai waktu lokal biar gak geser hari */
 function parseDateValue(value: string): Date | null {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (dateOnly) {
@@ -21,6 +23,7 @@ function parseDateValue(value: string): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
+/** contoh: 5 Jan 2026; kosong jadi "-" */
 export function formatDate(value: string | null | undefined): string {
   if (!value) return '-'
   const parsed = parseDateValue(value)
@@ -32,6 +35,7 @@ export function formatDate(value: string | null | undefined): string {
   }).format(parsed)
 }
 
+/** tanggal + jam */
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '-'
   const parsed = parseDateValue(value)
@@ -58,6 +62,7 @@ export function formatAge(value: string, now = Date.now()): string {
   return formatDate(value)
 }
 
+/** Rupiah tanpa desimal (default IDR) */
 export function formatMoney(value: number | null | undefined, currency = 'IDR'): string {
   if (value === null || value === undefined) return '-'
   return new Intl.NumberFormat('id-ID', {
@@ -67,6 +72,7 @@ export function formatMoney(value: number | null | undefined, currency = 'IDR'):
   }).format(value)
 }
 
+/** harga per satuan, dengan teks pengganti kalau belum diisi */
 export function formatOfferPrice(
   value: number | null | undefined,
   unit: string,

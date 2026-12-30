@@ -1,4 +1,4 @@
-# PanenBridge â€” MVP Implementation Roadmap
+# PanenBridge — MVP Implementation Roadmap
 
 > **Dokumen kerja untuk implementa  si MVP dan kolaborasi tim**
 >
@@ -50,7 +50,7 @@ Fokusnya bukan membangun seluruh platform produksi, melainkan menghasilkan demo 
 
 1. Mempertahankan landing page Vue yang sudah dibuat.
 2. Menambahkan area aplikasi/dashboard ke proyek yang sama.
-3. Memperlihatkan alur utama Buyer â†’ Supplier â†’ PanenPool â†’ PanenProof.
+3. Memperlihatkan alur utama Buyer → Supplier → PanenPool → PanenProof.
 4. Memperlihatkan alur dasar PanenPartner untuk mencari dan memilih penyedia layanan.
 5. Memiliki interaksi yang dapat didemokan dengan data contoh yang konsisten.
 6. Dapat dikerjakan bertahap, diuji, dan dibagi ke beberapa anggota tim.
@@ -179,10 +179,10 @@ Tiga modul utama:
 
 Gunakan empat role dari spesifikasi produk:
 
-1. **Buyer** â€” membuat RFQ, mengevaluasi kontribusi supplier, melihat PanenPool dan PanenProof, serta memilih service provider.
-2. **Supplier** â€” mencari RFQ, mengirim penawaran jumlah pasokan, mengonfirmasi komitmen, dan melihat batch miliknya.
-3. **Service Provider** â€” bersifat **opsional**: menampilkan layanan, menerima permintaan/penugasan layanan dari request Buyer, mengirim quotation, dan memperbarui status booking. Service Provider bukan perantara wajib dalam transaksi.
-4. **Admin** â€” cukup sebagai akun demo/akses pengelolaan dasar jika waktu memungkinkan. Admin bukan fokus alur demo utama.
+1. **Buyer** — membuat RFQ, mengevaluasi kontribusi supplier, melihat PanenPool dan PanenProof, serta memilih service provider.
+2. **Supplier** — mencari RFQ, mengirim penawaran jumlah pasokan, mengonfirmasi komitmen, dan melihat batch miliknya.
+3. **Service Provider** — bersifat **opsional**: menampilkan layanan, menerima permintaan/penugasan layanan dari request Buyer, mengirim quotation, dan memperbarui status booking. Service Provider bukan perantara wajib dalam transaksi.
+4. **Admin** — cukup sebagai akun demo/akses pengelolaan dasar jika waktu memungkinkan. Admin bukan fokus alur demo utama.
 
 Tidak perlu membuat role baru untuk QC Inspector atau Hub Operator. Aktivitas QC dan collection hub direpresentasikan sebagai bagian dari pekerjaan Service Provider.
 
@@ -278,7 +278,7 @@ Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan a
 
 # 4. Batasan Fitur MVP
 
-## 4.1 P0 â€” Wajib selesai
+## 4.1 P0 — Wajib selesai
 
 ### Public website
 
@@ -370,7 +370,7 @@ Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan a
 - [x] (v1.2) Seed transaksi tertutup `completed` dan `cancelled` beserta rating demo tersedia.
 - [x] (v1.2) Minimal satu counterparty demo belum memiliki rating untuk menunjukkan sifat opsional.
 
-## 4.2 P1 â€” Dikerjakan hanya jika P0 stabil
+## 4.2 P1 — Dikerjakan hanya jika P0 stabil
 
 - [x] Admin dashboard sederhana (ringkasan user/RFQ/pool/aktivitas; fitur P1 lain belum).
 - [ ] Verifikasi akun.
@@ -382,7 +382,7 @@ Nama perusahaan mengikuti akun demo yang benar-benar ada di database. Tambahan a
 - [ ] Pengelolaan lokasi provider lebih lengkap.
 - [ ] Bilingual Indonesia/English.
 
-## 4.3 P2 â€” Tidak dikerjakan untuk MVP kompetisi
+## 4.3 P2 — Tidak dikerjakan untuk MVP kompetisi
 
 - Payment gateway/escrow.
 - Integrasi logistik nyata.
@@ -488,7 +488,7 @@ Profil admin (`/app/profile/:idAdmin`) harus mengembalikan 404. Pengunjung tanpa
 
 > **Cara tracking:** centang task hanya setelah perubahan sudah masuk ke repository, dapat dijalankan, dan lolos pemeriksaan yang relevan. Jangan menandai task selesai hanya karena desainnya sudah dibuat.
 
-## Phase 0 â€” Audit dan pengamanan codebase
+## Phase 0 — Audit dan pengamanan codebase
 
 **Tujuan:** memahami proyek Vue yang sudah ada dan memastikan landing page aman sebelum penambahan fitur.
 
@@ -520,7 +520,7 @@ Profil admin (`/app/profile/:idAdmin`) harus mengembalikan 404. Pengunjung tanpa
 
 ---
 
-## Phase 1 â€” App foundation dan dashboard shell
+## Phase 1 — App foundation dan dashboard shell
 
 **Tujuan:** menambahkan kerangka dashboard tanpa mengganggu public website.
 
@@ -551,7 +551,7 @@ Dashboard shell yang dapat dibuka melalui route aplikasi, dengan layout publik d
 
 ---
 
-## Phase 2 â€” Demo login dan role switching
+## Phase 2 — Demo login dan role switching
 
 **Tujuan:** juri dapat mencoba aplikasi sebagai beberapa role tanpa membutuhkan sistem akun produksi.
 
@@ -581,7 +581,7 @@ Juri dapat berpindah role dan membuka dashboard masing-masing.
 
 ---
 
-## Phase 3 â€” Data demo terpusat dan konsisten
+## Phase 3 — Data demo terpusat dan konsisten
 
 **Tujuan:** semua dashboard menggunakan sumber data yang sama, bukan angka hardcoded yang berbeda-beda di setiap halaman.
 
@@ -623,7 +623,7 @@ Satu dataset demo PanenBridge yang konsisten untuk seluruh role, termasuk data w
 
 ---
 
-## Phase 4 â€” PanenPool: alur Buyer dan Supplier
+## Phase 4 — PanenPool: alur Buyer dan Supplier
 
 **Tujuan:** menyelesaikan alur bisnis utama dari Buyer membuat kebutuhan sampai Supplier mengajukan kontribusi dan Buyer menyetujuinya.
 
@@ -725,7 +725,7 @@ Buyer dapat membuat RFQ (dengan minimum quantity, wilayah target, dan pilihan Se
 
 ---
 
-## Phase 4.5 â€” Group Chat Buyer-Supplier dan Chat Pribadi
+## Phase 4.5 — Group Chat Buyer-Supplier dan Chat Pribadi
 
 **Tujuan:** memisahkan Chat Grup dan Chat Pribadi, mendukung grup terkait request maupun grup bebas dari profil, serta menyediakan DM bebas antar pengguna non-admin tanpa mengubah alur transaksi lain.
 
@@ -830,7 +830,7 @@ Chat Grup/Pribadi terpisah; group dapat terhubung ke request atau dibuat bebas d
 
 ---
 
-## Phase 5 â€” PanenProof: batch dan pemeriksaan kualitas
+## Phase 5 — PanenProof: batch dan pemeriksaan kualitas
 
 **Tujuan:** memperlihatkan bahwa pasokan gabungan tetap dapat ditelusuri per supplier/batch.
 
@@ -864,7 +864,7 @@ Buyer dapat melihat hasil QC total dan detail per batch; Supplier dapat melihat 
 
 ---
 
-## Phase 6 â€” PanenPartner: direktori dan booking sederhana
+## Phase 6 — PanenPartner: direktori dan booking sederhana
 
 **Tujuan:** Buyer dapat menemukan penyedia layanan dan membuat permintaan layanan sederhana.
 
@@ -1126,7 +1126,7 @@ Pembagian berikut fleksibel. Sesuaikan dengan jumlah anggota dan kemampuan tim.
 
 | Area | Tanggung jawab | Contoh pekerjaan |
 |---|---|---|
-| Integrator / Core | Audit, routing, layout, shared components, integrasi | Phase 0â€“1, review PR, build |
+| Integrator / Core | Audit, routing, layout, shared components, integrasi | Phase 0–1, review PR, build |
 | Buyer flow | Halaman dan interaksi Buyer | Dashboard, RFQ, accept/reject, PanenPool |
 | Supplier flow | Halaman dan interaksi Supplier | Find Requests, submit offer, contributions |
 | Proof & Partner flow | PanenProof dan PanenPartner | Batch/QC, provider directory, quotation, booking |
@@ -1557,7 +1557,7 @@ Setelah coding, laporkan:
 
 Phase 4.5 adalah fase sisipan v1.1 dan Phase 6.5 adalah fase sisipan v1.2. Penomoran fase 0-8 yang sudah ada tidak diubah agar referensi pekerjaan lama tetap valid.
 
-**Saran eksekusi:** selesaikan satu alur vertikal yang bisa didemokan sebelum memperluas halaman. Contohnya: Buyer membuat RFQ â†’ Supplier mengirim offer â†’ Buyer menerima offer â†’ PanenPool memperbarui progress. Setelah alur ini stabil, lanjutkan ke PanenProof dan PanenPartner.
+**Saran eksekusi:** selesaikan satu alur vertikal yang bisa didemokan sebelum memperluas halaman. Contohnya: Buyer membuat RFQ → Supplier mengirim offer → Buyer menerima offer → PanenPool memperbarui progress. Setelah alur ini stabil, lanjutkan ke PanenProof dan PanenPartner.
 
 ---
 

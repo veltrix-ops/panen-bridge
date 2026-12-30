@@ -1,3 +1,4 @@
+/** Helper kecil bareng-bareng buat route. */
 import type { Context, Env } from 'hono'
 
 /** Stub jujur untuk endpoint yang baru berupa template fase MVP. */

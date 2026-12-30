@@ -1,9 +1,12 @@
+// Logic daftar kerja Mitra Layanan: gabung service request dan penugasan jadi satu list.
 import type { ProviderAssignmentDto, ServiceRequestSummaryDto } from '../../shared/dto'
 import { statusMeta, type StatusMeta } from '../../shared/status'
 import { apiFetch } from './http'
 
+/** Posisi pekerjaan dari kacamata Mitra. */
 export type WorkStage = 'action' | 'waiting' | 'booked' | 'closed'
 
+/** Satu baris pekerjaan yang siap dirender di UI. */
 export interface WorkItem {
   key: string
   to: string
@@ -20,6 +23,7 @@ export interface WorkItem {
   currency: string
 }
 
+// Status RFQ yang dianggap sudah tutup.
 const CLOSED_REQUEST = ['closed', 'cancelled']
 
 /** Satu status per pekerjaan: tahap paling jauh yang sudah dicapai Mitra Layanan. */
@@ -59,6 +63,7 @@ export function buildWorkItems(
     price: row.myQuotation?.price ?? null,
     currency: row.myQuotation?.currency ?? 'IDR',
   }))
+    // Penugasan aktif yang belum punya service request ikut ditambahkan.
   for (const row of assignments) {
     if (row.status !== 'assigned' && row.status !== 'accepted') continue
     if (requests.some((item) => item.requestId === row.requestId && item.serviceType === row.serviceType)) continue
@@ -82,6 +87,7 @@ export function buildWorkItems(
   return items
 }
 
+/** Fetch dua endpoint paralel lalu gabungkan. */
 export async function fetchWorkItems(): Promise<WorkItem[]> {
   const [requests, assignments] = await Promise.all([
     apiFetch<{ data: ServiceRequestSummaryDto[] }>('/service-requests'),

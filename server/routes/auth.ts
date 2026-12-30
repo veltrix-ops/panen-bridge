@@ -1,3 +1,4 @@
+// Endpoint auth: login, logout, dan cek siapa user yang sedang login. Sesi disimpan di cookie.
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
@@ -16,6 +17,7 @@ export const authRoutes = new Hono<AppEnv>()
 
 authRoutes.post(
   '/auth/login',
+    // Error zod diratakan jadi satu pesan per field biar gampang ditempel di form.
   zValidator('json', loginSchema, (result, c) => {
     if (!result.success) {
       const fields: Record<string, string> = {}
@@ -30,6 +32,7 @@ authRoutes.post(
     }
   }),
   async (c) => {
+        // Rate limit per IP (header dari proxy), fallback 'local' saat dev.
     const clientKey = c.req.header('x-forwarded-for') ?? 'local'
     if (!checkRateLimit(`login:${clientKey}`)) {
       return c.json(
@@ -46,6 +49,7 @@ authRoutes.post(
       .limit(1)
     const user = rows[0]
 
+        // Akun tidak ada, suspended, atau password salah dibalas sama persis supaya email tidak bisa ditebak.
     const passwordOk = user ? await verifyPassword(user.passwordHash, password) : false
 
     if (!user || user.accountStatus !== 'active' || !passwordOk) {
@@ -57,6 +61,7 @@ authRoutes.post(
     }
 
     const { token, expiresAt } = await createSession(user.id)
+        // httpOnly = tidak bisa dibaca JS. secure hanya di production (bisa dimatikan via COOKIE_SECURE).
     setCookie(c, sessionCookieName(), token, {
       httpOnly: true,
       sameSite: 'Lax',
@@ -71,6 +76,7 @@ authRoutes.post(
   },
 )
 
+// Logout: hapus sesi di DB sekalian cookie-nya.
 authRoutes.post('/auth/logout', async (c) => {
   const token = getCookie(c, sessionCookieName())
   if (token) await deleteSession(token)
@@ -78,4 +84,5 @@ authRoutes.post('/auth/logout', async (c) => {
   return c.json({ ok: true })
 })
 
+// Dipakai frontend untuk restore sesi saat reload.
 authRoutes.get('/me', requireAuth, (c) => c.json({ user: c.get('user') }))

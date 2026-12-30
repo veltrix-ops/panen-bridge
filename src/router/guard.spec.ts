@@ -1,8 +1,10 @@
+/** Test navigation guard: redirect login, 403 salah role, dan akses publik. fetch di-mock. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from './index'
 
+// bikin Response palsu pengganti jawaban API
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -15,6 +17,7 @@ const unauthorized = () =>
 
 let testRouter: ReturnType<typeof createAppRouter>
 
+// router dan Pinia baru tiap test biar sesi nggak bocor antar test
 beforeEach(() => {
   setActivePinia(createPinia())
   testRouter = createAppRouter(createMemoryHistory())

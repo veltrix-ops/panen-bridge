@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Dashboard pemasok: statistik, to-do, peluang, agenda, kontribusi terbaru. */
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { PendingReviewDto, SupplyBatchDetailDto } from '../../../shared/dto'
@@ -8,7 +9,8 @@ import { daysUntil } from '../../lib/deadline'
 import { contributionStatus, hasPendingChange, type MyContribution } from '../../lib/contribution'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import DashboardSkeleton from '../../components/skeleton/DashboardSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import ScheduleCalendar from '../../components/ui/ScheduleCalendar.vue'
@@ -30,8 +32,10 @@ const offers = ref<MyContribution[]>([])
 const batches = ref<SupplyBatchDetailDto[]>([])
 const reviews = ref<PendingReviewDto[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 
+// status kontribusi yang masih berjalan.
 const LIVE = ['submitted', 'pending_approval', 'accepted', 'committed', 'harvesting', 'ready_for_pickup', 'partially_received']
 const active = computed(() => offers.value.filter((row) => LIVE.includes(row.status)))
 const committed = computed(() => offers.value.reduce((total, row) => total + row.committedQuantity, 0))
@@ -43,6 +47,7 @@ const opportunities = computed(() => {
     .sort((a, b) => a.deadline.localeCompare(b.deadline))
 })
 
+// event kalender: tenggat request + jadwal pasokan.
 const agenda = computed(() =>
   scheduleEvents([
     ...opportunities.value.map((row) => ({
@@ -61,6 +66,7 @@ const agenda = computed(() =>
   ]),
 )
 
+// kartu angka di atas.
 const stats = computed(() => [
   { label: 'Permintaan terbuka', value: formatNumber(opportunities.value.length), to: '/app/supplier/requests' },
   { label: 'Kontribusi aktif', value: formatNumber(active.value.length), to: '/app/supplier/contributions' },
@@ -97,6 +103,7 @@ const todos = computed(() => [
   })),
 ])
 
+// empat API ditembak paralel.
 async function load() {
   loading.value = true
   error.value = ''
@@ -128,9 +135,10 @@ onMounted(load)
       </template>
     </PageHeader>
 
-    <LoadingState v-if="loading" />
+    <DashboardSkeleton v-if="skeleton" variant="supplier" />
     <ErrorState v-else-if="error" :message="error" @retry="load" />
     <template v-else>
+      <!-- kartu statistik. -->
       <ul class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <li v-for="stat in stats" :key="stat.label">
           <RouterLink :to="stat.to" class="card block p-4 transition-colors hover:border-primary active:bg-surface-muted">
@@ -140,6 +148,7 @@ onMounted(load)
         </li>
       </ul>
 
+      <!-- antrian tindakan, merah = urgent. -->
       <div v-if="todos.length" class="space-y-2">
         <h2 class="font-display text-lg font-bold">Perlu tindakan Anda</h2>
         <ul class="grid gap-3 md:grid-cols-2">
@@ -162,6 +171,7 @@ onMounted(load)
         </ul>
       </div>
 
+      <!-- dua kolom: peluang di kiri, kalender & kontribusi di kanan. -->
       <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div class="min-w-0 space-y-3">
           <h2 class="font-display text-lg font-bold">Peluang untuk Anda</h2>

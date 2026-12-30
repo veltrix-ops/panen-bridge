@@ -1,3 +1,4 @@
+// Unit test validasi form gabung di landing dan format email.
 import { describe, expect, it } from 'vitest'
 import {
   emptyJoinForm,
@@ -7,6 +8,7 @@ import {
   type JoinFormInput,
 } from './validateForm'
 
+// Baseline input valid, tiap test tinggal override field yang mau dirusak.
 const validInput: JoinFormInput = {
   name: 'Sari',
   organisation: 'Koperasi Tani Makmur',

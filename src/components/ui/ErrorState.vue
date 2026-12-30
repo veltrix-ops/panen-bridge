@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Kotak error standar dengan tombol coba lagi (emit retry). */
 withDefaults(defineProps<{ title?: string; message: string }>(), { title: 'Data gagal dimuat' })
 const emit = defineEmits<{ retry: [] }>()
 </script>

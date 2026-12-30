@@ -5,6 +5,7 @@ import type { Role } from '../../../shared/roles'
 
 const props = defineProps<{ role?: Role | null }>()
 
+// Peran tanpa entry (atau belum login) pakai logo PanenBridge.
 const PRODUCT_LOGOS: Partial<Record<Role, { file: string; name: string; width: number }>> = {
   buyer: { file: 'logo-panenpool', name: 'PanenPool', width: 133 },
   supplier: { file: 'logo-panenproof', name: 'PanenProof', width: 141 },

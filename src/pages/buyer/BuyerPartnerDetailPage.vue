@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Detail mitra layanan + form minta harga untuk salah satu permintaan buyer. */
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import type { ProviderDetailDto, ServiceRequestDetailDto } from '../../../shared/dto'
@@ -7,7 +8,8 @@ import { formatDate, formatMoney, formatNumber } from '../../lib/format'
 import AppAlert from '../../components/ui/AppAlert.vue'
 import ConfirmDialog from '../../components/ui/ConfirmDialog.vue'
 import ErrorState from '../../components/ui/ErrorState.vue'
-import LoadingState from '../../components/ui/LoadingState.vue'
+import PartnerSkeleton from '../../components/skeleton/PartnerSkeleton.vue'
+import { useSkeleton } from '../../lib/useSkeleton'
 import AvatarInitials from '../../components/ui/AvatarInitials.vue'
 import VerifiedIcon from '../../components/ui/VerifiedIcon.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
@@ -33,6 +35,7 @@ const route = useRoute()
 const provider = ref<ProviderDetailDto | null>(null)
 const buyerPools = ref<BuyerRequestOption[]>([])
 const loading = ref(true)
+const skeleton = useSkeleton(loading)
 const error = ref('')
 const submitError = ref('')
 const submitting = ref(false)
@@ -52,17 +55,20 @@ const providerId = computed(() => String(route.params.id))
 const selectedOffering = computed(
   () => provider.value?.offerings.find((offering) => offering.id === selectedOfferingId.value) ?? null,
 )
+/* cuma request yang sudah punya pool yang bisa dipilih */
 const poolOptions = computed(() => buyerPools.value.filter((row) => Boolean(row.poolId)))
 const selectedPool = computed(
   () => poolOptions.value.find((pool) => pool.poolId === form.value.panenPoolId) ?? null,
 )
 
+/* lokasi default dari lokasi mitra, fallback ke area jangkauan */
 function defaultLocation(): string {
   const location = provider.value?.locations[0]
   if (location) return [location.city, location.province].filter(Boolean).join(', ')
   return provider.value?.coverageAreas[0] ?? ''
 }
 
+/* load mitra + request buyer, sekalian prefill form */
 async function load() {
   loading.value = true
   error.value = ''
@@ -87,11 +93,13 @@ async function load() {
   }
 }
 
+/* pilih layanan lalu scroll ke form */
 function selectOffering(offeringId: string) {
   selectedOfferingId.value = offeringId
   serviceFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+/* kirim permintaan harga setelah dikonfirmasi */
 async function submitRequest() {
   if (!provider.value || !selectedOffering.value) return
   confirming.value = false
@@ -128,6 +136,7 @@ function startAnother() {
   submitError.value = ''
 }
 
+/* ganti mitra di route yang sama: reset state lalu load ulang */
 watch(providerId, () => {
   created.value = null
   selectedOfferingId.value = ''
@@ -136,6 +145,7 @@ watch(providerId, () => {
 })
 onMounted(load)
 
+/* prefill otomatis tidak dihitung sebagai isian user */
 useUnsavedGuard(
   () =>
     !created.value &&
@@ -149,7 +159,7 @@ useUnsavedGuard(
 
 <template>
   <section class="space-y-4">
-    <LoadingState v-if="loading" />
+    <PartnerSkeleton v-if="skeleton" variant="detail" />
     <ErrorState v-else-if="error || !provider" :message="error" @retry="load" />
 
     <template v-else>
@@ -167,6 +177,7 @@ useUnsavedGuard(
       </div>
       <p v-if="provider.description" class="max-w-2xl text-sm text-muted-strong">{{ provider.description }}</p>
 
+      <!-- kiri info layanan, kanan form -->
       <div class="grid items-start gap-4 lg:grid-cols-[1fr_22rem]">
         <div class="space-y-3">
           <EmptyState v-if="provider.offerings.length === 0" title="Belum ada layanan aktif" />
@@ -209,6 +220,7 @@ useUnsavedGuard(
             </button>
           </article>
 
+          <!-- kontak (kalau boleh dilihat) dan lokasi -->
           <dl class="card divide-y divide-border text-sm">
             <div v-if="provider.contactVisible" class="p-4">
               <dt class="text-muted">Kontak</dt>
@@ -224,6 +236,7 @@ useUnsavedGuard(
           </dl>
         </div>
 
+        <!-- panel form: sukses, belum punya request, atau form -->
         <div ref="serviceFormRef" class="card p-4 lg:sticky lg:top-4">
           <div v-if="created" class="space-y-3">
             <h2 class="font-display text-base font-bold">Permintaan terkirim</h2>

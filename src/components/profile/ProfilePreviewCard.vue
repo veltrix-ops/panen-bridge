@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Preview profil ringkas: nama, centang verifikasi, rating. */
 import { RouterLink } from 'vue-router'
 import type { ProfilePreviewDto } from '../../../shared/dto'
 import RatingSummary from '../rating/RatingSummary.vue'

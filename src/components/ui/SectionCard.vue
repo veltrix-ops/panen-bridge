@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Card section serbaguna: header, slot actions, isi, dan footer. */
 withDefaults(
   defineProps<{
     title?: string
@@ -24,6 +25,7 @@ withDefaults(
       padding === 'md' ? 'p-4 md:p-5' : padding === 'sm' ? 'p-3.5' : '',
     ]"
   >
+    <!-- header cuma muncul kalau ada judul, deskripsi, atau actions -->
     <header
       v-if="title || description || $slots.actions"
       class="flex flex-wrap items-start justify-between gap-3"
@@ -39,6 +41,7 @@ withDefaults(
         <slot name="actions" />
       </div>
     </header>
+    <!-- jarak isi menyesuaikan ada/tidaknya header -->
     <div :class="title || description || $slots.actions ? (padding === 'none' ? 'p-4 md:p-5' : 'mt-3') : ''">
       <slot />
     </div>

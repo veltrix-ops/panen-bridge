@@ -1,3 +1,4 @@
+/** Sanity check data seed demo: jumlah record, konsistensi angka, relasi, dan status transaksi tertutup. */
 import 'dotenv/config'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { db, pool } from '../server/db/client'
@@ -26,12 +27,14 @@ const DEMO_BUYER_USER_ID = '11111111-1111-4111-8111-111111111101'
 const DEMO_BUYER_EMAIL = 'buyer@demo.panenbridge.id'
 const DEMO_SUPPLIER_EMAIL = 'tani.makmur@demo.panenbridge.id'
 
+// Kumpulin semua hasil cek dulu, baru dilaporkan di akhir.
 const results: { label: string; ok: boolean; detail: string }[] = []
 
 function check(label: string, condition: boolean, detail = ''): void {
   results.push({ label, ok: condition, detail })
 }
 
+// Banding via JSON.stringify, cukup buat array/object sederhana.
 function equals(label: string, actual: unknown, expected: unknown): void {
   const ok = JSON.stringify(actual) === JSON.stringify(expected)
   results.push({
@@ -41,6 +44,7 @@ function equals(label: string, actual: unknown, expected: unknown): void {
   })
 }
 
+// Pakai repository yang sama dengan halaman admin, jadi ikut ke-tes.
 const overview = await getDemoOverview()
 const summary = overview.summary
 
@@ -119,6 +123,7 @@ if (summary) {
   )
 }
 
+// Request demo utama: minimum offer, status, dan wilayah target.
 const requestRows = await db
   .select({
     targetQuantity: buyerRequests.targetQuantity,
@@ -150,6 +155,7 @@ if (demoRequest) {
   )
 }
 
+// Referensi wilayah: hierarki provinsi > kabupaten > kecamatan harus nyambung.
 const regionRows = await db
   .select({
     code: regions.code,
@@ -171,6 +177,7 @@ equals('kecamatan demo', district?.name, 'Kecamatan Depok')
 check('kabupaten demo berada di provinsi demo', regency?.parentCode === '34')
 check('kecamatan demo berada di kabupaten demo', district?.parentCode === '3404')
 
+// Penugasan layanan harus ke akun provider yang punya offering aktif.
 const assignmentRows = await db
   .select({
     serviceType: requestServiceAssignments.serviceType,
@@ -224,6 +231,7 @@ equals(
   'CV Logistik Tani',
 )
 
+// Provider tambahan (logistik & pengering).
 const newProviderRows = await db
   .select({
     email: users.email,
@@ -265,6 +273,7 @@ equals('kategori layanan baru tersedia', newCategoryRows.map((row) => row.servic
   'Transportasi & Logistik',
 ])
 
+// Group chat demo: relasi, anggota, dan pesan.
 const chatRows = await db
   .select({
     id: groupChats.id,
@@ -327,6 +336,7 @@ check(
   new Set(messageRows.map((message) => message.senderUserId)).size === 2,
 )
 
+// Satu pool masih jalan, dua sudah ditutup (selesai & batal).
 const poolRows = await db
   .select({
     id: panenPools.id,
@@ -361,6 +371,7 @@ check(
     .every((booking) => booking.closedAt !== null),
 )
 
+// Aturan rating: bukan diri sendiri, nempel ke tepat satu aktivitas, skor 1-5.
 const ratingRows = await db
   .select({
     id: ratings.id,
@@ -425,6 +436,7 @@ const acceptedReportRows = await db
   .where(eq(serviceReports.status, 'accepted'))
 equals('laporan layanan diterima', acceptedReportRows.length, 2)
 
+// Cetak laporan, set exit code, lalu tutup koneksi DB.
 const failed = results.filter((result) => !result.ok)
 
 for (const result of results) {

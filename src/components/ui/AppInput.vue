@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Input form dengan label, hint/error yang nyambung ke ARIA, dan toggle lihat password. */
 import { computed, ref } from 'vue'
 import { Eye, EyeOff } from '@lucide/vue'
 
@@ -27,12 +28,14 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
+// error menang atas hint buat aria-describedby
 const describedBy = computed(() => {
   if (props.error) return `${props.id}-error`
   if (props.hint) return `${props.id}-hint`
   return undefined
 })
 
+// khusus type password
 const revealed = ref(false)
 
 function onInput(event: Event) {
@@ -59,6 +62,7 @@ function onInput(event: Event) {
       :class="[error ? 'border-danger' : 'border-border', type === 'password' ? 'pr-12' : '']"
       @input="onInput"
     />
+    <!-- tombol mata, muncul hanya di field password -->
     <button
       v-if="type === 'password'"
       type="button"

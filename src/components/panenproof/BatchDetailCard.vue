@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Kartu detail satu batch PanenProof: supplier, angka mutu, inspeksi, dan foto bukti. */
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { SupplyBatchDetailDto } from '../../../shared/dto'
@@ -10,6 +11,7 @@ import RatingSummary from '../rating/RatingSummary.vue'
 
 const props = defineProps<{ batch: SupplyBatchDetailDto; hideTitle?: boolean }>()
 
+/* Gabung foto penerimaan dan foto inspeksi jadi satu galeri. */
 const photos = computed(() => [
   ...(props.batch.photos ?? []).map((src) => ({ src, label: 'Foto penerimaan batch' })),
   ...(props.batch.inspectionPhotos ?? []).map((src) => ({ src, label: 'Foto hasil inspeksi' })),
@@ -20,6 +22,7 @@ const snapshotEntries = computed(() => Object.entries(props.batch.standardSnapsh
 
 <template>
   <article class="card p-4 md:p-5">
+    <!-- Header: kode batch, pemasok, status. -->
     <header class="flex flex-wrap items-center justify-between gap-3">
       <div v-if="!hideTitle" class="flex items-center gap-2">
         <h3 class="font-display text-lg font-bold">Batch {{ batch.code }}</h3>
@@ -42,6 +45,7 @@ const snapshotEntries = computed(() => Object.entries(props.batch.standardSnapsh
       </div>
     </header>
 
+    <!-- Empat angka utama batch. -->
     <dl class="mt-4 grid grid-cols-2 gap-4 border-t border-border pt-4 text-sm lg:grid-cols-4">
       <div>
         <dt class="text-muted">Diterima {{ formatDate(batch.receivedAt) }}</dt>
@@ -67,6 +71,7 @@ const snapshotEntries = computed(() => Object.entries(props.batch.standardSnapsh
       </div>
     </dl>
 
+    <!-- Info inspeksi terakhir dan pemeriksanya. -->
     <section class="mt-4 border-t border-border pt-4 text-sm">
       <h4 class="font-display text-base font-bold">Hasil pemeriksaan</h4>
       <dl class="mt-3 grid gap-4 sm:grid-cols-3">
@@ -106,6 +111,7 @@ const snapshotEntries = computed(() => Object.entries(props.batch.standardSnapsh
       </div>
     </section>
 
+    <!-- Catatan plus snapshot standar mutu yang berlaku saat diperiksa. -->
     <section class="mt-4 border-t border-border pt-4 text-sm">
       <h4 class="font-display text-base font-bold">Catatan dan standar acuan</h4>
       <p class="mt-2" :class="batch.notes ? '' : 'text-muted'">{{ batch.notes || 'Belum ada catatan inspeksi.' }}</p>
@@ -125,6 +131,7 @@ const snapshotEntries = computed(() => Object.entries(props.batch.standardSnapsh
       </dl>
     </section>
 
+    <!-- Galeri foto bukti. -->
     <div class="mt-4">
       <p class="text-sm font-semibold">
         Foto bukti
@@ -146,6 +153,7 @@ const snapshotEntries = computed(() => Object.entries(props.batch.standardSnapsh
       <p v-else class="mt-1 text-sm text-muted">Belum ada foto.</p>
     </div>
 
+    <!-- Riwayat inspeksi cuma muncul kalau pernah dicek ulang. -->
     <details
       v-if="batch.inspections.length > 1"
       class="mt-4 border-t border-border pt-3 text-sm"

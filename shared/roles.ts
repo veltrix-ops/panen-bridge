@@ -1,3 +1,4 @@
+/** Definisi role, label UI, landing page per role, dan akun demo. Dipakai server dan client. */
 export type Role = 'buyer' | 'supplier' | 'service_provider' | 'admin'
 
 export interface SessionUser {
@@ -7,6 +8,7 @@ export interface SessionUser {
   role: Role
 }
 
+/* Label role yang tampil di UI. */
 export const ROLE_LABELS: Record<Role, string> = {
   buyer: 'Pembeli',
   supplier: 'Pemasok',
@@ -14,6 +16,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Admin',
 }
 
+/* Redirect tujuan setelah login. */
 export const ROLE_HOME: Record<Role, string> = {
   buyer: '/app/buyer',
   supplier: '/app/supplier',

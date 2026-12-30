@@ -1,3 +1,4 @@
+/** Unit test aturan transisi status di workflow.ts. */
 import { describe, expect, it } from 'vitest'
 import {
   canClosePool,
@@ -10,6 +11,7 @@ import {
   providerBookingTargets,
 } from './workflow.js'
 
+// mitra cuma boleh pindah status sesuai jalur.
 describe('booking workflow', () => {
   it('validates known booking statuses', () => {
     expect(isBookingStatus('scheduled')).toBe(true)
@@ -37,6 +39,7 @@ describe('booking workflow', () => {
   })
 })
 
+// kapan penawaran masih bisa dikirim.
 describe('quotation workflow', () => {
   it('allows quotations only while request is requested or quoted', () => {
     expect(canSubmitQuotationForStatus('requested')).toBe(true)
@@ -47,6 +50,7 @@ describe('quotation workflow', () => {
   })
 })
 
+// status final dan kapan pool boleh ditutup.
 describe('closed transaction workflow', () => {
   it('recognizes terminal pool and booking statuses', () => {
     expect(isTerminalPoolStatus('completed')).toBe(true)
@@ -69,6 +73,7 @@ describe('closed transaction workflow', () => {
   })
 })
 
+// laporan cuma buat booking yang masih aktif.
 describe('service report workflow', () => {
   it('allows reports on active bookings', () => {
     expect(canSubmitReportForStatus('scheduled')).toBe(true)

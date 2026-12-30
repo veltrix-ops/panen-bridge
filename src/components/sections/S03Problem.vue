@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/* Section landing "masalah": tiga kartu bernomor, teks dari content/landing. */
 import { content } from '../../content/landing'
 import AppContainer from '../ui/AppContainer.vue'
 import SectionHeading from '../ui/SectionHeading.vue'

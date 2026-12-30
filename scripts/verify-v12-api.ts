@@ -1,8 +1,10 @@
+/** Smoke test API v1.2 (history, profile, rating) ke server yang lagi jalan dengan data seed. Pakai --mutate kalau mau ikut nulis data. */
 import 'dotenv/config'
 
 const baseUrl = (process.env.API_BASE_URL ?? 'http://localhost:8787').replace(/\/$/, '')
 const mutate = process.argv.includes('--mutate')
 
+/* Hasil dikumpulin dulu, baru di-print di akhir biar satu fail nggak nge-stop yang lain. */
 const results: { label: string; ok: boolean; detail: string }[] = []
 
 function check(label: string, ok: boolean, detail = ''): void {
@@ -18,6 +20,7 @@ function equals(label: string, actual: unknown, expected: unknown): void {
   })
 }
 
+/* Bentuk respons yang dibutuhin test: status, body, dan cookie session. */
 interface ApiResponse {
   status: number
   body: any
@@ -33,6 +36,7 @@ async function request(
   if (options.cookie) headers.Cookie = options.cookie
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
 
+  /* Cookie dioper manual karena fetch di Node nggak punya cookie jar. */
   const response = await fetch(`${baseUrl}/api${path}`, {
     method,
     headers,
@@ -45,6 +49,7 @@ async function request(
   } catch {
     body = text
   }
+  /* getSetCookie belum tentu ada di semua versi Node, jadi ada fallback. */
   const rawCookies =
     typeof (response.headers as any).getSetCookie === 'function'
       ? (response.headers as any).getSetCookie()
@@ -53,6 +58,7 @@ async function request(
   return { status: response.status, body, cookie }
 }
 
+/* Semua akun demo pakai password yang sama dari seed. */
 async function login(email: string): Promise<string> {
   const response = await request('POST', '/auth/login', {
     body: { email, password: 'Demo1234!' },
@@ -63,6 +69,7 @@ async function login(email: string): Promise<string> {
   return response.cookie
 }
 
+/* ID tetap dari seed.sql, kalau seed berubah ini ikut diupdate. */
 const ADMIN_USER_ID = '11111111-1111-4111-8111-111111111107'
 const SUPPLIER_A_USER_ID = '11111111-1111-4111-8111-111111111102'
 const UNRELATED_PROVIDER_USER_ID = '11111111-1111-4111-8111-111111111109'
@@ -72,6 +79,7 @@ const CANCELLED_OFFER_ID = '66666666-6666-4666-8666-666666666606'
 const MAIN_POOL_OFFER_ID = '66666666-6666-4666-8666-666666666601'
 const UNRATED_BOOKING_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccc03'
 
+/* Tanpa login harus mentok 401. */
 const anonHistory = await request('GET', '/history')
 equals('401 riwayat tanpa login', anonHistory.status, 401)
 const anonProfile = await request('GET', '/profiles/me')
@@ -85,6 +93,7 @@ const supplierB = await login('sejahtera@demo.panenbridge.id')
 const provider = await login('qc@demo.panenbridge.id')
 const admin = await login('admin@demo.panenbridge.id')
 
+/* History tiap role cuma boleh lihat datanya sendiri. */
 const buyerHistory = await request('GET', '/history', { cookie: buyer })
 equals('riwayat buyer 200', buyerHistory.status, 200)
 equals('riwayat buyer role', buyerHistory.body?.data?.role, 'buyer')
@@ -147,6 +156,7 @@ check(
     providerHistory.body?.data?.bookings?.[0]?.receivedRating?.score === 5,
 )
 
+/* Tugas rating yang masih pending per role. */
 const buyerPending = await request('GET', '/reviews/pending', { cookie: buyer })
 equals('pending buyer 200', buyerPending.status, 200)
 check(
@@ -165,6 +175,7 @@ check(
 const providerPending = await request('GET', '/reviews/pending', { cookie: provider })
 equals('provider tidak punya kewajiban rating', providerPending.body?.data, [])
 
+/* Privasi profil: kontak cuma kebuka kalau ada relasi transaksi, email nggak pernah bocor. */
 const buyerMe = await request('GET', '/profiles/me', { cookie: buyer })
 equals('profil saya buyer 200', buyerMe.status, 200)
 check(
@@ -219,6 +230,7 @@ check(
   unrelatedProvider?.locations?.every((location: any) => location.address === null),
 )
 
+/* Negative case rating: dobel, transaksi batal/belum selesai, role atau skor nggak valid. */
 const duplicate = await request('POST', '/reviews', {
   cookie: buyer,
   body: { score: 5, relatedOfferId: CLOSED_OFFER_ID },
@@ -257,6 +269,7 @@ const supplierRateWrongOffer = await request('POST', '/reviews', {
 })
 equals('participant tidak sah 403', supplierRateWrongOffer.status, 403)
 
+/* Bagian ini beneran insert rating, makanya di-gate flag (sekali jalan, data seed berubah). */
 if (mutate) {
   const create = await request('POST', '/reviews', {
     cookie: buyer,
@@ -275,6 +288,7 @@ if (mutate) {
   )
 }
 
+/* Exit code 1 kalau ada yang fail, biar bisa dipakai di CI. */
 const failed = results.filter((result) => !result.ok)
 
 for (const result of results) {

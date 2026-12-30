@@ -1,7 +1,9 @@
+/* Smoke test landing page: headline, semua section, FAQ, form join, dan link demo. */
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import LandingPage from './LandingPage.vue'
 
+/* RouterLink di-stub karena test tidak pasang router */
 function mountPage() {
   return mount(LandingPage, {
     attachTo: document.body,

@@ -1,3 +1,4 @@
+/* Mapping tone status ke class Tailwind untuk card. */
 import type { StatusTone } from '../../shared/status'
 
 /** Warna container mengikuti warna status agar cepat dibedakan. */

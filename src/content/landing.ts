@@ -1,3 +1,4 @@
+/** Semua copy landing page dikumpulin di sini, jadi edit teks nggak perlu bongkar komponen. */
 export type AudienceRole = 'buyer' | 'supplier' | 'partner'
 
 export interface NavItem {
@@ -24,6 +25,7 @@ export interface FaqItem {
   answer: string
 }
 
+/* Fail fast kalau nomor WhatsApp belum di-set di env. */
 const whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER?.trim()
 
 if (!whatsappNumber) {
@@ -32,6 +34,7 @@ if (!whatsappNumber) {
 
 const whatsappBaseUrl = `https://wa.me/${whatsappNumber}`
 
+/* Objek konten utama, di-group per section. */
 export const content = {
   brand: {
     name: 'PanenBridge',
@@ -44,6 +47,7 @@ export const content = {
       { label: 'Tentang', href: '#problem' },
       { label: 'Fitur', href: '#ecosystem' },
       { label: 'Cara Kerja', href: '#how-it-works' },
+      { label: 'Testimoni', href: '#testimonials' },
       { label: 'FAQ', href: '#faq' },
     ] satisfies NavItem[],
     cta: 'Join PanenBridge',
@@ -51,6 +55,7 @@ export const content = {
     menuOpen: 'Buka menu',
     menuClose: 'Tutup menu',
   },
+  /* Hero plus angka statistik yang dianimasikan. */
   hero: {
     h1: 'Menjembatani Panen Lokal ke Peluang',
     h1Accent: 'yang Lebih Besar.',
@@ -62,6 +67,7 @@ export const content = {
       { count: 2500, suffix: '+', label: 'Kecamatan Terjangkau' },
     ],
   },
+  /* Section masalah. */
   problem: {
     eyebrow: 'Masalah',
     h2: 'Menyediakan hasil pertanian dalam volume besar lebih sulit dari kelihatannya.',
@@ -81,6 +87,7 @@ export const content = {
       },
     ] satisfies ContentCard[],
   },
+  /* Tiga modul produk. */
   ecosystem: {
     eyebrow: 'Ekosistem',
     h2: 'Satu alur kerja terhubung, tiga modul.',
@@ -119,6 +126,7 @@ export const content = {
     ],
     link: 'Lihat penerapannya di alur kerja',
   },
+  /* Alur cerita contoh 1.000 kg. */
   howItWorks: {
     eyebrow: 'Cara kerja',
     h2: 'Dari satu permintaan menjadi pasokan yang terperiksa.',
@@ -151,6 +159,7 @@ export const content = {
       },
     ],
   },
+  /* Tab per peran. */
   audiences: {
     eyebrow: 'Untuk siapa',
     h2: 'Dirancang untuk setiap sisi rantai pasok.',
@@ -196,6 +205,7 @@ export const content = {
       },
     ] satisfies AudienceTab[],
   },
+  /* Mockup chat dan kartu pesanan. */
   conversation: {
     h2: 'Bisnis tani lebih mudah, dari permintaan sampai pengiriman',
     chat: {
@@ -223,10 +233,10 @@ export const content = {
       lead: 'Kenali profil pemasok terverifikasi sebelum bertransaksi, dengan data percakapan yang terjaga.',
     },
   },
+  /* Testimoni ilustratif, disclaimer-nya jangan dicopot. */
   testimonials: {
     h2: 'Cerita dari ladang sampai gudang.',
     disclaimer: 'Testimoni ilustratif, bukan dari pengguna asli.',
-    photoCredit: 'Foto kolase: Pinterest. Hak cipta milik masing-masing pemilik.',
     reviews: [
       { name: 'Dimas Pratama', initials: 'DP', role: 'Pembeli', stars: 5, comment: 'Satu permintaan bisa diisi beberapa petani. Saya tidak perlu lagi menghubungi mereka satu per satu.' },
       { name: 'Sri Wahyuni', initials: 'SW', role: 'Pemasok', stars: 5, comment: 'Panen kelompok kami tidak selalu cukup untuk satu pesanan besar. Sekarang kami bisa ikut sesuai kemampuan.' },
@@ -237,6 +247,7 @@ export const content = {
       { name: 'Yohanes Kurnia', initials: 'YK', role: 'Pemasok', stars: 5, comment: 'Dari timbang sampai kirim, statusnya bisa saya pantau tanpa harus menelepon berkali-kali.' },
     ],
   },
+  /* FAQ dan link WhatsApp. */
   faq: {
     asideCta: 'Tanya lewat WhatsApp',
     whatsappUrl: `${whatsappBaseUrl}?text=Halo%2C%20saya%20ingin%20bertanya%20lebih%20lanjut.`,
@@ -271,6 +282,7 @@ export const content = {
       },
     ] satisfies FaqItem[],
   },
+  /* Form minat, masih mode demo tanpa backend. */
   join: {
     eyebrow: 'Bergabung',
     h2: 'Ceritakan bagaimana Anda ingin berpartisipasi.',
@@ -313,6 +325,7 @@ export const content = {
     privacyNote:
       'Tidak ada data yang dikirim atau disimpan oleh halaman ini. Jangan memasukkan informasi sensitif.',
   },
+  /* Footer. */
   footer: {
     navLabel: 'Navigasi footer',
     contactTitle: 'Kontak',
@@ -328,6 +341,7 @@ export const content = {
     statusNote: 'Konsep tahap awal — seluruh contoh pada halaman ini bersifat ilustratif.',
     copyright: '© 2026 PanenBridge. Semua angka pada halaman ini adalah data demo.',
   },
+  /* Label badge buat preview data demo. */
   demo: {
     tag: 'Pratinjau ilustratif — data demo',
     shortTag: 'Data demo',
