@@ -123,6 +123,7 @@ const requestRows = await db
   .select({
     targetQuantity: buyerRequests.targetQuantity,
     minRequestQuantity: buyerRequests.minRequestQuantity,
+    status: buyerRequests.status,
     useServiceProvider: buyerRequests.useServiceProvider,
     regionProvinceCode: buyerRequests.regionProvinceCode,
     regionRegencyCode: buyerRequests.regionRegencyCode,
@@ -136,6 +137,7 @@ const demoRequest = requestRows[0]
 check('request demo tersedia', Boolean(demoRequest))
 if (demoRequest) {
   equals('minimum request demo', demoRequest.minRequestQuantity, 500)
+  equals('status request demo sesuai target terkumpul', demoRequest.status, 'fulfilled')
   equals('request demo memakai service provider', demoRequest.useServiceProvider, true)
   equals('wilayah target request demo', [
     demoRequest.regionProvinceCode,

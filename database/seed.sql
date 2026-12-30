@@ -132,7 +132,7 @@ VALUES
    JSON_OBJECT('grade', 'A', 'ukuran', '10-12 cm', 'catatan', 'Spesifikasi contoh'),
    'Singapura', '34', '3404', '3404070',
    TRUE, '2026-12-30', JSON_ARRAY('Quality Inspection', 'Transportasi & Logistik'),
-   NULL, 'partially_fulfilled');
+   NULL, 'fulfilled');
 
 INSERT INTO panen_pools (id, buyer_request_id, status, intake_open) VALUES
   ('55555555-5555-4555-8555-555555555501', '44444444-4444-4444-8444-444444444401', 'quality_check', FALSE);

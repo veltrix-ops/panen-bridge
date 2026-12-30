@@ -18,7 +18,7 @@ export const needsDecision = (row: BuyerRequestItem) =>
   row.pendingOfferCount > 0 || row.pendingQuotationCount > 0 || Boolean(row.offerChanges?.length)
 
 export const isOpenRequest = (row: BuyerRequestItem) =>
-  row.status === 'open' || row.status === 'partially_fulfilled'
+  row.status === 'open' || row.status === 'partially_fulfilled' || row.status === 'fulfilled'
 
 /** Satu status per permintaan: keputusan tertunda mengalahkan status RFQ. */
 export function requestStatus(row: BuyerRequestItem): { label: string; tone: StatusTone } {
